@@ -69,6 +69,9 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("report.version", "text", "Report version from the theme ('' when unset).", "1.0"),
     ("report.ref", "text", "Report reference from the theme ('' when unset).", "RW-2026-014"),
     ("report.layout", "text", "Name of the report layout used.", "Standard report"),
+    ("report.parts", "list[text]", "The layout's structural blocks, by kind: any of cover, contents, risk_overview, "
+     "attack_narrative. A template can test them, e.g. {% if 'contents' in report.parts %}.",
+     ["contents", "cover", "risk_overview"]),
 
     # ── engagement and client ───────────────────────────────────────────────
     ("engagement.name", "text", "Engagement name.", "Operation Nightfall"),
@@ -138,6 +141,7 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
      [rich("description", "Description", "The login form accepts **unlimited** password attempts."),
       rich("mitigations", "Recommendations", "Enforce lockout after **5** failures.")]),
     ("findings[].custom_fields", "list", "Report-visible custom fields that have a value.", None),
+    ("findings[].custom_fields[].key", "text", "Custom field key (as in a finding block's fields, without cf:).", "ticket"),
     ("findings[].custom_fields[].label", "text", "Custom field label.", "Ticket"),
     ("findings[].custom_fields[].value", "text", "Value for display.", "SEC-1042"),
     ("findings[].evidence", "list", "Evidence included in the report.", None),

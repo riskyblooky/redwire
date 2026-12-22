@@ -1,0 +1,10 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import strips -%}
+{#- Up to four headline figures. An aggregate: its strips carry the
+    engagement's default mark. -#}
+<section class="rw-block rw-block-facts{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{{ strips(b.above) }}
+<div class="rw-facts">{% for t in b.tiles %}<div class="rw-ov-tile rw-fact rw-ov-tile-{{ t.key }}"><p class="rw-ov-tile-value">{{ t.value }}</p><p class="rw-ov-tile-label">{{ t.label|upper }}</p></div>{% endfor %}</div>
+{{ strips(b.below) }}
+</section>

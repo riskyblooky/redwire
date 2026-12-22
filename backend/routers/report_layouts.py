@@ -20,6 +20,27 @@ from auth.rbac import has_engagement_perm, permission_denied
 from models.permission import Permission
 from utils.timeutil import to_naive_utc
 from utils.collaboration import create_activity_log
+from utils.reports import blocks as report_blocks
+from utils.reports.blocks import sections as block_sections
+
+
+async def normalise_sections(db: AsyncSession, items, existing_rows=()) -> list:
+    """The section list as stored (block types derived for old clients,
+    options validated, library links checked): 422 on anything wrong."""
+    from models.report_content_item import ReportContentItem
+    try:
+        out = block_sections.normalise(items, existing_rows)
+    except report_blocks.BlockOptionsError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    refs = {d['content_ref_id'] for d in out if d['content_ref_id']}
+    if refs:
+        found = set((await db.execute(select(ReportContentItem.id).where(ReportContentItem.id.in_(refs))))
+                    .scalars().all())
+        missing = block_sections.missing_content_refs(out, found)
+        if missing:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                                detail=f"Unknown content library item: {', '.join(missing)}.")
+    return out
 
 
 async def _log_layout(db, user: User, engagement_id: str, action: str, layout_id: str, name: str, details: str):
@@ -60,24 +81,19 @@ def _assert_layout_current(layout: ReportLayout, expected: Optional[datetime]) -
         )
 
 
-def _replace_sections(layout: ReportLayout, sections_data: List[ReportSectionCreate]) -> List[str]:
-    """Make the layout's sections match the payload. A payload section carrying
-    the id of one of THIS layout's sections updates it in place (so its id, and
-    the review threads anchored to it, survive the save); any other section is
-    created fresh. Returns the ids of sections that were removed."""
+def _replace_sections(layout: ReportLayout, sections_data: List[dict]) -> List[str]:
+    """Make the layout's sections match the payload (already normalised). A
+    payload section carrying the id of one of THIS layout's sections updates
+    it in place (so its id, and the review threads anchored to it, survive
+    the save); any other section is created fresh. Returns the ids of
+    sections that were removed."""
     existing = {s.id: s for s in layout.sections}
     kept: List[ReportSection] = []
-    for s in sections_data:
-        sec = existing.pop(s.id, None) if s.id else None
+    for d in sections_data:
+        sec = existing.pop(d["id"], None) if d["id"] else None
         if sec is None:
             sec = ReportSection()
-        sec.section_type = SectionType(s.section_type.value)
-        sec.title = s.title
-        sec.content = s.content or ""
-        sec.sort_order = s.sort_order
-        sec.classification_level = getattr(s, "classification_level", None)
-        sec.classification_suffix = getattr(s, "classification_suffix", None)
-        sec.page_break_before = getattr(s, "page_break_before", None)
+        block_sections.apply(sec, d)
         kept.append(sec)
     layout.sections[:] = kept  # delete-orphan removes the rest
     return list(existing.keys())
@@ -152,25 +168,19 @@ async def create_report_layout(
     """Create a new report layout with ordered sections for an engagement."""
     await _check_report_write(current_user, engagement_id, db)
 
+    sections = await normalise_sections(db, data.sections)
     if data.is_default:
         await _unset_layout_defaults(db, engagement_id)
     layout = ReportLayout(
         name=data.name,
         engagement_id=engagement_id,
         is_default=data.is_default,
+        settings=data.settings.model_dump() if data.settings else None,
         created_by=current_user.id,
         updated_by=current_user.id,
     )
-    for s in data.sections:
-        layout.sections.append(ReportSection(
-            section_type=SectionType(s.section_type.value),
-            title=s.title,
-            content=s.content or "",
-            sort_order=s.sort_order,
-            classification_level=getattr(s, "classification_level", None),
-            classification_suffix=getattr(s, "classification_suffix", None),
-            page_break_before=getattr(s, "page_break_before", None),
-        ))
+    for d in sections:
+        layout.sections.append(block_sections.apply(ReportSection(), d))
 
     db.add(layout)
     await db.commit()
@@ -209,6 +219,11 @@ async def update_report_layout(
 
     from utils.partial_update import sent_fields
     sent = sent_fields(data, required=('name', 'is_default', 'sections'))
+    if "sections" in sent:
+        _assert_layout_current(layout, data.expected_updated_at)
+        new_sections = await normalise_sections(db, data.sections, layout.sections)
+    if "settings" in sent:
+        layout.settings = data.settings.model_dump() if data.settings else None
     if "name" in sent:
         layout.name = data.name
     if "is_default" in sent:
@@ -216,8 +231,7 @@ async def update_report_layout(
             await _unset_layout_defaults(db, layout.engagement_id, exclude_id=layout.id)
         layout.is_default = data.is_default
     if "sections" in sent:
-        _assert_layout_current(layout, data.expected_updated_at)
-        await _delete_section_threads(db, _replace_sections(layout, data.sections))
+        await _delete_section_threads(db, _replace_sections(layout, new_sections))
 
     layout.updated_by = current_user.id
     # Stamp explicitly: onupdate only fires when a column of the layout row
@@ -292,16 +306,13 @@ async def import_layout_from_template(
         name=template.name,
         engagement_id=engagement_id,
         is_default=False,
+        settings=template.settings,
         created_by=current_user.id,
         updated_by=current_user.id,
     )
+    # Blocks, options, library links, marking and page breaks carry over.
     for ts in template.sections:
-        layout.sections.append(ReportSection(
-            section_type=ts.section_type,
-            title=ts.title,
-            content=ts.content or "",
-            sort_order=ts.sort_order,
-        ))
+        layout.sections.append(ReportSection(**block_sections.copy_fields(ts)))
 
     db.add(layout)
     await db.commit()

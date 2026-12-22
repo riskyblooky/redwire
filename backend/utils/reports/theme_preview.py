@@ -194,8 +194,9 @@ def _sample(marking_profile=None) -> dict:
 
 # ── the child ───────────────────────────────────────────────────────────────
 
-def render_preview_job(job: dict, workdir: str, dpi: int, max_pages: int) -> dict:
-    """Child entry point: the paged render, then the first pages as WebP."""
+def render_preview_job(job: dict, workdir: str, dpi: int, max_pages: int, fmt: str = 'webp') -> dict:
+    """Child entry point: the paged render, then the first pages as WebP
+    (or PNG: the block preview)."""
     import pypdfium2 as pdfium
     from utils.reports.paged.worker import render_job
     result = render_job(job, workdir)
@@ -208,8 +209,12 @@ def render_preview_job(job: dict, workdir: str, dpi: int, max_pages: int) -> dic
                 img = page.render(scale=dpi / 72.0).to_pil()
             finally:
                 page.close()
-            name = f'page-{i + 1}.webp'
-            img.save(os.path.join(workdir, name), 'WEBP', quality=WEBP_QUALITY, method=4)
+            if fmt == 'png':
+                name = f'page-{i + 1}.png'
+                img.save(os.path.join(workdir, name), 'PNG', optimize=True)
+            else:
+                name = f'page-{i + 1}.webp'
+                img.save(os.path.join(workdir, name), 'WEBP', quality=WEBP_QUALITY, method=4)
             pages.append({'file': name, 'width': img.width, 'height': img.height})
     finally:
         pdf.close()

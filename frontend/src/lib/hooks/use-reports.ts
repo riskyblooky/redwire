@@ -158,7 +158,8 @@ export interface PreflightStatusCount {
 }
 
 export interface PreflightWarning {
-    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | string;
+    /** block_unsupported: a block the chosen format leaves out (section_id names it). */
+    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | 'too_large' | 'block_unsupported' | string;
     message: string;
     finding_id?: string | null;
     section_id?: string | null;
@@ -199,16 +200,18 @@ const PREFLIGHT_KEY = 'report-preflight';
  * finding, its evidence or a layout changes.
  */
 export function useReportPreflight(engagementId: string, layoutId: string | null, findingIds?: string[], enabled = true,
-    pdfEngine?: PdfEngine) {
+    pdfEngine?: PdfEngine, reportFormat?: ReportFormat) {
     const on = !!engagementId && !!layoutId && enabled;
     const query = useQuery({
-        queryKey: [PREFLIGHT_KEY, engagementId, layoutId, findingIds ?? null, pdfEngine ?? null],
+        queryKey: [PREFLIGHT_KEY, engagementId, layoutId, findingIds ?? null, pdfEngine ?? null, reportFormat ?? null],
         queryFn: async () => {
             const { data } = await api.post<ReportPreflight>('/reports/preflight', {
                 engagement_id: engagementId,
                 layout_id: layoutId,
                 finding_ids: findingIds,
                 pdf_engine: pdfEngine,
+                // block_unsupported notes then name only what this format leaves out.
+                report_format: reportFormat,
             });
             return data;
         },

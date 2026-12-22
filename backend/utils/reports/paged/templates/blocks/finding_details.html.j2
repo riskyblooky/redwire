@@ -1,0 +1,48 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import pm, strips -%}
+{#- Findings in detail. Without a title of its own the block continues the
+    summary before it ("Detailed Findings" opens the first finding). Each
+    finding starts a page unless the layout is flow or it is compact. -#}
+{% macro evidence_item(e) -%}
+{% if e.kind == 'image' %}<figure class="rw-figure" id="{{ e.id }}">{{ strips(e.above) }}<div class="rw-figure-frame"><span class="rw-stamp-box"><img class="rw-figure-img" src="{{ e.src }}" alt="{{ e.alt }}">{% for s in e.stamps %}<span class="rw-stamp {{ s.cls }} {{ s.cls_pos }}"{% if s.style %} style="{{ s.style }}"{% endif %}>{{ s.token }}</span>{% endfor %}</span></div>{{ strips(e.below) }}<figcaption class="rw-caption">{% if e.caption_mark %}{{ pm(e.mark) }}{% endif %}<span class="rw-figno">Figure {{ e.number }}.</span> {{ e.caption }}</figcaption></figure>
+{% elif e.kind == 'missing' %}<p class="rw-attachment">{{ pm(e.mark) }}Image not available: {{ e.description or e.filename }}</p>
+{% else %}<p class="rw-attachment">{{ pm(e.mark) }}Attachment: {% if e.show_filename %}{{ e.filename }}{% if e.description and e.description != e.filename %} ({{ e.description }}){% endif %}{% else %}{{ e.description or 'file' }}{% endif %}</p>
+{% endif %}
+{%- endmacro %}
+<section class="rw-block rw-block-details{{ cls(b) }}{{ '' if b.show_title else ' rw-cont' }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if not b.findings %}<p class="rw-empty">{{ b.empty }}</p>
+{% else %}
+{% for f in b.findings %}
+<section class="rw-finding{{ ' rw-flow' if f.flow else '' }}{{ ' rw-compact' if f.compact else '' }}" id="{{ f.anchor }}">
+{% if loop.first and b.subhead %}<h2 class="rw-subhead rw-subhead-first">{{ pm(v.structural_mark) }}Detailed Findings</h2>
+{% endif %}{{ strips(f.above) }}
+<div class="rw-finding-head{{ ' rw-sevbar rw-sevbar-' ~ f.severity if b.severity_bar else '' }}">
+<h2 class="rw-finding-title" data-bm="{{ f.bm }}"><span class="rw-finding-ref rw-sevtext-{{ f.severity }}">{{ f.ref }}</span> {{ pm(f.mark) }}{{ f.title }}</h2>
+<div class="rw-meta">
+<div class="rw-meta-item"><p class="rw-meta-label">CRITICALITY</p><p class="rw-meta-value"><span class="rw-sev rw-sev-{{ f.severity }}">{{ f.severity_label|upper }}</span></p></div>
+<div class="rw-meta-item"><p class="rw-meta-label">STATUS</p><p class="rw-meta-value {{ f.status_cls }}">{{ f.status }}</p></div>
+<div class="rw-meta-item rw-meta-wide"><p class="rw-meta-label">{{ f.score_label|upper }}</p><p class="rw-meta-value rw-score">{{ f.score }}</p></div>
+</div>
+</div>
+{% if f.assets is not none %}<div class="rw-field"><p class="rw-field-label">AFFECTED ASSETS</p><p class="rw-field-plain">{{ f.assets }}</p></div>
+{% endif %}
+{% for fld in f.entries %}{% if fld.kind == 'rich' %}<div class="rw-field{{ ' rw-fix' if fld.key == 'mitigations' else '' }}"><p class="rw-field-label">{{ fld.label|upper }}</p><div class="rw-rich">{{ fld.html }}</div></div>
+{% else %}<div class="rw-field"><p class="rw-field-label">{{ fld.label|upper }}</p><p class="rw-field-plain">{{ fld.value }}</p></div>
+{% endif %}{% endfor %}
+{% if f.attack_path %}<div class="rw-field rw-keep"><p class="rw-field-label">ATTACK PATH</p><div class="rw-chart rw-path">{{ f.attack_path }}</div></div>
+{% endif %}
+{% if f.evidence %}<p class="rw-evidence-head">EVIDENCE &amp; ATTACHMENTS</p>
+{% for e in f.evidence %}{{ evidence_item(e) }}{% endfor %}
+{% endif %}
+{{ strips(f.below) }}
+</section>
+{% endfor %}
+{% if b.appendix %}<section class="rw-evidence-appendix">
+<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Evidence</h2>
+{% for a in b.appendix %}<p class="rw-appendix-ref">{{ a.ref }} {{ pm(a.mark) }}{{ a.title }}</p>
+{% for e in a.evidence %}{{ evidence_item(e) }}{% endfor %}
+{% endfor %}
+</section>{% endif %}
+{% endif %}
+</section>

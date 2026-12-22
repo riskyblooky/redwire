@@ -21,12 +21,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/report-themes", tags=["report-themes"])
 
-# One theme preview at a time per worker (docs/report-engine-weasyprint.md
-# 8.5). A preview is small (about six pages, ~2 s, under ~150 MB) and does
-# not take the cross-worker report render slot: a long report must not make
-# the editor wait, and the editor must not delay a report.
-_PREVIEW_LOCK = asyncio.Lock()
-PREVIEW_WAIT_S = 20
+# One preview at a time per worker, shared with the block preview
+# (utils/reports/preview_lock.py).
+from utils.reports.preview_lock import preview_lock, PREVIEW_WAIT_S
 
 _V2_KEYS = ("brand_color", "font_pair", "cover_style", "density", "advanced")
 
@@ -211,8 +208,9 @@ async def preview_theme(
             raise HTTPException(status_code=404, detail="Marking profile not found")
 
     values = data.model_dump(exclude={"marking_profile_id"})
+    lock = preview_lock()
     try:
-        await asyncio.wait_for(_PREVIEW_LOCK.acquire(), timeout=PREVIEW_WAIT_S)
+        await asyncio.wait_for(lock.acquire(), timeout=PREVIEW_WAIT_S)
     except asyncio.TimeoutError:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                             detail="Another preview is being built. Try again in a moment.",
@@ -224,7 +222,7 @@ async def preview_theme(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                             detail="The preview could not be built with these settings.")
     finally:
-        _PREVIEW_LOCK.release()
+        lock.release()
 
     pages = [{"number": p["number"], "width": p["width"], "height": p["height"],
               "image": "data:image/webp;base64," + base64.b64encode(p["webp"]).decode("ascii")}

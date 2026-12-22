@@ -79,7 +79,8 @@ class PagedReportGenerator:
     def __init__(self, engagement, sections, findings, testcases, cleanup_artifacts=None, theme=None,
                  storage=None, markdown_image_map: Optional[dict] = None, marking_profile=None,
                  finding_custom_fields=None, chain_edges=None, chain_vault_items=None,
-                 finding_statuses=None, detection_results=None, layout_name: str = ''):
+                 finding_statuses=None, detection_results=None, layout_name: str = '',
+                 block_inputs=None):
         from utils.reports.common import _DEFAULTS
         from utils.reports.content import build_report_document
         self.engagement = engagement
@@ -96,7 +97,8 @@ class PagedReportGenerator:
             theme=theme, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields,
             default_title=_DEFAULTS['cover_title'],
-            finding_statuses=finding_statuses, detection_results=detection_results)
+            finding_statuses=finding_statuses, detection_results=detection_results,
+            **(block_inputs or {}))
         self.marking = self.doc.marking
         # After generate(): pages, refused URLs, dropped images, timings.
         self.result: dict = {}

@@ -1,5 +1,6 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
 {%- from 'macros/marks.html.j2' import pm -%}
-<section class="rw-block rw-block-text{{ ' rw-break' if b.page_break else '' }}" id="{{ b.id }}">
-<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
+<section class="rw-block rw-block-text{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
 <div class="rw-rich">{{ b.html }}</div>
 </section>

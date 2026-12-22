@@ -1,0 +1,22 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import pm, strips -%}
+<section class="rw-block rw-block-doccontrol{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{{ strips(b.above) }}
+<table class="rw-table rw-doc-current">
+<tbody>
+{% if b.current.reference %}<tr><th>REFERENCE</th><td>{{ b.current.reference }}</td></tr>{% endif %}
+{% if b.current.version %}<tr><th>VERSION</th><td>{{ b.current.version }}</td></tr>{% endif %}
+<tr><th>DATE</th><td>{{ b.current.date }}</td></tr>
+</tbody>
+</table>
+{% if b.history %}<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Version History</h2>
+<table class="rw-table">
+<thead><tr><th>VERSION</th><th>DATE</th><th>REFERENCE</th><th>NOTE</th>{% if b.show_issuer %}<th>ISSUED BY</th>{% endif %}</tr></thead>
+<tbody>
+{% for r in b.history %}<tr><td>{{ r.version or '—' }}</td><td>{{ r.date }}</td><td>{{ r.reference }}</td><td>{{ r.label }}</td>{% if b.show_issuer %}<td>{{ r.issuer }}</td>{% endif %}</tr>
+{% endfor %}
+</tbody>
+</table>{% endif %}
+{{ strips(b.below) }}
+</section>

@@ -6,6 +6,8 @@
  * caller). Pure, so the payload shapes are unit-tested.
  */
 
+import type { LayoutSettings, SectionType } from './types';
+
 /** Longest titles the backend takes (schemas/_field_limits.py TITLE / NAME). */
 export const TITLE_MAX = 500;
 export const NAME_MAX = 255;
@@ -78,23 +80,48 @@ export function copyRunbook(r: RunbookLike) {
     };
 }
 
+interface LayoutSectionLike {
+    block_type?: string | null;
+    section_type?: string | null;
+    title: string;
+    content?: string | null;
+    sort_order: number;
+    options?: Record<string, unknown> | null;
+    content_ref_id?: string | null;
+    classification_level?: string | null;
+    classification_suffix?: string | null;
+    page_break_before?: boolean | null;
+}
+
 interface LayoutLike {
     name: string;
     description?: string | null;
-    sections: { section_type: string; title: string; content?: string | null; sort_order: number }[];
+    settings?: LayoutSettings | null;
+    engagement_types?: string[] | null;
+    sections: LayoutSectionLike[];
 }
 
-/** Report layout template: sections by value (the section schema refuses
- *  unknown fields, so only its four). */
-export function copyReportLayout<S extends string>(t: LayoutLike & { sections: { section_type: S }[] }) {
+/** Report layout template: blocks by value (the section schema refuses
+ *  unknown fields, so only the block's own), with its settings and engagement
+ *  types; never the system slug (a copy is the user's). */
+export function copyReportLayout(t: LayoutLike) {
     return {
         name: copyName(t.name, NAME_MAX),
         description: t.description ?? undefined,
+        ...(t.settings ? { settings: t.settings } : {}),
+        ...(t.engagement_types?.length ? { engagement_types: t.engagement_types } : {}),
         sections: [...t.sections].sort((a, b) => a.sort_order - b.sort_order).map((s, i) => ({
-            section_type: s.section_type as S,
+            // A section from before blocks names only its old kind: the
+            // server expands it as it expands stored layouts.
+            ...(s.block_type ? { block_type: s.block_type } : { section_type: (s.section_type ?? 'text') as SectionType }),
             title: s.title,
             content: s.content ?? '',
             sort_order: i,
+            options: s.options && Object.keys(s.options).length ? s.options : null,
+            content_ref_id: s.content_ref_id ?? null,
+            classification_level: s.classification_level ?? null,
+            classification_suffix: s.classification_suffix ?? null,
+            page_break_before: !!s.page_break_before,
         })),
     };
 }

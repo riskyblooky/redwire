@@ -77,7 +77,8 @@ import {
     useDeleteReportLayoutTemplate,
 } from '@/lib/hooks/use-report-layout-templates';
 import { useReportThemes, useDeleteReportTheme, ReportTheme } from '@/lib/hooks/use-report-themes';
-import { ReportLayoutTemplate, SectionType } from '@/lib/types';
+import { ReportLayoutTemplate } from '@/lib/types';
+import { useReportBlocks } from '@/lib/hooks/use-report-blocks';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useConfigurableTypes, useTypeColor } from '@/lib/hooks/use-configurable-types';
 import { typeBadgeStyle } from '@/lib/type-style';
@@ -311,6 +312,8 @@ function Templates() {
     // ── Report layout templates ──
     const { data: reportLayoutTemplates = [], isLoading: rltLoading, isError: rltFailed, error: rltError, refetch: refetchRlt } = useReportLayoutTemplates();
     const deleteRLT = useDeleteReportLayoutTemplate();
+    const { data: blockKinds = [] } = useReportBlocks();
+    const blockLabels = useMemo(() => new Map(blockKinds.map(b => [b.kind, b.label])), [blockKinds]);
 
     // ── Report themes ──
     const { data: reportThemes = [], isLoading: rtLoading, isError: rtFailed, error: rtError, refetch: refetchRt } = useReportThemes();
@@ -533,7 +536,7 @@ function Templates() {
                                                 <TableRow className="border-slate-800 bg-slate-800/30">
                                                     <TableHead className="text-slate-400">Name</TableHead>
                                                     <TableHead className="text-slate-400">Description</TableHead>
-                                                    <TableHead className="text-slate-400 text-center">Sections</TableHead>
+                                                    <TableHead className="text-slate-400 text-center">Blocks</TableHead>
                                                     <TableHead className="text-right text-slate-400">Actions</TableHead>
                                                 </TableRow>
                                             </TableHeader>
@@ -544,7 +547,15 @@ function Templates() {
                                                         className="border-slate-800 hover:bg-slate-800/50 cursor-pointer"
                                                         {...activate(() => setViewingRLT(template))}
                                                     >
-                                                        <TableCell className="font-medium text-white">{template.name}</TableCell>
+                                                        <TableCell className="font-medium text-white">
+                                                            <span className="flex items-center gap-2">
+                                                                {template.name}
+                                                                {template.is_system && <Badge variant="outline" className="text-[10px]" title="Comes with RedWire: can be edited, not deleted">System</Badge>}
+                                                            </span>
+                                                            {!!template.engagement_types?.length && (
+                                                                <span className="block text-[11px] font-normal text-slate-500 truncate">For {template.engagement_types.join(', ')}</span>
+                                                            )}
+                                                        </TableCell>
                                                         <TableCell className="text-slate-400 max-w-xs truncate">{template.description || '—'}</TableCell>
                                                         <TableCell className="text-center">
                                                             <Badge variant="secondary" className="text-xs">{template.sections.length}</Badge>
@@ -561,14 +572,16 @@ function Templates() {
                                                                         >
                                                                             <Pencil className="h-4 w-4" />
                                                                         </Button>
-                                                                        <Button aria-label="Delete"
-                                                                            variant="ghost"
-                                                                            size="icon"
-                                                                            className="h-8 w-8 text-slate-400 hover:text-red-500"
-                                                                            onClick={e => { e.stopPropagation(); handleDeleteRLT(template); }}
-                                                                        >
-                                                                            <Trash2 className="h-4 w-4" />
-                                                                        </Button>
+                                                                        {!template.is_system && (
+                                                                            <Button aria-label="Delete"
+                                                                                variant="ghost"
+                                                                                size="icon"
+                                                                                className="h-8 w-8 text-slate-400 hover:text-red-500"
+                                                                                onClick={e => { e.stopPropagation(); handleDeleteRLT(template); }}
+                                                                            >
+                                                                                <Trash2 className="h-4 w-4" />
+                                                                            </Button>
+                                                                        )}
                                                                     </>
                                                                 )}
                                                             </div>
@@ -988,23 +1001,19 @@ function Templates() {
                                     </div>
                                 )}
                                 <div>
-                                    <Label className="text-slate-400 text-xs uppercase tracking-wide">Sections ({viewingRLT.sections.length})</Label>
+                                    <Label className="text-slate-400 text-xs uppercase tracking-wide">Blocks ({viewingRLT.sections.length})</Label>
                                     <div className="mt-2 space-y-2">
                                         {viewingRLT.sections.sort((a, b) => a.sort_order - b.sort_order).map((s, idx) => (
                                             <div key={s.id} className="flex items-center gap-2 p-2.5 rounded-lg border border-slate-800 bg-slate-800/30">
                                                 <span className="text-xs text-slate-500 w-6 text-center">{idx + 1}</span>
                                                 <span className="text-sm text-white flex-1 truncate">{s.title}</span>
-                                                <Badge variant="outline" className={`text-[10px] ${s.section_type === SectionType.TEXT ? 'bg-blue-500/10 text-blue-400 border-blue-500/20' :
-                                                    s.section_type === SectionType.FINDINGS ? 'bg-amber-500/10 text-amber-400 border-amber-500/20' :
-                                                        s.section_type === SectionType.TESTCASES ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' :
-                                                            'bg-lime-500/10 text-lime-400 border-lime-500/20'
-                                                    }`}>
-                                                    {s.section_type === SectionType.TEXT ? 'Text' : s.section_type === SectionType.FINDINGS ? 'Findings' : s.section_type === SectionType.TESTCASES ? 'Test Cases' : 'Cleanup'}
+                                                <Badge variant="outline" className="text-[10px] border-primary/30 text-primary">
+                                                    {blockLabels.get(s.block_type) ?? s.block_type}
                                                 </Badge>
                                             </div>
                                         ))}
                                         {viewingRLT.sections.length === 0 && (
-                                            <p className="text-sm text-slate-500 text-center py-4">No sections in this template</p>
+                                            <p className="text-sm text-slate-500 text-center py-4">No blocks in this template</p>
                                         )}
                                     </div>
                                 </div>

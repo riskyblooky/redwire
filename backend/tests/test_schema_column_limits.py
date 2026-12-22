@@ -35,6 +35,8 @@ EXPLICIT_MODEL = {
     # Theme v2 choices and the editor's unsaved values (derive / preview).
     "ThemeV2Fields": "ReportTheme",
     "ThemePreviewRequest": "ReportTheme",
+    # An unsaved block for the block preview: a layout section's values.
+    "BlockPreviewBlock": "ReportSection",
     "FindingTemplateTransfer": "FindingTemplate",
     "TestCaseTemplateTransfer": "TestCaseTemplate",
     "RunbookTransfer": "Runbook",
@@ -113,6 +115,8 @@ NO_MODEL = {
     "ReportEngineSettingUpdate": "site setting (a fixed choice)",
     "ReportConfiguration": "report request, not persisted",
     "ReportPreflightRequest": "report pre-flight request, not persisted",
+    "BlockPreviewRequest": "block preview request, not persisted (the block is BlockPreviewBlock)",
+    "LayoutSettings": "layout settings JSON (report_layouts.settings)",
     "ResetPasswordRequest": "token + password, stored hashed",
     "RetentionUpdate": "site setting",
     "RunbookApply": "apply envelope",

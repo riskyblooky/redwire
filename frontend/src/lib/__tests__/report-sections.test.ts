@@ -1,22 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
-    adoptSavedSectionIds, toSectionPayload, toTemplateSectionPayload, type LocalSection,
+    adoptSavedSectionIds, duplicateBlock, insertBlock, moveBlock, newBlock, removeBlock, sectionFromServer,
+    sectionSnapshot, toSectionPayload, toTemplateSectionPayload, type LocalSection,
 } from '@/lib/report-sections';
 
 const sec = (over: Partial<LocalSection> = {}): LocalSection => ({
-    localId: 'local_x', section_type: 'text', title: 'T', content: '<p>c</p>', ...over,
+    localId: 'local_x', block_type: 'text', title: 'T', content: '<p>c</p>', options: null, ...over,
 });
 
 describe('toSectionPayload', () => {
     it('numbers sort_order by list position and keeps existing ids', () => {
         const payload = toSectionPayload([
             sec({ localId: 'l1', id: 'srv-1', title: 'Exec summary' }),
-            sec({ localId: 'l2', section_type: 'findings', title: 'Findings', content: '' }),
-            sec({ localId: 'l3', id: 'srv-3', section_type: 'cleanup_artifacts', title: 'Cleanup' }),
+            sec({ localId: 'l2', block_type: 'finding_details', title: 'Findings', content: '', options: { layout: 'flow' } }),
+            sec({ localId: 'l3', id: 'srv-3', block_type: 'cleanup', title: 'Cleanup' }),
         ]);
         expect(payload.map(p => p.sort_order)).toEqual([0, 1, 2]);
         expect(payload.map(p => p.id)).toEqual(['srv-1', undefined, 'srv-3']);
-        expect(payload.map(p => p.section_type)).toEqual(['text', 'findings', 'cleanup_artifacts']);
+        expect(payload.map(p => p.block_type)).toEqual(['text', 'finding_details', 'cleanup']);
+        expect(payload.map(p => p.options)).toEqual([null, { layout: 'flow' }, null]);
+        // The server derives the old kind from the block type.
+        expect(payload[0]).not.toHaveProperty('section_type');
         expect(payload[1]).toMatchObject({ title: 'Findings', content: '' });
     });
 
@@ -42,15 +46,78 @@ describe('toSectionPayload', () => {
 });
 
 describe('toTemplateSectionPayload', () => {
-    it('sends only type, title, content and order', () => {
+    it('sends a block as a layout does, without ids, keeping marking, page break and options', () => {
         const out = toTemplateSectionPayload([
             sec({ id: 'srv-1', classification_level: 'SECRET', page_break_before: true }),
-            sec({ section_type: 'testcases', title: 'TCs', content: '' }),
+            sec({ block_type: 'test_cases', title: 'TCs', content: '', options: { show_details: false } }),
         ]);
         expect(out).toEqual([
-            { section_type: 'text', title: 'T', content: '<p>c</p>', sort_order: 0 },
-            { section_type: 'testcases', title: 'TCs', content: '', sort_order: 1 },
+            { block_type: 'text', title: 'T', content: '<p>c</p>', sort_order: 0, options: null, content_ref_id: null,
+                classification_level: 'SECRET', classification_suffix: null, page_break_before: true },
+            { block_type: 'test_cases', title: 'TCs', content: '', sort_order: 1, options: { show_details: false },
+                content_ref_id: null, classification_level: null, classification_suffix: null, page_break_before: false },
         ]);
+    });
+});
+
+describe('sectionFromServer', () => {
+    it('reads the block fields, an empty options object as none, and defaults a missing type to text', () => {
+        const s = sectionFromServer({ id: 'a', block_type: 'cover', title: 'Cover', content: '', sort_order: 0, options: {} });
+        expect(s).toMatchObject({ id: 'a', block_type: 'cover', options: null, page_break_before: false, content_ref_id: null });
+        expect(s.localId).toMatch(/^local_/);
+        const t = sectionFromServer({ id: 'b', block_type: '', title: 'X', content: 'c', sort_order: 1, options: { show_title: false }, content_ref_id: 'lib-1' });
+        expect(t).toMatchObject({ block_type: 'text', options: { show_title: false }, content_ref_id: 'lib-1' });
+    });
+});
+
+describe('block list operations', () => {
+    const list = [sec({ localId: 'a', title: 'A' }), sec({ localId: 'b', title: 'B' }), sec({ localId: 'c', title: 'C' })];
+    const titles = (l: LocalSection[]) => l.map(s => s.title);
+
+    it('newBlock is titled after the kind, with default options', () => {
+        const b = newBlock('finding_details', [{ kind: 'finding_details', label: 'Finding details' }]);
+        expect(b).toMatchObject({ block_type: 'finding_details', title: 'Finding details', options: null, content: '' });
+        expect(newBlock('text', []).title).toBe('New section');
+        expect(newBlock('unknown_kind', []).title).toBe('unknown_kind');
+    });
+
+    it('insertBlock adds at a position, or at the end', () => {
+        const x = sec({ localId: 'x', title: 'X' });
+        expect(titles(insertBlock(list, x, 1))).toEqual(['A', 'X', 'B', 'C']);
+        expect(titles(insertBlock(list, x, 0))).toEqual(['X', 'A', 'B', 'C']);
+        expect(titles(insertBlock(list, x))).toEqual(['A', 'B', 'C', 'X']);
+        expect(titles(insertBlock(list, x, 99))).toEqual(['A', 'B', 'C', 'X']);
+        expect(titles(list)).toEqual(['A', 'B', 'C']);
+    });
+
+    it('removeBlock drops one block by localId', () => {
+        expect(titles(removeBlock(list, 'b'))).toEqual(['A', 'C']);
+        expect(titles(removeBlock(list, 'nope'))).toEqual(['A', 'B', 'C']);
+    });
+
+    it('moveBlock puts the dragged block where it was dropped', () => {
+        expect(titles(moveBlock(list, 'a', 'c'))).toEqual(['B', 'C', 'A']);
+        expect(titles(moveBlock(list, 'c', 'a'))).toEqual(['C', 'A', 'B']);
+        expect(titles(moveBlock(list, 'b', 'b'))).toEqual(['A', 'B', 'C']);
+        expect(moveBlock(list, 'a', 'missing')).toBe(list);
+    });
+
+    it('duplicateBlock copies after the original, without the server id and with its own options object', () => {
+        const src = [sec({ localId: 'a', id: 'srv', title: 'A', options: { severities: ['HIGH'] }, page_break_before: true }), sec({ localId: 'b', title: 'B' })];
+        const { list: out, copy } = duplicateBlock(src, 'a');
+        expect(titles(out)).toEqual(['A', 'A', 'B']);
+        expect(copy).toMatchObject({ title: 'A', page_break_before: true, options: { severities: ['HIGH'] } });
+        expect(copy!.id).toBeUndefined();
+        expect(copy!.localId).not.toBe('a');
+        expect(copy!.options).not.toBe(src[0].options);
+        expect(duplicateBlock(src, 'missing').copy).toBeUndefined();
+    });
+
+    it('sectionSnapshot changes with anything the preview prints, not with the localId', () => {
+        const a = sec({ localId: 'one' });
+        expect(sectionSnapshot(a)).toBe(sectionSnapshot({ ...a, localId: 'two' }));
+        expect(sectionSnapshot(a)).not.toBe(sectionSnapshot({ ...a, options: { show_title: false } }));
+        expect(sectionSnapshot(a)).not.toBe(sectionSnapshot({ ...a, title: 'Other' }));
     });
 });
 

@@ -20,6 +20,11 @@
 {% elif page.numbers %}  @bottom-right { content: 'Page ' counter(page); }
 {% endif %}
 }
+/* Landscape pages for a block that asks for them: the running zones and
+   page numbers come from the rule above. */
+@page rw-landscape {
+  size: {{ 'A4' if page.size == 'a4' else 'letter' }} landscape;
+}
 @page rw-cover {
   background: {% if page.draft %}url(rw-internal:draft-cover.svg) no-repeat center / 100% 100%, {% endif %}var(--rw-cover-bg);
   @top-left { content: none; } @top-center { content: none; } @top-right { content: none; }

@@ -127,7 +127,7 @@ class HTMLReportGenerator:
                  markdown_image_map=None, marking_profile=None,
                  finding_custom_fields=None, chain_edges=None,
                  chain_vault_items=None, finding_statuses=None, detection_results=None,
-                 layout_name=None):
+                 layout_name=None, block_inputs=None):
         self.engagement = engagement
         self.theme = theme
         self.layout_name = layout_name
@@ -139,7 +139,8 @@ class HTMLReportGenerator:
             theme=theme, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields,
             default_title=_DEFAULTS['cover_title'],
-            finding_statuses=finding_statuses, detection_results=detection_results)
+            finding_statuses=finding_statuses, detection_results=detection_results,
+            **(block_inputs or {}))
         # Operator-authored attack-chain edges (ChainLink) + touched vault
         # items. Empty → payload's `chain` is [] and the interactive graph
         # renders exactly as before.
@@ -256,6 +257,7 @@ class HTMLReportGenerator:
                     ev.append({**item, 'file': e.filename, 'mime': e.mime,
                                'sz': getattr(e.src, 'file_size', None)})
             src, si = f.src, f.score
+            fx = {fld.key: fld.markdown for fld in f.fields}
             findings.append({
                 'id': f.ref, 'uid': str(getattr(src, 'id', '') or ''),
                 'sev': f.severity.lower(), 'status': f.status_group,
@@ -270,10 +272,12 @@ class HTMLReportGenerator:
                 'cat': f.category,
                 **_mk(f.mark), 'title': f.title,
                 'assets': [a.name for a in f.assets],
-                'desc': self._md(src.description), 'impact': self._md(src.impact),
-                'steps': self._md(src.steps_to_reproduce), 'tech': self._md(src.technical_details),
-                'remed': self._md(src.mitigations),
-                'refs_html': self._md(src.references) if src.references else '',
+                # Only the fields the layout's finding details block prints
+                # (content.FindingItem.fields): none without one.
+                'desc': self._md(fx.get('description')), 'impact': self._md(fx.get('impact')),
+                'steps': self._md(fx.get('steps_to_reproduce')), 'tech': self._md(fx.get('technical_details')),
+                'remed': self._md(fx.get('mitigations')),
+                'refs_html': self._md(fx.get('references')) if fx.get('references') else '',
                 'custom': [[label, value] for label, value in f.custom_fields],
                 'ev': ev,
             })
@@ -410,8 +414,9 @@ class HTMLReportGenerator:
             'sev': {k: c for k in _SEV_KEYS
                     if (c := _color(self._theme_set(_SEV_THEME_KEY[k.upper()])))},
             'logo': _logo_data_uri(self._theme_set('logo_base64')),
-            'graph': _t(self.theme, 'show_attack_graph') is not False,
-            'overview': _t(self.theme, 'show_risk_overview') is not False,
+            # Present in the layout and not switched off in the theme.
+            'graph': _t(self.theme, 'show_attack_graph') is not False and doc.shows('attack_narrative'),
+            'overview': _t(self.theme, 'show_risk_overview') is not False and doc.shows('risk_overview'),
             'sevbar': _t(self.theme, 'show_finding_severity_bar') is not False,
         }
         # Table header colours, when the theme sets them (else the viewer's own).

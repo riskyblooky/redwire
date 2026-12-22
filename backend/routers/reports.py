@@ -88,6 +88,7 @@ from utils.storage import storage_service
 from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES, REPORT_EXPORT_MAX_EVIDENCE_BYTES
 
 from schemas.report import ReportSigningKey, SavedReport, ReportPreflightRequest, ReportPreflight, PreflightStatusCount, PreflightWarning
+from schemas.report import BlockPreviewRequest, BlockPreviewResponse
 from schemas._field_limits import REPORT_LABEL
 from sqlalchemy.exc import IntegrityError
 from typing import Optional
@@ -189,7 +190,13 @@ async def report_preflight(
     if not layout:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report layout not found for this engagement")
     sections = sorted(layout.sections, key=lambda s: s.sort_order)
-    has_findings = any(_v(s.section_type).upper() == "FINDINGS" for s in sections)
+    # The disclosure rule (docs/report-engine-weasyprint.md 9.1): a finding
+    # is in only if some finding block's filters admit it.
+    from utils.reports import blocks as _blocks
+    from utils.reports.blocks.filters import admits_any
+    from utils.reports.content import finding_status_group
+    finding_filters = _blocks.finding_block_options(_blocks.specs(sections))
+    has_findings = bool(finding_filters)
 
     statuses = await _load_statuses(db)
     findings = list((await db.execute(
@@ -206,7 +213,7 @@ async def report_preflight(
             excluded_counts[f.status] = excluded_counts.get(f.status, 0) + 1
         elif _v(f.severity).upper() in skip_sev or (chosen is not None and str(f.id) not in chosen):
             by_selection += 1
-        elif not has_findings:
+        elif not admits_any(finding_filters, _v(f.severity).upper(), finding_status_group(f.status, statuses)):
             by_layout += 1
         else:
             included.append(f)
@@ -256,7 +263,12 @@ async def report_preflight(
     # The new PDF engine has a memory ceiling: warn when this report is near it.
     from utils.reports.paged.engine import WEASYPRINT, forced_engine, resolve_engine
     engine_default = await resolve_engine(None, db)
-    if await resolve_engine(body.pdf_engine, db) == WEASYPRINT:
+    engine_used = await resolve_engine(body.pdf_engine, db)
+    # Blocks the chosen format (or, with none chosen, some format) leaves out.
+    from utils.report_preflight import block_notes
+    warnings += [PreflightWarning(**w) for w in block_notes(
+        sections, body.report_format.value if body.report_format else None, engine_used)]
+    if engine_used == WEASYPRINT:
         from utils.report_preflight import size_warning
         w = size_warning(sections, included)
         if w:
@@ -271,6 +283,74 @@ async def report_preflight(
         numbers_new_first=finding_ref(new_numbers[0], width) if new_numbers else None,
         numbers_new_last=finding_ref(new_numbers[-1], width) if new_numbers else None,
         pdf_engine_default=engine_default, pdf_engine_forced=forced_engine() is not None)
+
+
+@router.post("/preview-block", response_model=BlockPreviewResponse)
+async def preview_block(
+    body: BlockPreviewRequest,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """One block of a layout, rendered with the engagement's real data by the
+    new PDF engine and returned as PNG page images (the first few pages; the
+    first few findings / test cases / cleanup artifacts of a long block).
+    The block is a saved section of the layout (``section_id``) or unsaved
+    values (``block``, validated like a layout save). Needs report_generate
+    on the engagement. One preview at a time per worker, shared with the
+    theme preview: a request that waits too long gets 503 with Retry-After."""
+    import base64
+    from types import SimpleNamespace
+    from utils.reports.isolated import RenderError
+    from utils.reports.block_preview import PREVIEW_LIMIT_ITEMS, render_block_preview
+    from utils.reports import preview_lock as _pl
+    from routers.report_layouts import normalise_sections
+
+    engagement = (await db.execute(select(Engagement).where(Engagement.id == body.engagement_id))).scalar_one_or_none()
+    if not engagement:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
+    await require_engagement_perm(current_user, body.engagement_id, Permission.REPORT_GENERATE, db,
+                                  action="generate reports")
+    layout = (await db.execute(
+        select(ReportLayout)
+        .where(ReportLayout.id == body.layout_id, ReportLayout.engagement_id == body.engagement_id)
+        .options(selectinload(ReportLayout.sections))
+    )).scalar_one_or_none()
+    if not layout:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report layout not found for this engagement")
+    if body.section_id:
+        section = next((s for s in layout.sections if s.id == body.section_id), None)
+        if section is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Report section not found in this layout")
+    else:
+        d = (await normalise_sections(db, [{**body.block.model_dump(), "sort_order": 0}]))[0]
+        section = SimpleNamespace(**{**d, "id": None})
+
+    config = ReportConfiguration(engagement_id=body.engagement_id, layout_id=body.layout_id,
+                                 report_format=ReportFormat.PDF, pdf_engine="weasyprint", theme_id=body.theme_id,
+                                 marking_profile_id=body.marking_profile_id, draft=False)
+    generator = await _do_generate_report(config, db, current_user, preview_sections=[section])
+
+    lock = _pl.preview_lock()
+    try:
+        await asyncio.wait_for(lock.acquire(), timeout=_pl.PREVIEW_WAIT_S)
+    except asyncio.TimeoutError:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="Another preview is being built. Try again in a moment.",
+                            headers={"Retry-After": "3"})
+    try:
+        result = await asyncio.to_thread(render_block_preview, generator)
+    except RenderError as exc:
+        logger.warning("block preview failed (%s): %s", exc.kind, exc.message)
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                            detail="The preview could not be built for this block.")
+    finally:
+        lock.release()
+
+    pages = [{"number": p["number"], "width": p["width"], "height": p["height"],
+              "image": "data:image/png;base64," + base64.b64encode(p["png"]).decode("ascii")}
+             for p in result["pages"]]
+    return BlockPreviewResponse(pages=pages, page_count=result["page_count"], render_ms=result["render_ms"],
+                                limit_items=PREVIEW_LIMIT_ITEMS)
 
 
 @router.post("/generate", response_class=Response, responses={200: {"content": {
@@ -305,7 +385,14 @@ async def _do_generate_report(
     config: ReportConfiguration,
     db: AsyncSession,
     current_user: User,
+    *,
+    preview_sections: Optional[list] = None,
 ):
+    """Build the report ``config`` asks for and return it. With
+    ``preview_sections`` (the block preview): the layout's sections are
+    replaced by those, the paged PDF engine is used whatever the settings,
+    nothing is logged or announced, and the PagedReportGenerator is returned
+    unrendered for ``utils/reports/block_preview.py`` to render."""
 
     # 1. Fetch Engagement
     result = await db.execute(
@@ -338,7 +425,8 @@ async def _do_generate_report(
         )
 
     # Sort sections by sort_order
-    sections = sorted(layout.sections, key=lambda s: s.sort_order)
+    sections = (list(preview_sections) if preview_sections is not None
+                else sorted(layout.sections, key=lambda s: s.sort_order))
 
     # 3. Fetch Theme — three-stage resolution (GHSA-3m9c-7f84-9cm2 follow-up):
     #    (a) explicit theme_id from the request
@@ -494,7 +582,7 @@ async def _do_generate_report(
     # 6b. Marking enforcement lint (WARN / BLOCK). Only meaningful when a
     # profile with levels is in effect.
     marking_warning_headers = {}
-    if marking_profile and (marking_profile.levels or []):
+    if marking_profile and (marking_profile.levels or []) and preview_sections is None:
         from utils.marking import MarkingEngine, lint_marking
         engine = MarkingEngine(marking_profile, engagement)
         enforcement = getattr(marking_profile.enforcement, 'value', marking_profile.enforcement)
@@ -561,6 +649,11 @@ async def _do_generate_report(
         for row in md_img_result.scalars().all()
     }
 
+    # What the layout's blocks need beyond the three lists (library text,
+    # assets, team, issued reports, layout settings): every format gets it.
+    from utils.reports.block_inputs import load_block_inputs
+    block_inputs = await load_block_inputs(db, engagement, layout, sections)
+
     # Lifecycle hook — plugins react to a completed report (push it to a
     # document store, notify a channel...). Fired after the report has
     # rendered, just before it's returned; it used to fire before rendering,
@@ -608,18 +701,20 @@ async def _do_generate_report(
         # may generate: "Classic" is the per-generation fallback), else the
         # site default (WeasyPrint unless an administrator set ReportLab).
         from utils.reports.paged.engine import WEASYPRINT, resolve_engine
-        engine = await resolve_engine(config.pdf_engine, db)
+        engine = WEASYPRINT if preview_sections is not None else await resolve_engine(config.pdf_engine, db)
         if engine == WEASYPRINT:
             from utils.reports import PagedReportGenerator
-            generator = PagedReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None))
+            generator = PagedReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None), block_inputs=block_inputs)
         else:
-            generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection)
+            generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, block_inputs=block_inputs)
         # PDF Author metadata: who generated it (was "(anonymous)").
         generator.author = current_user.full_name or current_user.username
         generator.draft = config.draft
         # Write-only: used to encrypt this file, never stored or logged.
         generator.pdf_password = config.pdf_password.get_secret_value() if config.pdf_password else None
         generator.doc.use_report_identity(config.reference, config.version)
+        if preview_sections is not None:
+            return generator
         if engine == WEASYPRINT:
             pdf_content = await _render_isolated(generator)
             if generator.result.get("dropped"):
@@ -639,7 +734,7 @@ async def _do_generate_report(
         )
 
     elif config.report_format == ReportFormat.MARKDOWN:
-        generator = MarkdownReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, finding_custom_fields=finding_custom_fields, marking_profile=marking_profile, finding_statuses=statuses, detection_results=detection)
+        generator = MarkdownReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, finding_custom_fields=finding_custom_fields, marking_profile=marking_profile, finding_statuses=statuses, detection_results=detection, block_inputs=block_inputs)
         generator.doc.use_report_identity(config.reference, config.version)
         md_content = await _render(generator)
         await _announce_generated(md_content)
@@ -652,7 +747,7 @@ async def _do_generate_report(
         )
 
     elif config.report_format == ReportFormat.HTML:
-        generator = HTMLReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None))
+        generator = HTMLReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None), block_inputs=block_inputs)
         generator.draft = config.draft
         generator.doc.use_report_identity(config.reference, config.version)
         html_content = await _render(generator)
@@ -708,7 +803,8 @@ async def _do_generate_report(
             engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service,
             markdown_image_map=markdown_image_map, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields, finding_statuses=statuses, detection_results=detection,
-            layout_name=getattr(layout, "name", None), client=client_row, template_bytes=template_bytes)
+            layout_name=getattr(layout, "name", None), client=client_row, template_bytes=template_bytes,
+            block_inputs=block_inputs)
         generator.draft = config.draft
         generator.doc.use_report_identity(config.reference, config.version)
         try:
@@ -741,7 +837,7 @@ async def _do_generate_report(
         generator = XLSXReportGenerator(
             engagement, sections, findings, testcases, cleanup_artifacts, theme,
             marking_profile=marking_profile, finding_custom_fields=finding_custom_fields,
-            finding_statuses=statuses, detection_results=detection)
+            finding_statuses=statuses, detection_results=detection, block_inputs=block_inputs)
         generator.author = current_user.full_name or current_user.username
         generator.doc.use_report_identity(config.reference, config.version)
         try:
@@ -919,16 +1015,27 @@ async def _do_generate_report(
         # in the top-level arrays above (which are already filtered by the
         # frontend's per-resource selection).
         if config.report_format == ReportFormat.JSON_LAYOUT_ZIP:
+            # Each section is a block: ``block_type`` and its stored
+            # ``options``; ``type`` (the old kind) stays for existing
+            # consumers and is null for the kinds that are not one. A text
+            # block linked to a library item exports the item's text.
+            lib = block_inputs["content_items"]
             export_data["layout"] = {
                 "id": layout.id,
                 "name": layout.name,
                 "is_default": layout.is_default,
+                "settings": layout.settings or None,
                 "sections": [
                     {
-                        "type": s.section_type.value,
+                        "type": s.section_type.value if s.section_type else None,
+                        "block_type": s.block_type or "text",
+                        "options": s.options or None,
+                        "content_ref_id": s.content_ref_id,
                         "title": s.title,
                         "sort_order": s.sort_order,
-                        "content": s.content if s.section_type == SectionType.TEXT else None,
+                        "content": ((lib.get(s.content_ref_id, s.content) if s.content_ref_id else s.content)
+                                    if (s.block_type or "text") == "text" else None),
+                        "page_break_before": bool(s.page_break_before),
                         "classification": _cls(s),
                     }
                     for s in sections

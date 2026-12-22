@@ -1,11 +1,13 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
 {%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
 {%- from 'macros/detail.html.j2' import detail -%}
-{#- Cleanup artifacts: a table, then a detail entry per artifact. -#}
-<section class="rw-block rw-block-cleanup{{ ' rw-break' if b.page_break else '' }}" id="{{ b.id }}">
-<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
-{% if not b.rows %}<p class="rw-empty">No cleanup artifacts recorded.</p>
+{#- Cleanup artifacts: a table, then a detail entry per artifact. Options
+    show_table / show_details leave either part out. -#}
+<section class="rw-block rw-block-cleanup{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if not b.has_items %}<p class="rw-empty">No cleanup artifacts recorded.</p>
 {% else %}
-{{ strips(b.above) }}
+{% if b.show_table %}{{ strips(b.above) }}
 <table class="rw-table">
 <thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>ARTIFACT</th><th>TYPE</th><th>STATUS</th><th>LOCATION</th><th>ASSETS</th></tr></thead>
 <tbody>
@@ -14,6 +16,7 @@
 </tbody>
 </table>
 {{ strips(b.below) }}
+{% endif %}
 {% if b.details %}<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Artifact Details</h2>
 {% for d in b.details %}{{ detail(d, d.number ~ '.', '', 'rw-ca') }}
 {% endfor %}{% endif %}

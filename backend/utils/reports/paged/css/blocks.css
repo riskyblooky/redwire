@@ -110,3 +110,28 @@
 .rw-caption { font-size: 8pt; color: var(--rw-mute); margin-top: 1.5mm; }
 .rw-figno { font-weight: 600; color: var(--rw-ink); }
 .rw-attachment { font-size: 8.4pt; color: var(--rw-mute); margin: 2mm 0; }
+
+/* ── blocks (layouts made of blocks, M7) ───────────────────────────── */
+/* Finding details that continue the summary before them (no title of
+   their own) add no gap: the first finding starts its own page anyway. */
+.rw-block-details.rw-cont { margin-top: 0; }
+/* Flow layout and compact findings: one after another, no page each. */
+.rw-finding.rw-flow { break-before: auto; margin-top: calc(9mm * var(--rw-space)); }
+.rw-doc .rw-finding.rw-compact .rw-finding-title { font-size: 12.5pt; }
+.rw-evidence-appendix { break-before: page; }
+.rw-doc .rw-appendix-ref { font-weight: 600; color: var(--rw-ink); margin: calc(5mm * var(--rw-space)) 0 2mm; }
+.rw-doc .rw-group-head { font-size: 10.5pt; margin: calc(5mm * var(--rw-space)) 0 1.5mm; }
+.rw-group-count { color: var(--rw-mute); font-weight: 400; }
+/* Key facts: tiles in one unbreakable row. */
+.rw-facts { display: flex; flex-wrap: wrap; break-inside: avoid; margin: 2mm 0 4mm; }
+.rw-facts .rw-fact { width: 21%; margin: 0 4% 2mm 0; }
+.rw-ov-tile-plain { border-left-color: var(--rw-brand); }
+.rw-nowrap { white-space: nowrap; }
+.rw-doc .rw-doc-current th { text-align: left; width: 32mm; }
+/* A block on landscape pages (page.css.j2 defines the page). */
+.rw-landscape { page: rw-landscape; }
+.rw-fact.rw-ov-tile-critical { border-left-color: var(--rw-critical); }
+.rw-fact.rw-ov-tile-high { border-left-color: var(--rw-high); }
+.rw-fact.rw-ov-tile-medium { border-left-color: var(--rw-medium); }
+.rw-fact.rw-ov-tile-low { border-left-color: var(--rw-low); }
+.rw-fact.rw-ov-tile-info { border-left-color: var(--rw-info); }

@@ -94,13 +94,15 @@ class MarkdownReportGenerator:
         marking_profile=None,
         finding_statuses=None,
         detection_results=None,
+        block_inputs=None,
     ):
         self.doc = build_report_document(
             engagement, sections, findings, testcases, cleanup_artifacts,
             theme=theme, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields,
             default_title=_DEFAULTS['cover_title'],
-            finding_statuses=finding_statuses, detection_results=detection_results)
+            finding_statuses=finding_statuses, detection_results=detection_results,
+            **(block_inputs or {}))
 
     @staticmethod
     def _p(mark) -> str:

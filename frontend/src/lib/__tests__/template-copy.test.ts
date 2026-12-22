@@ -50,21 +50,35 @@ describe('copyRunbook', () => {
 });
 
 describe('copyReportLayout', () => {
-    it('keeps only the section fields the create schema accepts, in order', () => {
+    it('keeps each block with its options, marking and page break, in order; settings and types too', () => {
         const body = copyReportLayout({
-            name: 'Layout', description: 'd',
+            name: 'Layout', description: 'd', settings: { number_headings: true }, engagement_types: ['Red Team'],
             sections: [
-                { section_type: 'findings', title: 'F', content: null, sort_order: 5 },
-                { section_type: 'text', title: 'Intro', content: 'hi', sort_order: 1 },
-            ].map(s => ({ ...s, id: 'x' })),
+                { block_type: 'finding_details', title: 'F', content: null, sort_order: 5, options: { layout: 'flow' },
+                    classification_level: 'S', classification_suffix: null, page_break_before: true },
+                { block_type: 'text', title: 'Intro', content: 'hi', sort_order: 1, options: {}, content_ref_id: 'lib-1' },
+            ].map(s => ({ ...s, id: 'x', section_type: null })),
         });
         expect(body).toEqual({
-            name: 'Copy of Layout', description: 'd',
+            name: 'Copy of Layout', description: 'd', settings: { number_headings: true }, engagement_types: ['Red Team'],
             sections: [
-                { section_type: 'text', title: 'Intro', content: 'hi', sort_order: 0 },
-                { section_type: 'findings', title: 'F', content: '', sort_order: 1 },
+                { block_type: 'text', title: 'Intro', content: 'hi', sort_order: 0, options: null, content_ref_id: 'lib-1',
+                    classification_level: null, classification_suffix: null, page_break_before: false },
+                { block_type: 'finding_details', title: 'F', content: '', sort_order: 1, options: { layout: 'flow' }, content_ref_id: null,
+                    classification_level: 'S', classification_suffix: null, page_break_before: true },
             ],
         });
+    });
+
+    it('never copies the system slug or flag; a section from before blocks keeps its old kind', () => {
+        const body = copyReportLayout({
+            name: 'Sys', sections: [{ section_type: 'findings', title: 'F', sort_order: 0 }],
+            ...({ slug: 'external', is_system: true } as object),
+        });
+        expect(body).not.toHaveProperty('slug');
+        expect(body).not.toHaveProperty('is_system');
+        expect(body.sections[0]).toMatchObject({ section_type: 'findings', title: 'F' });
+        expect(body.sections[0]).not.toHaveProperty('block_type');
     });
 });
 

@@ -1,0 +1,5 @@
+{%- from 'macros/marks.html.j2' import pm -%}
+{#- A block's own classes (page break before, landscape pages) and its
+    chapter heading, when it prints one (option show_title). -#}
+{% macro cls(b) -%}{{ ' rw-break' if b.page_break else '' }}{{ ' rw-landscape' if b.landscape else '' }}{%- endmacro %}
+{% macro title(b) -%}{% if b.show_title %}<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>{% endif %}{%- endmacro %}

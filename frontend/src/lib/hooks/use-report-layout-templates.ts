@@ -1,23 +1,24 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '../api';
-import { ReportLayoutTemplate } from '../types';
+import { LayoutSettings, ReportLayoutTemplate } from '../types';
+import type { ReportSectionCreate } from './use-report-layouts';
 
-export interface ReportLayoutTemplateSectionCreate {
-    section_type: 'text' | 'findings' | 'testcases' | 'cleanup_artifacts';
-    title: string;
-    content?: string;
-    sort_order: number;
-}
+/** A template block: as a layout's, without an id (an unknown field is a 422). */
+export type ReportLayoutTemplateSectionCreate = Omit<ReportSectionCreate, 'id'>;
 
 export interface ReportLayoutTemplateCreate {
     name: string;
     description?: string;
+    settings?: LayoutSettings | null;
+    engagement_types?: string[] | null;
     sections: ReportLayoutTemplateSectionCreate[];
 }
 
 export interface ReportLayoutTemplateUpdate {
     name?: string;
     description?: string;
+    settings?: LayoutSettings | null;
+    engagement_types?: string[] | null;
     sections?: ReportLayoutTemplateSectionCreate[];
 }
 
@@ -48,6 +49,22 @@ export function useCreateReportLayoutTemplate() {
     return useMutation({
         mutationFn: async (template: ReportLayoutTemplateCreate) => {
             const { data } = await api.post<ReportLayoutTemplate>('/report-layout-templates', template);
+            return data;
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['report-layout-templates'] });
+        },
+    });
+}
+
+/** Save an engagement's saved layout as a template, server side: every block
+ *  with its options, marking and page break, and the layout's settings. The
+ *  template takes the layout's name. Needs manage_report_layout_templates. */
+export function useSaveLayoutAsTemplate() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (layoutId: string) => {
+            const { data } = await api.post<ReportLayoutTemplate>(`/report-layout-templates/from-layout/${layoutId}`);
             return data;
         },
         onSuccess: () => {

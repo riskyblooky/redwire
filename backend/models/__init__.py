@@ -25,6 +25,7 @@ from models.note import Note
 from models.runbook import Runbook, RunbookItem
 from models.report_layout import ReportLayout, ReportSection, SectionType
 from models.report_layout_template import ReportLayoutTemplate, ReportLayoutTemplateSection
+from models.report_content_item import ReportContentItem
 from models.report_theme import ReportTheme
 from models.report_docx_template import ReportDocxTemplate
 from models.engagement_report import EngagementReport, ReportSource
@@ -108,6 +109,7 @@ __all__ = [
     "SectionType",
     "ReportLayoutTemplate",
     "ReportLayoutTemplateSection",
+    "ReportContentItem",
     "ReportTheme",
     "ReportDocxTemplate",
     "EngagementReport",

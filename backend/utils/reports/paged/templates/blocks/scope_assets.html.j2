@@ -1,0 +1,18 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import strips -%}
+{#- The assets in scope. Assets carry no mark of their own: the table is an
+    aggregate with the engagement's default mark. -#}
+<section class="rw-block rw-block-assets{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if b.intro %}<div class="rw-rich">{{ b.intro }}</div>{% endif %}
+{% if not b.rows %}<p class="rw-empty">No assets recorded.</p>
+{% else %}{{ strips(b.above) }}
+<table class="rw-table">
+<thead><tr>{% for c in b.columns %}<th>{{ c.label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for r in b.rows %}<tr>{% for cell in r %}<td{% if b.columns[loop.index0].key == 'identifier' %} class="rw-code"{% endif %}>{{ cell }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}{% endif %}
+</section>

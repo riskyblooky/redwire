@@ -6,10 +6,15 @@ findings, test cases, cleanup items) plus the marking profile into one
 ``utils/reports/`` (``pdf/``, ``markdown_report.py``, ``html_report.py``) each keep their own layout code but take every
 decision about *content* from it:
 
-- what is in it at all: the layout decides. A kind of record the layout has
-  no section for (findings, test cases, cleanup) is left out entirely, so it
-  can't reach the risk overview, the attack graph, counts, the banner or a
-  test case's "discovered findings";
+- what is in it at all: the layout's blocks decide (``utils/reports/blocks``).
+  A kind of record no block needs (findings, test cases, cleanup) is left out
+  entirely, so it can't reach the risk overview, the attack graph, counts,
+  the banner or a test case's "discovered findings". A finding is in only if
+  some finding block's filters admit it (the disclosure rule,
+  ``blocks/filters.py``), and it carries only the fields and evidence some
+  finding details block prints, so a format that lays findings out its own
+  way (Word, Markdown, HTML, the Classic PDF, the spreadsheet) can't print
+  more than the layout asks for;
 - order: findings most-severe first, then by score (highest first, unscored
   last), then oldest first, then id, so a finding's F-number is the same
   every time the report is generated; test cases as a parent → child tree;
@@ -312,6 +317,9 @@ class FindingItem:
     custom_fields: list[tuple[str, str]]
     evidence: list[EvidenceItem]
     mark: Mark
+    # Field keys of custom_fields, in the same order (finding blocks name
+    # custom fields as cf:<key>).
+    custom_field_keys: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -362,6 +370,12 @@ class CleanupItem:
 
 @dataclass
 class SectionBlock:
+    """A section as the formats built before blocks see it: one of the four
+    old kinds, derived from the layout's blocks (a findings summary and
+    finding details make one FINDINGS section, at the first of them). Blocks
+    of other kinds are not here; those formats print the old fixed parts
+    (cover, contents, overview, graph) where they always did, when the
+    layout has the block (``ReportDocument.shows``)."""
     src: Any
     kind: str                 # TEXT | FINDINGS | TESTCASES | CLEANUP_ARTIFACTS
     title: str
@@ -369,6 +383,23 @@ class SectionBlock:
     heading_mark: Mark        # explicit section mark, else the structural mark
     mark: Mark                # the section content's effective mark
     page_break_before: bool
+
+
+@dataclass
+class BlockItem:
+    """One block of the layout, in order (the paged engine prints these)."""
+    spec: Any                 # blocks.BlockSpec
+    kind: str                 # registry kind (text, finding_details, ...)
+    title: str
+    content: str              # markdown: the block's own, or its library item's
+    options: dict             # resolved (defaults filled in)
+    heading_mark: Mark
+    mark: Mark
+    page_break_before: bool
+
+    @property
+    def section_id(self):
+        return self.spec.section_id
 
 
 @dataclass
@@ -392,6 +423,26 @@ class ReportDocument:
     # report_reference / report_version. '' when neither has one.
     reference: str = ''
     version: str = ''
+    # The layout's blocks in order, the structural parts it has, layout-wide
+    # settings, and records some blocks need beyond findings / test cases /
+    # cleanup (assets, team, issued reports), loaded by the route.
+    blocks: list = field(default_factory=list)
+    parts: set = field(default_factory=set)
+    layout_settings: dict = field(default_factory=dict)
+    extras: dict = field(default_factory=dict)
+
+    def shows(self, part: str) -> bool:
+        """Whether the layout has a block of this structural kind (cover,
+        contents, risk_overview, attack_narrative). The formats built before
+        blocks print those parts in their fixed place only when it does."""
+        return part in self.parts
+
+    @property
+    def finding_attack_path(self) -> bool:
+        """Whether a finding details block asks for each finding's attack
+        path (the old formats have one details layout; any block asking is
+        enough)."""
+        return any(b.kind == 'finding_details' and b.options.get('attack_path') for b in self.blocks)
 
     def use_report_identity(self, reference=None, version=None) -> None:
         """Apply the report's own reference / version (the generate
@@ -518,24 +569,75 @@ class _Marker:
         return Mark(lvl, None, e.portion_mark(lvl, None), b[1] if b else '#B91C1C')
 
 
+_LEGACY_KIND = {'text': 'TEXT', 'findings_summary': 'FINDINGS', 'finding_details': 'FINDINGS',
+                'test_cases': 'TESTCASES', 'cleanup': 'CLEANUP_ARTIFACTS'}
+
+
+def finding_content_plan(block_specs) -> dict:
+    """What the layout's finding blocks print, as one plan for the content
+    model: which standard fields (and their labels), which custom fields
+    (``None`` = every report-visible one) and whether evidence. The union
+    over the finding details blocks; with no details block, nothing beyond
+    the summary's columns."""
+    details = [sp.options for sp in block_specs if sp.kind == 'finding_details']
+    if not details:
+        return {'fields': set(), 'labels': {}, 'custom': set(), 'evidence': False}
+    fields: set = set()
+    labels: dict = {}
+    custom: Optional[set] = set()
+    for o in details:
+        keys = list(o.get('fields') or [])
+        fields.update(k for k in keys if not k.startswith('cf:'))
+        named = {k[3:] for k in keys if k.startswith('cf:')}
+        if not named:
+            custom = None
+        elif custom is not None:
+            custom |= named
+        for k, lbl in (o.get('field_labels') or {}).items():
+            if lbl and k not in labels:
+                labels[k] = lbl
+    return {'fields': fields, 'labels': labels, 'custom': custom,
+            'evidence': any((o.get('evidence') or 'inline') != 'none' for o in details)}
+
+
 def build_report_document(engagement, sections, findings, testcases, cleanup_artifacts=None,
                           theme=None, marking_profile=None, finding_custom_fields=None,
                           default_title='Red Team Assessment Report',
-                          finding_statuses=None, detection_results=None) -> ReportDocument:
+                          finding_statuses=None, detection_results=None, content_items=None,
+                          extras=None, layout_settings=None, text_resolver=None) -> ReportDocument:
+    """``sections``: the layout's section rows (blocks), or an old in-memory
+    section list without block types (expanded as the migration expands
+    stored layouts). ``content_items``: library item id → markdown, for text
+    blocks that link one. ``extras``: records blocks need beyond the three
+    lists (``assets``, ``team``, ``reports``). ``text_resolver``: applied to
+    every text block's markdown (the variables hook, M8); None leaves text
+    as typed."""
+    from utils.reports import blocks as _blocks
+    from utils.reports.blocks.filters import admits_any
+
     engine = MarkingEngine(marking_profile, engagement) if marking_profile else None
     mk = _Marker(engine)
     structural = mk.structural()
 
-    # The layout decides what the client receives: a kind of record it has no
-    # section for contributes nothing (not to the overview, the attack graph,
-    # counts, the banner, or a test case's linked findings).
-    kinds = {_v(s.section_type).upper() for s in (sections or [])}
-    if 'FINDINGS' not in kinds:
+    # The layout decides what the client receives: a kind of record no block
+    # needs contributes nothing (not to the overview, the attack graph,
+    # counts, the banner, or a test case's linked findings), and a finding is
+    # in only if some finding block's filters admit it (the disclosure rule).
+    block_specs = _blocks.specs(sections)
+    need = _blocks.needs(block_specs)
+    finding_filters = _blocks.finding_block_options(block_specs)
+    if not finding_filters:
         findings = []
-    if 'TESTCASES' not in kinds:
+    else:
+        findings = [f for f in (findings or [])
+                    if admits_any(finding_filters, _v(f.severity).upper(),
+                                  finding_status_group(getattr(f, 'status', None), finding_statuses))]
+    if 'testcases' not in need:
         testcases = []
-    if 'CLEANUP_ARTIFACTS' not in kinds:
+    if 'cleanup' not in need:
         cleanup_artifacts = []
+    plan = finding_content_plan(block_specs)
+    finding_fields = [(k, plan['labels'].get(k, lbl)) for k, lbl in _FINDING_FIELDS if k in plan['fields']]
 
     # Findings in a stable order (finding_sort_key), so F-numbers don't move
     # between two generations of the same report.
@@ -543,10 +645,16 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     # Numbers: permanent ones kept, the rest provisional after the highest.
     refs = finding_refs(ordered, getattr(engagement, 'last_report_number', None))
     f_items: list[FindingItem] = []
+    cf_defs = [d for d in (finding_custom_fields or [])
+               if plan['custom'] is None or d.field_key in plan['custom']]
     for f in ordered:
         fmark = mk.of(f)
+        cf = getattr(f, 'custom_fields', None) or {}
+        cf_rows = [(lbl, val, d.field_key) for d, (lbl, val) in
+                   ((d, (d.label, _format_report_cf_value(d.field_type, cf.get(d.field_key)))) for d in cf_defs)
+                   if val is not None]
         evidence = []
-        for e in (getattr(f, 'evidence', None) or []):
+        for e in (getattr(f, 'evidence', None) or []) if plan['evidence'] else []:
             if not getattr(e, 'include_in_report', False):
                 continue
             emark = mk.of(e) if getattr(e, 'classification_level', None) else fmark
@@ -563,8 +671,9 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             score=_score_info(f), category=_v(getattr(f, 'category', None)) if getattr(f, 'category', None) else '',
             assets=[AssetRef(a.name, _title_case(getattr(a, 'asset_type', None)) or 'Asset')
                     for a in (getattr(f, 'assets', None) or [])],
-            fields=_fields(f, _FINDING_FIELDS),
-            custom_fields=_report_cf_rows(finding_custom_fields, getattr(f, 'custom_fields', None)),
+            fields=_fields(f, finding_fields),
+            custom_fields=[(lbl, val) for lbl, val, _k in cf_rows],
+            custom_field_keys=[k for _l, _v2, k in cf_rows],
             evidence=evidence, mark=fmark))
     f_ref = {f.id: f.ref for f in f_items}
 
@@ -616,21 +725,32 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             finding_refs=[f_ref[x.id] for x in (getattr(ca, 'findings', None) or []) if x.id in f_ref],
             mark=mk.of(ca)))
 
-    s_items = []
-    for s in (sections or []):
-        smark = mk.of(s)
-        explicit = bool(getattr(s, 'classification_level', None))
+    b_items: list[BlockItem] = []
+    s_items: list[SectionBlock] = []
+    for sp in block_specs:
+        smark = mk.of(sp)
+        explicit = bool(sp.classification_level)
+        content = sp.content or ''
+        if sp.kind == 'text' and sp.content_ref_id and content_items and sp.content_ref_id in content_items:
+            content = content_items[sp.content_ref_id] or ''
+        if sp.kind == 'text' and text_resolver is not None and content:
+            content = text_resolver(content)
+        item = BlockItem(spec=sp, kind=sp.kind, title=sp.title or '', content=content, options=sp.options,
+                         heading_mark=smark if explicit else structural, mark=smark,
+                         page_break_before=bool(sp.page_break_before))
+        b_items.append(item)
+        legacy_kind = _LEGACY_KIND.get(sp.kind)
+        if legacy_kind is None or (legacy_kind == 'FINDINGS' and any(x.kind == 'FINDINGS' for x in s_items)):
+            continue
         s_items.append(SectionBlock(
-            src=s, kind=_v(s.section_type).upper(), title=s.title or '',
-            content=getattr(s, 'content', None) or '',
-            heading_mark=smark if explicit else structural, mark=smark,
-            page_break_before=bool(getattr(s, 'page_break_before', False))))
+            src=sp.src, kind=legacy_kind, title=item.title, content=content if legacy_kind == 'TEXT' else '',
+            heading_mark=item.heading_mark, mark=smark, page_break_before=item.page_break_before))
 
     # Banner: the high-water mark of every portion in the document.
     banner = None
     if engine:
         levels = [getattr(engagement, 'default_classification_level', None)]
-        levels += [s.mark.level for s in s_items]
+        levels += [b.mark.level for b in b_items]
         for f in f_items:
             levels.append(f.mark.level)
             levels += [e.mark.level for e in f.evidence]
@@ -651,7 +771,9 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         engagement_name=getattr(engagement, 'name', None) or '', generated_on=utcnow().date(),
         marking=engine, sections=s_items, findings=f_items, testcases=t_items, cleanup=c_items,
         banner=banner, structural_mark=structural, default_mark=mk.mark(None, None),
-        severity_counts=counts,
+        severity_counts=counts, blocks=b_items,
+        parts={sp.kind for sp in block_specs if sp.kind in _blocks.STRUCTURAL},
+        layout_settings=dict(layout_settings or {}), extras=dict(extras or {}),
         # Deprecated on the theme (set per report now): the fallback.
         reference=' '.join(str(getattr(theme, 'report_reference', None) or '').split()) if theme else '',
         version=' '.join(str(getattr(theme, 'report_version', None) or '').split()) if theme else '')

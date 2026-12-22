@@ -29,6 +29,12 @@ async def _setup(db, make_user, authenticate_as):
     return admin, engs
 
 
+def _text(sections):
+    """The layout's text blocks in order (an old-style list also gets the
+    parts it printed implicitly, cover and contents, as blocks)."""
+    return sorted((s for s in sections if s["block_type"] == "text"), key=lambda s: s["sort_order"])
+
+
 def _sections(*titles, ids=None):
     ids = ids or [None] * len(titles)
     return [{"id": i, "section_type": "text", "title": t, "content": f"{t} body", "sort_order": n}
@@ -47,7 +53,7 @@ async def test_section_ids_survive_save_and_removed_threads_are_deleted(client, 
                                 json={"name": "Main", "sections": _sections("Intro", "Scope")})
     assert created.status_code == 201, created.text
     layout = created.json()
-    intro, scope = sorted(layout["sections"], key=lambda s: s["sort_order"])
+    intro, scope = _text(layout["sections"])
 
     keep = await _thread(client, eng.id, intro["id"])
     gone = await _thread(client, eng.id, scope["id"])
@@ -58,7 +64,7 @@ async def test_section_ids_survive_save_and_removed_threads_are_deleted(client, 
         "sections": _sections("New", "Intro (edited)", ids=[None, intro["id"]]),
         "expected_updated_at": layout["updated_at"]})
     assert upd.status_code == 200, upd.text
-    secs = sorted(upd.json()["sections"], key=lambda s: s["sort_order"])
+    secs = _text(upd.json()["sections"])
     assert secs[1]["id"] == intro["id"] and secs[1]["title"] == "Intro (edited)"
     assert secs[0]["id"] not in (intro["id"], scope["id"])
 
@@ -74,22 +80,22 @@ async def test_foreign_section_id_creates_new_section(client, db_session, make_u
                            json={"name": "A", "sections": _sections("A1")})).json()
     b = (await client.post(f"/engagements/{eng_b.id}/report-layouts",
                            json={"name": "B", "sections": _sections("B1")})).json()
-    a_sec = a["sections"][0]["id"]
+    a_sec = _text(a["sections"])[0]["id"]
 
     # Sending another layout's section id must not move or modify it.
     upd = await client.put(f"/engagements/{eng_b.id}/report-layouts/{b['id']}",
                            json={"sections": _sections("Hijack", ids=[a_sec]), "expected_updated_at": b["updated_at"]})
     assert upd.status_code == 200, upd.text
-    assert upd.json()["sections"][0]["id"] != a_sec
+    assert a_sec not in {s["id"] for s in upd.json()["sections"]}
     a_after = (await client.get(f"/engagements/{eng_a.id}/report-layouts/{a['id']}")).json()
-    assert a_after["sections"][0]["id"] == a_sec and a_after["sections"][0]["title"] == "A1"
+    assert _text(a_after["sections"])[0]["id"] == a_sec and _text(a_after["sections"])[0]["title"] == "A1"
 
 
 async def test_thread_create_checks_section_engagement_and_anchor(client, db_session, make_user, authenticate_as):
     _, (eng_a, eng_b) = await _setup(db_session, make_user, authenticate_as)
     a = (await client.post(f"/engagements/{eng_a.id}/report-layouts",
                            json={"name": "A", "sections": _sections("A1")})).json()
-    sec = a["sections"][0]["id"]
+    sec = _text(a["sections"])[0]["id"]
 
     cross = await _thread(client, eng_b.id, sec)
     assert cross.status_code == 400
@@ -118,7 +124,7 @@ async def test_stale_layout_save_is_refused(client, db_session, make_user, authe
     layout = (await client.post(f"/engagements/{eng.id}/report-layouts",
                                 json={"name": "L", "sections": _sections("Intro")})).json()
     url = f"/engagements/{eng.id}/report-layouts/{layout['id']}"
-    sec = layout["sections"][0]["id"]
+    sec = _text(layout["sections"])[0]["id"]
 
     missing = await client.put(url, json={"sections": _sections("x", ids=[sec])})
     assert missing.status_code == 400

@@ -476,15 +476,63 @@ numbers as the PDF: reference, title, severity, score and vector, status (as
 the client reads it), affected assets, description, impact, remediation,
 references (as plain text), the date found and, with marking on, each
 finding's classification under a banner row. The header row stays in place
-and has filters. It needs a layout with a Findings section. Text that a
+and has filters. It needs a layout with a findings summary or finding details block. Text that a
 spreadsheet would run as a formula (starting with `=`, `+`, `-` or `@`) is
 kept as text.
 
+**The layout: a list of blocks.** A report layout is an ordered list of
+**blocks**, each one part of the report: cover, contents, text, key facts,
+risk overview, findings summary, finding details, attack narrative, test
+cases, cleanup, scope and assets, severity definitions, team and document
+control. Edit it in the **Report Builder** on the Reporting tab (or, for a
+reusable layout, under Templates › Report Layouts):
+
+- **Add block** opens a picker grouped by kind, saying what each block
+  prints. Drag a block by its handle to move it; the buttons on its row
+  duplicate or remove it. Each row shows the block's type and title, a short
+  summary of the options you changed, its classification marking, a mark if
+  it starts on a new page, and the formats that leave it out ("PDF only",
+  "No Word, Markdown").
+- **Select a block** to edit it: its title, classification marking (the title
+  only; text paragraphs are marked by hand) and *Start on a new page*, the
+  text of a text block, and its **options**: for finding blocks which
+  severities and statuses they list, which fields print and in what order
+  (your custom finding fields shown in reports included) and different
+  headings for them, the summary table's columns and grouping, which
+  severities print compact, and where evidence goes; for key facts the
+  figures; for severity definitions your own wording; and so on. A changed
+  option shows a reset button, and **Reset to defaults** puts the block back.
+  If the server refuses an option when you save, the block is marked in the
+  list with the reason. A text block that prints a library item shows which
+  one and can't be edited in the layout.
+- **Preview** (with `report_generate`) shows the selected block beside the
+  editor as the new PDF engine prints it, with this engagement's data and the
+  theme and marking chosen in the generator, about a second after you stop
+  editing, unsaved changes included. A long block shows its first pages and
+  first few findings, test cases or cleanup items. If someone else's preview
+  is being built, yours follows a moment later.
+- Under a finding, test case or cleanup block you can also pick which
+  findings, test cases or cleanup items this report includes. That choice
+  isn't saved with the layout and applies to the whole report.
+- **Save Layout** saves it; reports are built from the saved layout, so
+  generating with unsaved changes asks to save first. **Save as Template**
+  (with `manage_report_layout_templates`) copies the saved layout, options,
+  markings and page breaks included.
+
+**Formats.** Some blocks print only in some formats: key facts, scope and
+assets, severity definitions, team and document control only in the PDF;
+the risk overview and the attack narrative not in Word or Markdown; the
+contents not in Markdown. When you pick a format in the generator, the blocks
+it leaves out are listed under it (click one to open it); nothing is dropped
+silently.
+
 **The layout decides what the client gets.** Findings, test cases and cleanup
-items are in a report only when its layout has a section for them: a layout
-with only text sections (a cover letter, say) carries no finding, asset or
-attack graph in any format. The PDF's risk overview and attack graph come with
-a Findings section. A test case lists only the findings that are in the report.
+items are in a report only when its layout has a block for them, and a
+finding only when a findings summary or finding details block lets it in
+(its severity and status filters). A finding no block admits is in no count,
+chart or attack graph either. A layout with only text blocks (a cover letter,
+say) carries no finding, asset or attack graph in any format. A test case
+lists only the findings that are in the report.
 
 **What the client reads:**
 
@@ -504,7 +552,7 @@ a Findings section. A test case lists only the findings that are in the report.
 
 **Pre-flight Check.** Beside *Generate Report*, it shows how many findings the
 report will include, by status, and what's left out (Withdrawn, not selected,
-or no Findings section in the layout). Once a report has been issued it also
+or no finding block in the layout). Once a report has been issued it also
 says how many included findings have permanent numbers and which numbers new
 ones will get ("3 findings have permanent numbers; 1 new finding will get
 F04"). It warns about template placeholder
@@ -680,7 +728,11 @@ The **Templates** hub has a tab per kind:
   every engagement of a given type starts with consistent coverage. Only
   published content applies.
 - <span class="rw-icon rw-icon-FileText text-green-400"></span> **Report layouts**
-  — the section structure and order of a report.
+  — the blocks a report is made of, in order, with their options (see
+  [Reports](#reports)). **Starting layout for** names the engagement types a
+  template suits; *Import Template* lists those first on such engagements.
+  Templates that come with RedWire carry a **System** badge and can't be
+  deleted.
 - <span class="rw-icon rw-icon-Sparkles text-lime-400"></span> **Report themes** —
   the look of a PDF report, made of five choices: **logo**, **brand colour**,
   **font pair** (Modern: IBM Plex; Classic: Liberation Sans, Arial-like;
@@ -695,7 +747,7 @@ The **Templates** hub has a tab per kind:
   them; pick a marking profile above it to see the banners too. The theme also
   sets the cover title, page size, header and footer zones, page numbers, and
   whether the PDF has its **Risk overview** charts page and **Attack graph**
-  (switch either off; they only ever appear with a Findings section).
+  (switch either off; they only ever appear with a finding block).
   The new look is what PDF reports print by default. The **Classic** PDF
   engine (the fallback, kept for one release) keeps the old look, set by the
   fields under **Legacy (old engine)** (collapsed): colours, table header

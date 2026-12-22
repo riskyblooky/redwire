@@ -62,7 +62,7 @@ ACTIVITY_RESOURCE_TYPES: frozenset[str] = frozenset({rt.value for rt in Resource
     "finding_status", "detection_result", "tag",
     "infra_item", "infra_domain", "infra_assignment",
     "ai_setting", "intel_item", "intel_feed", "report_docx_template",
-    "engagement_report",
+    "engagement_report", "report_layout_template", "report_content_item",
 })
 
 class Thread(Base):

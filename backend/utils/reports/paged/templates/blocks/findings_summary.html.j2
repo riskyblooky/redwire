@@ -1,0 +1,44 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
+{#- The findings summary: the severity distribution, then the table (one per
+    group when grouped). Columns are the block's; a finding printed in
+    detail links to its page. -#}
+<section class="rw-block rw-block-findings{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if not b.rows %}<p class="rw-empty">{{ b.empty }}</p>
+{% else %}
+{% if b.distribution %}<div class="rw-keep">
+<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Severity Distribution</h2>
+{{ strips(b.distribution.above) }}
+<div class="rw-chart rw-sev-dist">{{ b.distribution.bar }}</div>
+<p class="rw-sev-key">{% for r in b.distribution.legend %}<span class="rw-sev-key-item"><span class="rw-dot rw-dot-{{ r.severity }}"></span><b>{{ r.count }}</b> {{ r.label }}</span>{% endfor %}</p>
+{{ strips(b.distribution.below) }}
+</div>
+{% endif %}
+<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Findings Summary</h2>
+{% for g in b.groups %}
+{% if g.label %}<h3 class="rw-group-head">{{ g.label }} <span class="rw-group-count">({{ g.rows|length }})</span></h3>{% endif %}
+{{ strips(g.above) }}
+<table class="rw-table rw-summary">
+<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}{% for c in b.columns %}<th{% if c.num %} class="rw-num"{% endif %}>{{ c.label }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for r in g.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}
+{%- for c in b.columns -%}
+{%- if c.key == 'ref' %}<td class="rw-ref">{% if r.href %}<a href="{{ r.href }}">{{ r.ref }}</a>{% else %}{{ r.ref }}{% endif %}</td>
+{%- elif c.key == 'title' %}<td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}</td>
+{%- elif c.key == 'severity' %}<td><span class="rw-sev rw-sev-{{ r.severity }}">{{ r.severity_label|upper }}</span></td>
+{%- elif c.key == 'score' %}<td class="rw-num">{{ r.score }}</td>
+{%- elif c.key == 'status' %}<td class="{{ r.status_cls }}">{{ r.status }}</td>
+{%- elif c.key == 'assets' %}<td>{{ r.assets }}</td>
+{%- elif c.key == 'category' %}<td>{{ r.category }}</td>
+{%- elif c.key == 'page' %}<td class="rw-num">{% if r.href %}<a class="rw-pageref" href="{{ r.href }}"></a>{% else %}—{% endif %}</td>
+{%- endif -%}
+{%- endfor -%}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(g.below) }}
+{% endfor %}
+{% endif %}
+</section>

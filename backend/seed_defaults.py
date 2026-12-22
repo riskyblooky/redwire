@@ -461,14 +461,20 @@ async def seed_default_report_layout() -> bool:
         )
         db.add(tpl)
         await db.flush()
-        for s in _DEFAULT_LAYOUT_SECTIONS:
+        # As blocks (docs/report-engine-weasyprint.md 9.1): the old section
+        # list with the parts that used to be implicit made explicit.
+        from utils.reports.blocks.legacy import expand_rows, section_type_for
+        for i, s in enumerate(expand_rows(_DEFAULT_LAYOUT_SECTIONS)):
+            st = section_type_for(s["block_type"])
             db.add(ReportLayoutTemplateSection(
                 id=str(uuid.uuid4()),
                 template_id=tpl.id,
-                section_type=s["section_type"],
+                block_type=s["block_type"],
+                options=s.get("options") or None,
+                section_type=st,
                 title=s["title"],
-                content=s["content"],
-                sort_order=s["sort_order"],
+                content=s.get("content") or "",
+                sort_order=i,
             ))
         await db.commit()
     return True

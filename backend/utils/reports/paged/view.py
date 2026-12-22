@@ -228,215 +228,148 @@ def _svg(s: Optional[str]) -> Optional[Markup]:
     return Markup(s) if s else None
 
 
+class BlockView:
+    """What every block's ``build`` (``utils/reports/blocks/<kind>.py``)
+    works with: the job's plain data plus the shared, order-dependent state
+    (marks → classes, figure numbers, the contents, heading numbers,
+    finding anchors). Blocks are built in document order, so numbering and
+    anchors come out as they print."""
+
+    def __init__(self, job: dict, assets: dict, *, probe: Optional[Callable] = None,
+                 burn: Optional[Callable] = None):
+        self.job = job
+        self.ctx = ctx = job['context']
+        self.paged = paged = job['paged']
+        self.assets = assets
+        self.marking = marking = paged.get('marking') or {}
+        self.marks = _Marks()
+        self.theme = theme = paged['theme']
+        self.page_size = theme['page_size'] if theme['page_size'] in CONTENT_WIDTH_PT else 'letter'
+        self.width_pt = CONTENT_WIDTH_PT[self.page_size]
+        self.image_anchors = marking.get('image_anchors') or []
+        self.table_anchors = marking.get('table_anchors') or []
+        self.per_row = bool(marking.get('per_row'))
+        self.stamp_images = bool(marking.get('stamp'))
+        self.figures = _Figures(assets, self.marks, page_size=self.page_size, stamp_burn=self.stamp_images,
+                                probe=probe, burn=burn)
+        self.rich = _Rich(job.get('markdown_images') or {}, assets, self.figures, self.image_anchors)
+        self.show_filenames = bool(theme.get('show_filenames', True))
+        self.show_graph = bool(theme.get('show_attack_graph', True))
+        self.show_overview = bool(theme.get('show_risk_overview', True))
+        self.tokens = paged['tokens']
+        self.structural = self.marks(ctx['marking']['structural_mark'], ctx['marking'].get('structural_mark_color', ''))
+        dm = paged.get('default_mark') or {}
+        self.default_mark = self.marks(dm.get('token', ''), dm.get('color', ''))
+        self.agg_above, self.agg_below = strips(self.default_mark, self.table_anchors, caption_as=('BOTTOM', 'RIGHT'))
+        chain = paged.get('chain')
+        self.chain_t = ((chain['vault_nodes'], chain['edges'], {tuple(p) for p in chain['dupes']})
+                        if chain else None)
+        # Level → rank, to pick a table's mark (the highest of its rows).
+        self.ranks = paged.get('mark_ranks') or {}
+        # A preview prints only the first few records of a long block.
+        self.limit = paged.get('limit_items')
+        self.contents: list = []
+        self._heading_no = 0
+        self._number_all = bool((paged.get('layout') or {}).get('number_headings'))
+        # Finding ref → its anchor in the document (the first detail block
+        # that prints it), known before any block is built so a summary can
+        # link forward.
+        self.finding_anchor: dict = dict(paged.get('finding_anchors') or {})
+        self._anchors_used: set = set()
+
+    # ── shared helpers ──────────────────────────────────────────────────
+
+    def mark_of(self, item: dict, prefix: str = '') -> dict:
+        return self.marks(item.get(prefix + 'mark', ''), item.get(prefix + 'mark_color', ''))
+
+    def heading(self, b: dict, *, level: int = 1, listed: bool = True) -> dict:
+        """The block's heading: id, title (numbered when asked), mark,
+        bookmark text, and whether it prints. A printed heading is listed in
+        the contents."""
+        hmark = self.marks(b.get('heading_mark', ''), b.get('heading_mark_color', ''))
+        opts = b.get('options') or {}
+        title = b.get('title') or ''
+        show = bool(opts.get('show_title', True)) and bool(title)
+        if show and (opts.get('numbered') or (self._number_all and b['kind'] not in ('cover', 'contents'))):
+            self._heading_no += 1
+            title = f'{self._heading_no}. {title}'
+        if show and listed:
+            self.contents.append({'href': f"#{b['id']}", 'level': level, 'ref': '', 'mark': hmark, 'title': title})
+        return {'id': b['id'], 'title': title, 'mark': hmark, 'show_title': show,
+                'bm': f"{hmark['token']} {title}".strip()}
+
+    def frame(self, b: dict, template: str, **extra) -> dict:
+        """The block dict a template gets: kind (template name), heading,
+        page break and landscape classes, plus ``extra``."""
+        opts = b.get('options') or {}
+        return {'kind': template, **self.heading(b), 'page_break': bool(b.get('page_break')),
+                'landscape': bool(opts.get('landscape')), **extra}
+
+    def table_mark(self, items: list) -> tuple:
+        """(mark, strips above, strips below) for a table of ``items``: the
+        highest-ranked row mark, carrying its suffix."""
+        best, best_rank = None, -1
+        for it in items:
+            if not it.get('mark'):
+                continue
+            r = self.ranks.get(it.get('mark_level') or '', 0)
+            if r > best_rank:
+                best, best_rank = it, r
+        m = self.marks(best['mark'], best.get('mark_color', '')) if best else self.marks('', '')
+        return (m,) + strips(m, self.table_anchors, caption_as=('BOTTOM', 'RIGHT'))
+
+    def findings_for(self, opts: dict) -> list:
+        """The document's findings this block's own filters admit."""
+        from utils.reports.blocks.filters import admits
+        return [f for f in self.ctx['findings'] if admits(opts, f['severity'], f['status_group'])]
+
+    def anchor_for(self, ref: str) -> str:
+        """A unique anchor for a finding printed in detail: its ref the
+        first time, ``ref-2`` ... after."""
+        n, anchor = 1, ref
+        while anchor in self._anchors_used:
+            n += 1
+            anchor = f'{ref}-{n}'
+        self._anchors_used.add(anchor)
+        return anchor
+
+    def severity_rows(self, findings: list) -> list:
+        counts = {s: 0 for s in _SEVERITIES}
+        for f in findings:
+            counts[f['severity'] if f['severity'] in counts else 'INFO'] += 1
+        labels = {r['severity']: r for r in self.ctx['counts']['severity_rows']}
+        return [{**labels.get(s, {'severity': s, 'label': s.title()}), 'count': counts[s]} for s in _SEVERITIES]
+
+    def limited(self, items: list) -> list:
+        return items[: self.limit] if self.limit else items
+
+
 def build_view(job: dict, assets: dict, dropped: Optional[dict] = None, *,
                probe: Optional[Callable] = None, burn: Optional[Callable] = None) -> dict:
     """The template context. ``assets`` are the checked files (key → path);
     a staged image that failed its check is in ``dropped``. ``probe`` and
-    ``burn``: see ``_Figures``."""
-    from utils.reports import svg as _svgmod
-    from utils.reports.content import testcase_summary_line
+    ``burn``: see ``_Figures``. Each block in ``job['paged']['blocks']`` is
+    built by its kind's module (``utils/reports/blocks``), in order."""
+    from utils.reports import blocks as _blocks
 
-    ctx = job['context']
-    paged = job['paged']
-    marking = paged.get('marking') or {}
-    marks = _Marks()
-    theme = paged['theme']
-    page_size = theme['page_size'] if theme['page_size'] in CONTENT_WIDTH_PT else 'letter'
-    width_pt = CONTENT_WIDTH_PT[page_size]
-    image_anchors = marking.get('image_anchors') or []
-    table_anchors = marking.get('table_anchors') or []
-    per_row = bool(marking.get('per_row'))
-    stamp_images = bool(marking.get('stamp'))
-    figures = _Figures(assets, marks, page_size=page_size, stamp_burn=stamp_images, probe=probe, burn=burn)
-    rich = _Rich(job.get('markdown_images') or {}, assets, figures, image_anchors)
-    show_filenames = bool(theme.get('show_filenames', True))
-    show_graph = bool(theme.get('show_attack_graph', True))
-    tokens_in = paged['tokens']
-    structural = marks(ctx['marking']['structural_mark'], ctx['marking'].get('structural_mark_color', ''))
-    dm = paged.get('default_mark') or {}
-    default_mark = marks(dm.get('token', ''), dm.get('color', ''))
-    chain = paged.get('chain')
-    chain_t = ((chain['vault_nodes'], chain['edges'], {tuple(p) for p in chain['dupes']})
-               if chain else None)
-    kinds = {s['kind'] for s in ctx['sections']}
-
-    contents: list = []
-    blocks: list = []
-
-    def table_marks(which):
-        t = paged['tables'][which]
-        m = marks(t['token'], t['color'])
-        return (m,) + strips(m, table_anchors, caption_as=('BOTTOM', 'RIGHT'))
-
-    def heading(bid: str, title: str, mark: dict) -> dict:
-        contents.append({'href': f'#{bid}', 'level': 1, 'ref': '', 'mark': mark, 'title': title})
-        return {'id': bid, 'title': title, 'mark': mark, 'bm': f"{mark['token']} {title}".strip()}
-
-    # ── summaries of the findings (only when the layout has findings: R7) ──
-    findings_ctx = ctx['findings'] if 'FINDINGS' in kinds else []
-    sev_rows = [{'severity': r['severity'].lower(), 'label': r['label'], 'count': r['count']}
-                for r in ctx['counts']['severity_rows']]
-    agg_above, agg_below = strips(default_mark, table_anchors, caption_as=('BOTTOM', 'RIGHT'))
-    if findings_ctx and theme.get('show_risk_overview', True):
-        figs = _svgmod.key_figures(ctx)
-        rating = figs[0]
-        blocks.append({
-            'kind': 'overview', **heading('risk-overview', 'Risk Overview', structural),
-            'rating': rating['value'], 'rating_sev': rating['severity'].lower(), 'rating_note': rating['note'],
-            'tiles': [{'value': f['value'], 'label': f['label'], 'key': f['key']} for f in figs[1:]],
-            'donut': _svg(_svgmod.severity_donut_svg(ctx['counts']['severity_rows'], len(findings_ctx),
-                                                    tokens=tokens_in, size=104.0)),
-            'legend': sev_rows,
-            'exposure': _svg(_svgmod.asset_exposure_svg(_svgmod.asset_exposure(ctx), tokens=tokens_in,
-                                                        width=width_pt)),
-            'above': agg_above, 'below': agg_below,
-        })
-    if findings_ctx and show_graph:
-        graph = _svgmod.attack_graph_svg(ctx, chain=chain_t, tokens=tokens_in, width=width_pt)
-        if graph:
-            blocks.append({'kind': 'attack_graph', **heading('attack-graph', 'Attack Graph', structural),
-                           'svg': _svg(graph)})
-
-    for si, sec in enumerate(ctx['sections'], 1):
-        kind = sec['kind']
-        hmark = marks(sec['heading_mark'], sec.get('heading_mark_color', ''))
-        title = sec['title'] or kind.replace('_', ' ').title()
-        block = {'kind': kind.lower(), **heading(f'sec-{si}', title, hmark),
-                 'page_break': bool(sec['page_break_before'])}
-        smark = marks(sec.get('mark', ''), sec.get('mark_color', ''))
-        if kind == 'TEXT':
-            block['html'] = rich(_field_text(sec['content']), smark)
-        elif kind == 'FINDINGS':
-            tmark, top, bottom = table_marks('findings')
-            rows, findings = [], []
-            for f in ctx['findings']:
-                fmark = marks(f['mark'], f.get('mark_color', ''))
-                sev = f['severity'] if f['severity'] in _SEVERITIES else 'INFO'
-                score = f['score']
-                rows.append({'ref': f['ref'], 'href': f"#{f['ref']}", 'title': f['title'], 'mark': fmark,
-                             'severity': sev.lower(), 'severity_label': f['severity_label'],
-                             'score': ('—' if score['value'] is None else f"{score['value']:.1f}")
-                             if score['numeric'] else (score['outcome'] or '—'),
-                             'status': f['status_label'],
-                             'status_cls': _STATUS_CLASS.get(f['status_group'], '')})
-                above, below = strips(fmark, table_anchors, caption_as=('BOTTOM', 'RIGHT'))
-                fields = [{'label': fld['label'], 'key': fld['key'], 'html': rich(fld['text'], fmark)}
-                          for fld in f['fields'] if (fld.get('text') or '').strip()]
-                evidence = []
-                for e in f['evidence']:
-                    emark = marks(e['mark'], e.get('mark_color', ''))
-                    desc = e['description'] or ''
-                    caption = '  '.join(p for p in (desc, f"[{e['filename']}]" if show_filenames and
-                                                    e['filename'] else '') if p)
-                    item = {'mark': emark, 'caption': caption, 'filename': e['filename'],
-                            'description': desc, 'caption_mark': 'CAPTION' in image_anchors,
-                            'show_filename': show_filenames}
-                    key = (e.get('image') or {}).get('$image') if e['is_image'] else None
-                    if key and key in assets:
-                        n = figures.next()
-                        ea, eb = strips(emark, image_anchors)
-                        labels: list = []
-                        if stamp_images and emark['token']:
-                            from utils.reports import stamp as _stamp
-                            key, labels = figures.stamp(key, emark, _stamp.stamp_anchors(image_anchors),
-                                                        _EVIDENCE_MAX_H_PT)
-                        item.update(kind='image', src=f'rw-asset:{key}', id=f'fig-{n}', number=n,
-                                    above=ea, below=eb, stamps=labels,
-                                    alt=desc or f"Screenshot: {e['filename'] or 'evidence'}")
-                    elif e['is_image']:
-                        item.update(kind='missing')
-                    else:
-                        item.update(kind='file')
-                    evidence.append(item)
-                attack_path = None
-                if show_graph:
-                    attack_path = _svg(_svgmod.finding_graph_svg(ctx, f['ref'], chain=chain_t, tokens=tokens_in,
-                                                                 width=width_pt - 8))
-                findings.append({
-                    'ref': f['ref'], 'title': f['title'], 'mark': fmark,
-                    'bm': f"{f['ref']}  {(fmark['token'] + ' ') if fmark['token'] else ''}{f['title']}",
-                    'severity': sev.lower(), 'severity_label': f['severity_label'],
-                    'status': f['status_label'],
-                    'status_cls': _STATUS_CLASS.get(f['status_group'], ''),
-                    'score_label': score['label'] or 'Score', 'score': score['text'] or '—',
-                    'assets': f['asset_names'] or 'N/A', 'category': f['category'],
-                    'fields': fields,
-                    'custom_fields': f['custom_fields'],
-                    'attack_path': attack_path,
-                    'evidence': evidence, 'above': above, 'below': below,
-                })
-                contents.append({'href': f"#{f['ref']}", 'level': 2, 'ref': f['ref'], 'mark': fmark,
-                                 'title': f['title']})
-            block.update(rows=rows, findings=findings, table_mark=tmark, above=top, below=bottom,
-                         distribution={'bar': _svg(_svgmod.severity_bar_svg(ctx['counts']['severity_rows'],
-                                                                            tokens=tokens_in, width=width_pt)),
-                                       'legend': sev_rows, 'above': agg_above, 'below': agg_below},
-                         severity_bar=bool(theme.get('show_severity_bar', True)))
-        elif kind == 'TESTCASES':
-            tmark, top, bottom = table_marks('testcases')
-            rows, details = [], []
-            show_det = bool(ctx['counts']['shows_detection'])
-            for t in ctx['testcases']:
-                tm = marks(t['mark'], t.get('mark_color', ''))
-                depth = min(int(t['depth']), 6)
-                rows.append({'ref': t['ref'], 'number': t['number'], 'depth': depth, 'title': t['title'],
-                             'mark': tm, 'category': t['category'], 'status': t['status_label'],
-                             'status_cls': _TC_STATUS_CLASS.get(t['status'], 'rw-tc-none'),
-                             'detection': t['detection'], 'findings': t['finding_refs']})
-                meta = []
-                if t['category']:
-                    meta.append({'label': 'CATEGORY', 'value': t['category']})
-                if show_det and t['detection']:
-                    meta.append({'label': 'DETECTION', 'value': t['detection']})
-                if t['asset_names']:
-                    meta.append({'label': 'ASSETS', 'value': t['asset_names']})
-                if t['findings']:
-                    meta.append({'label': 'DISCOVERED FINDINGS', 'value': ', '.join(
-                        f"{lf['ref']} {lf['title']} ({lf['severity'].title()})".strip() for lf in t['findings'])})
-                above, below = strips(tm, table_anchors, caption_as=('BOTTOM', 'RIGHT'))
-                details.append({
-                    'id': f"tc-{t['ref']}", 'number': t['number'], 'title': t['title'], 'mark': tm,
-                    'depth': depth, 'status': t['status_label'],
-                    'status_cls': _TC_STATUS_CLASS.get(t['status'], 'rw-tc-none'), 'meta': meta,
-                    'fields': [{'label': fld['label'].upper(), 'html': rich(fld['text'], tm)}
-                               for fld in t['fields'] if (fld.get('text') or '').strip()],
-                    'above': above, 'below': below,
-                })
-            summary = testcase_summary_line(ctx['counts']['testcases'])
-            if show_det:
-                c = ctx['counts']['testcases']
-                summary += (f" · {c['detected']} detected · {c['partial']} partially detected · "
-                            f"{c['missed']} not detected")
-            block.update(rows=rows, details=details, table_mark=tmark, above=top, below=bottom,
-                         show_detection=show_det, summary=summary if rows else '')
-        elif kind == 'CLEANUP_ARTIFACTS':
-            tmark, top, bottom = table_marks('cleanup')
-            rows, details = [], []
-            for i, c in enumerate(ctx['cleanup'], 1):
-                cm = marks(c['mark'], c.get('mark_color', ''))
-                rows.append({'title': c['title'], 'mark': cm, 'type': c['type'], 'status': c['status'],
-                             'location': c['location'] or 'N/A', 'assets': c['asset_names']})
-                meta = [{'label': lbl, 'value': val} for lbl, val in (
-                    ('TYPE', c['type']), ('STATUS', c['status']), ('LOCATION', c['location']),
-                    ('ASSETS', c['asset_names'])) if val]
-                fields = [{'label': fld['label'].upper(), 'html': rich(fld['text'], cm)}
-                          for fld in c['fields'] if (fld.get('text') or '').strip()]
-                if meta or fields:
-                    above, below = strips(cm, table_anchors, caption_as=('BOTTOM', 'RIGHT'))
-                    details.append({'id': f'ca-{i}', 'number': i, 'title': c['title'], 'mark': cm,
-                                    'meta': meta, 'fields': fields, 'above': above, 'below': below})
-            block.update(kind='cleanup', rows=rows, details=details, table_mark=tmark, above=top, below=bottom)
-        else:
-            contents.pop()
+    v = BlockView(job, assets, probe=probe, burn=burn)
+    ctx, paged = v.ctx, v.paged
+    out: list = []
+    for b in paged['blocks']:
+        block = _blocks.get(b['kind'])
+        if block is None:
             continue
-        blocks.append(block)
+        built = block.build(v, b)
+        if built:
+            out.append(built)
 
+    marking = v.marking
     legend = [{'name': lg['name'], 'cls': f"rw-lg-{lg['index']}"} for lg in marking.get('legend', [])]
-    tokens = {**tokens_in, **marks.tokens()}
+    tokens = {**v.tokens, **v.marks.tokens()}
     # Every text the document prints, to decide whether the CJK face is needed.
     from utils.reports.font_catalog import font_face_css, needs_cjk
     cjk = needs_cjk(json.dumps(ctx, ensure_ascii=False), json.dumps(paged, ensure_ascii=False))
-    families = {STAMP_FAMILY} if figures.n else set()
+    families = {STAMP_FAMILY} if v.figures.n else set()
     for name in ('rw-font-body', 'rw-font-head', 'rw-font-mono'):
         val = tokens.get(name, '')
         if style.valid(name, val):
@@ -444,17 +377,18 @@ def build_view(job: dict, assets: dict, dropped: Optional[dict] = None, *,
     css = {
         'fonts': Markup(font_face_css(sorted(families), cjk=cjk)),
         'tokens': Markup(style.token_css(tokens)),
-        'rules': Markup(style.indexed_rules(len(marks.colours), len(legend))),
+        'rules': Markup(style.indexed_rules(len(v.marks.colours), len(legend))),
     }
     cover = dict(paged['cover'])
     cover.update(logo='logo' in assets, legend=legend if marking.get('show_legend') else [],
                  distribution=marking.get('distribution', ''))
+    theme = v.theme
     return {
         'lang': paged.get('lang', 'en'), 'meta': paged['meta'], 'banner': paged.get('banner'),
         'draft': bool(job.get('draft')), 'zones': theme['zones'], 'theme': theme, 'cover': cover,
         'header_logo': 'logo' in assets,
-        'structural_mark': structural, 'per_row': per_row,
-        'contents': contents, 'blocks': blocks, 'css': css,
-        'figures': figures.n, 'stamped': figures.stamped,
+        'structural_mark': v.structural, 'per_row': v.per_row,
+        'contents': v.contents, 'blocks': out, 'css': css,
+        'figures': v.figures.n, 'stamped': v.figures.stamped,
         'dropped': sorted((dropped or {}).keys()),
     }

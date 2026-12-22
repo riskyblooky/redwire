@@ -1,0 +1,16 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import strips -%}
+<section class="rw-block rw-block-team{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if b.intro %}<div class="rw-rich">{{ b.intro }}</div>{% endif %}
+{% if not b.rows %}<p class="rw-empty">No team members assigned.</p>
+{% else %}{{ strips(b.above) }}
+<table class="rw-table">
+<thead><tr><th>NAME</th>{% if b.show_role %}<th>ROLE</th>{% endif %}{% if b.show_email %}<th>E-MAIL</th>{% endif %}</tr></thead>
+<tbody>
+{% for r in b.rows %}<tr><td>{{ r.name }}</td>{% if b.show_role %}<td>{{ r.role }}</td>{% endif %}{% if b.show_email %}<td>{{ r.email }}</td>{% endif %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}{% endif %}
+</section>

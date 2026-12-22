@@ -1,7 +1,8 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
 {%- from 'macros/marks.html.j2' import pm -%}
 {#- The whole engagement's attack graph, on its own page. Only built when
     it is small enough to read on paper (svg.graph_is_drawable). -#}
-<section class="rw-block rw-block-graph rw-break" id="{{ b.id }}">
-<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
+<section class="rw-block rw-block-graph rw-break{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
 <div class="rw-chart rw-graph">{{ b.svg }}</div>
 </section>

@@ -40,6 +40,7 @@ import pyzipper
 logger = logging.getLogger(__name__)
 
 from schemas.engagement_transfer import ExportPreview, ImportPreview, ImportResult
+from utils.reports.blocks import sections as block_sections
 
 router = APIRouter(prefix="/engagements", tags=["engagements"])
 
@@ -498,6 +499,72 @@ def _plain_fields(model, row, parse_dt, handled=()) -> dict:
     return out
 
 
+def _import_layout_settings(raw) -> Optional[dict]:
+    """A layout's settings from an archive, if they validate (else none)."""
+    if not isinstance(raw, dict):
+        return None
+    from schemas.report_layout import LayoutSettings
+    try:
+        return LayoutSettings.model_validate(raw).model_dump()
+    except ValueError:
+        logger.warning("engagement-import: report layout settings dropped (invalid)")
+        return None
+
+
+async def _import_layout_sections(raw_sections, plain, local_id) -> list[dict]:
+    """An archive layout's sections as blocks, ready to store
+    (utils/reports/blocks/sections.py). An archive from before blocks has
+    no block_type anywhere: it is expanded exactly as the migration expanded
+    stored layouts. A block of a kind this version doesn't know is left out;
+    options that don't validate are dropped (the block's defaults apply), so
+    one bad value never refuses the archive. A library link is kept when the
+    item exists here, otherwise the section prints the item's text copied
+    into the archive."""
+    from models.report_content_item import ReportContentItem
+    from models.report_layout import ReportSection
+    from utils.reports import blocks as report_blocks
+
+    raw = []
+    for sec in (raw_sections or []):
+        if not isinstance(sec, dict):
+            continue
+        d = plain(ReportSection, sec, handled={"title", "block_type", "options"})
+        d["id"] = sec.get("id") if isinstance(sec.get("id"), str) else None
+        d["title"] = sec.get("title") if isinstance(sec.get("title"), str) else ""
+        if not isinstance(d.get("sort_order"), int):
+            d["sort_order"] = 0
+        bt = sec.get("block_type")
+        if bt is not None:
+            if not isinstance(bt, str) or report_blocks.get(bt) is None:
+                logger.warning("engagement-import: report section %r has unknown block_type=%r; left out",
+                               d["id"], bt)
+                continue
+            d["block_type"] = bt
+            opts = sec.get("options")
+            try:
+                report_blocks.validate_options(bt, opts)
+                d["options"] = opts
+            except report_blocks.BlockOptionsError as exc:
+                logger.warning("engagement-import: report section %r options dropped: %s", d["id"], exc)
+                d["options"] = None
+        ref = sec.get("content_ref_id")
+        if isinstance(ref, str) and ref and (bt or "text") == "text":
+            if await local_id(ReportContentItem, ref):
+                d["content_ref_id"] = ref
+            else:
+                snap = sec.get("content_ref") if isinstance(sec.get("content_ref"), dict) else {}
+                if isinstance(snap.get("content"), str):
+                    d["content"] = snap["content"]
+        raw.append(d)
+    try:
+        return block_sections.normalise(raw)
+    except report_blocks.BlockOptionsError as exc:       # not expected after the checks above
+        logger.warning("engagement-import: report layout sections refused (%s); imported without options", exc)
+        for d in raw:
+            d["options"] = None
+        return block_sections.normalise(raw)
+
+
 # ═════════════════════════════════════════════════════════════════════════
 #  EXPORT
 # ═════════════════════════════════════════════════════════════════════════
@@ -946,10 +1013,22 @@ async def export_engagement(
         .where(ReportLayout.engagement_id == engagement_id)
     )
     report_layouts = rl_res.scalars().all()
+    # A text block linked to a content library item carries a copy of the
+    # item (name, text): the library is instance-wide, not part of the
+    # archive, so an import elsewhere prints the copy instead.
+    from models.report_content_item import ReportContentItem
+    lib_ids = {s.content_ref_id for rl in report_layouts for s in rl.sections if s.content_ref_id}
+    lib = {r.id: {"name": r.name, "content": r.content or ""} for r in (await db.execute(
+        select(ReportContentItem).where(ReportContentItem.id.in_(lib_ids)))).scalars().all()} if lib_ids else {}
     data["report_layouts"] = []
     for rl in report_layouts:
         rl_dict = _row_dict(rl, _cols(ReportLayout))
-        rl_dict["sections"] = [_row_dict(s, _cols(ReportSection)) for s in rl.sections]
+        rl_dict["sections"] = []
+        for sec in rl.sections:
+            sd = _row_dict(sec, _cols(ReportSection))
+            if sec.content_ref_id in lib:
+                sd["content_ref"] = lib[sec.content_ref_id]
+            rl_dict["sections"].append(sd)
         data["report_layouts"].append(rl_dict)
     for rl in report_layouts:
         _collect_user_ids(rl, "created_by", "updated_by")
@@ -2258,21 +2337,18 @@ async def import_engagement(
             db.add(ReportLayout(
                 id=rl_new_id,
                 engagement_id=eng_new_id,
-                **plain(ReportLayout, rl, handled={"name"}),
+                **plain(ReportLayout, rl, handled={"name", "settings"}),
                 name=rl.get("name") if isinstance(rl.get("name"), str) and rl.get("name") else "Default",
+                settings=_import_layout_settings(rl.get("settings")),
                 created_by=resolve_user(rl.get("created_by")),
                 updated_by=resolve_user(rl.get("updated_by")),
             ))
             await db.flush()
-            for sec in (rl.get("sections") or []):
-                if not isinstance(sec, dict):
-                    continue
-                db.add(ReportSection(
-                    id=new_id(sec.get("id")) or str(uuid.uuid4()),
-                    report_layout_id=rl_new_id,
-                    **plain(ReportSection, sec, handled={"title"}),
-                    title=sec.get("title") if isinstance(sec.get("title"), str) else "",
-                ))
+            for d in await _import_layout_sections(rl.get("sections"), plain, local_id):
+                sec = block_sections.apply(ReportSection(), d)
+                sec.id = (new_id(d["id"]) if d["id"] else None) or str(uuid.uuid4())
+                sec.report_layout_id = rl_new_id
+                db.add(sec)
             await db.flush()
 
         # ── 16. Engagement reports (after evidence and report layouts) ──

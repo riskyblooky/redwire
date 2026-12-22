@@ -1,0 +1,1226 @@
+[
+ {
+  "kind": "cover",
+  "label": "Cover",
+  "description": "The title page, in the theme's cover style: title, client, reference, version, date and marking.",
+  "needs": [],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "docx",
+   "html",
+   "markdown"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false
+  }
+ },
+ {
+  "kind": "contents",
+  "label": "Contents",
+  "description": "Table of contents with page numbers: chapter headings, and findings under them.",
+  "needs": [],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "docx",
+   "html"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "depth": {
+     "default": 2,
+     "description": "1: chapters only; 2: chapters and the findings under them.",
+     "enum": [
+      1,
+      2
+     ],
+     "title": "Depth",
+     "type": "integer"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "depth": 2
+  }
+ },
+ {
+  "kind": "text",
+  "label": "Text",
+  "description": "Markdown text: an executive summary, scope, method, a letter. Its own text or a library item.",
+  "needs": [],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "docx",
+   "html",
+   "markdown"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false
+  }
+ },
+ {
+  "kind": "key_facts",
+  "label": "Key facts",
+  "description": "Up to four headline figures: counts of findings by severity or status, test case results, or your own.",
+  "needs": [
+   "findings"
+  ],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "$defs": {
+    "Fact": {
+     "additionalProperties": false,
+     "properties": {
+      "figure": {
+       "description": "What to count, or \"custom\" for a typed value.",
+       "enum": [
+        "findings",
+        "critical",
+        "high",
+        "medium",
+        "low",
+        "info",
+        "open",
+        "in_progress",
+        "remediated",
+        "accepted",
+        "testcases",
+        "testcases_executed",
+        "attacks_succeeded",
+        "attacks_blocked",
+        "detected",
+        "missed",
+        "custom"
+       ],
+       "title": "Figure",
+       "type": "string"
+      },
+      "label": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Caption under the figure (default: the figure's name).",
+       "title": "Label"
+      },
+      "value": {
+       "anyOf": [
+        {
+         "maxLength": 24,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "The value, for a custom figure.",
+       "title": "Value"
+      }
+     },
+     "required": [
+      "figure"
+     ],
+     "title": "Fact",
+     "type": "object"
+    }
+   },
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "facts": {
+     "description": "One to four figures, in order.",
+     "items": {
+      "$ref": "#/$defs/Fact"
+     },
+     "maxItems": 4,
+     "title": "Facts",
+     "type": "array"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "facts": [
+    {
+     "figure": "findings",
+     "label": null,
+     "value": null
+    },
+    {
+     "figure": "critical",
+     "label": null,
+     "value": null
+    },
+    {
+     "figure": "high",
+     "label": null,
+     "value": null
+    },
+    {
+     "figure": "open",
+     "label": null,
+     "value": null
+    }
+   ]
+  }
+ },
+ {
+  "kind": "risk_overview",
+  "label": "Risk overview",
+  "description": "Overall rating, severity chart and key figures, and exposure by asset.",
+  "needs": [
+   "findings"
+  ],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "html"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "show_exposure": {
+     "default": true,
+     "description": "Include the exposure-by-asset chart.",
+     "title": "Show Exposure",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "show_exposure": true
+  }
+ },
+ {
+  "kind": "findings_summary",
+  "label": "Findings summary",
+  "description": "Severity distribution and a table of the findings, with the page each starts on.",
+  "needs": [
+   "findings"
+  ],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "docx",
+   "html",
+   "markdown"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "columns": {
+     "default": [
+      "ref",
+      "title",
+      "severity",
+      "score",
+      "status",
+      "page"
+     ],
+     "description": "Table columns, in order. \"page\" exists only in the PDF.",
+     "items": {
+      "enum": [
+       "ref",
+       "title",
+       "severity",
+       "score",
+       "status",
+       "assets",
+       "category",
+       "page"
+      ],
+      "type": "string"
+     },
+     "maxItems": 8,
+     "title": "Columns",
+     "type": "array"
+    },
+    "group_by": {
+     "anyOf": [
+      {
+       "enum": [
+        "severity",
+        "status",
+        "category",
+        "asset"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": null,
+     "description": "One table per severity, status, category or asset (a finding on two assets is listed under both).",
+     "title": "Group By"
+    },
+    "severities": {
+     "default": [
+      "CRITICAL",
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "INFO"
+     ],
+     "description": "Severities listed. A finding no finding block admits is left out of the whole report.",
+     "items": {
+      "enum": [
+       "CRITICAL",
+       "HIGH",
+       "MEDIUM",
+       "LOW",
+       "INFO"
+      ],
+      "type": "string"
+     },
+     "maxItems": 5,
+     "title": "Severities",
+     "type": "array"
+    },
+    "show_distribution": {
+     "default": true,
+     "description": "The severity distribution bar above the table.",
+     "title": "Show Distribution",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "columns": [
+    "ref",
+    "title",
+    "severity",
+    "score",
+    "status",
+    "page"
+   ],
+   "group_by": null,
+   "severities": [
+    "CRITICAL",
+    "HIGH",
+    "MEDIUM",
+    "LOW",
+    "INFO"
+   ],
+   "show_distribution": true
+  }
+ },
+ {
+  "kind": "finding_details",
+  "label": "Finding details",
+  "description": "Each finding in full: description, impact, steps, recommendations, evidence and attack path.",
+  "needs": [
+   "findings",
+   "chain"
+  ],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "docx",
+   "html",
+   "markdown"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "severities": {
+     "default": [
+      "CRITICAL",
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "INFO"
+     ],
+     "description": "Severities shown. A finding no finding block admits is left out of the whole report.",
+     "items": {
+      "enum": [
+       "CRITICAL",
+       "HIGH",
+       "MEDIUM",
+       "LOW",
+       "INFO"
+      ],
+      "type": "string"
+     },
+     "maxItems": 5,
+     "title": "Severities",
+     "type": "array"
+    },
+    "status_groups": {
+     "default": [
+      "open",
+      "progress",
+      "remediated",
+      "accepted"
+     ],
+     "description": "Status groups shown (open, in progress, remediated, accepted). Also part of the disclosure rule.",
+     "items": {
+      "enum": [
+       "open",
+       "progress",
+       "remediated",
+       "accepted"
+      ],
+      "type": "string"
+     },
+     "maxItems": 4,
+     "title": "Status Groups",
+     "type": "array"
+    },
+    "fields": {
+     "default": [
+      "description",
+      "impact",
+      "mitigations",
+      "steps_to_reproduce",
+      "technical_details",
+      "references"
+     ],
+     "description": "Fields, in order. cf:<key> names a custom field; when none is named, every report-visible custom field prints after the fields.",
+     "items": {
+      "pattern": "^(description|impact|steps_to_reproduce|technical_details|mitigations|references|cf:[a-z0-9_]{1,64})$",
+      "type": "string"
+     },
+     "maxItems": 40,
+     "title": "Fields",
+     "type": "array"
+    },
+    "field_labels": {
+     "default": {},
+     "description": "A different heading for a field, by field key.",
+     "maxProperties": 40,
+     "patternProperties": {
+      "^(description|impact|steps_to_reproduce|technical_details|mitigations|references|cf:[a-z0-9_]{1,64})$": {
+       "maxLength": 80,
+       "type": "string"
+      }
+     },
+     "title": "Field Labels",
+     "type": "object"
+    },
+    "layout": {
+     "default": "page_each",
+     "description": "page_each: every finding starts a page; flow: one after another.",
+     "enum": [
+      "page_each",
+      "flow"
+     ],
+     "title": "Layout",
+     "type": "string"
+    },
+    "compact_from": {
+     "anyOf": [
+      {
+       "enum": [
+        "MEDIUM",
+        "LOW",
+        "INFO"
+       ],
+       "type": "string"
+      },
+      {
+       "type": "null"
+      }
+     ],
+     "default": "LOW",
+     "description": "Findings of this severity and below flow on without a page of their own and without an attack path. null: none compact.",
+     "title": "Compact From"
+    },
+    "evidence": {
+     "default": "inline",
+     "description": "Evidence under each finding, in an appendix after them, or not at all.",
+     "enum": [
+      "inline",
+      "appendix",
+      "none"
+     ],
+     "title": "Evidence",
+     "type": "string"
+    },
+    "show_assets": {
+     "default": true,
+     "description": "The affected assets line.",
+     "title": "Show Assets",
+     "type": "boolean"
+    },
+    "show_vector": {
+     "default": true,
+     "description": "The score vector next to the score.",
+     "title": "Show Vector",
+     "type": "boolean"
+    },
+    "attack_path": {
+     "default": false,
+     "description": "Each finding's attack path graph (when the theme's attack graph switch is on).",
+     "title": "Attack Path",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "severities": [
+    "CRITICAL",
+    "HIGH",
+    "MEDIUM",
+    "LOW",
+    "INFO"
+   ],
+   "status_groups": [
+    "open",
+    "progress",
+    "remediated",
+    "accepted"
+   ],
+   "fields": [
+    "description",
+    "impact",
+    "mitigations",
+    "steps_to_reproduce",
+    "technical_details",
+    "references"
+   ],
+   "field_labels": {},
+   "layout": "page_each",
+   "compact_from": "LOW",
+   "evidence": "inline",
+   "show_assets": true,
+   "show_vector": true,
+   "attack_path": false
+  }
+ },
+ {
+  "kind": "attack_narrative",
+  "label": "Attack narrative",
+  "description": "How the attack unfolded: the attack graph of findings, test cases and chain links.",
+  "needs": [
+   "chain",
+   "findings"
+  ],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "html"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "mode": {
+     "const": "graph",
+     "default": "graph",
+     "description": "graph: the attack graph. (A timeline mode comes later.)",
+     "title": "Mode",
+     "type": "string"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "mode": "graph"
+  }
+ },
+ {
+  "kind": "test_cases",
+  "label": "Test cases",
+  "description": "The test plan: what was tried, whether the attack worked, whether it was detected.",
+  "needs": [
+   "testcases"
+  ],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "docx",
+   "html",
+   "markdown"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "show_table": {
+     "default": true,
+     "description": "The summary line and table.",
+     "title": "Show Table",
+     "type": "boolean"
+    },
+    "show_details": {
+     "default": true,
+     "description": "One entry per test case with its fields.",
+     "title": "Show Details",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "show_table": true,
+   "show_details": true
+  }
+ },
+ {
+  "kind": "cleanup",
+  "label": "Cleanup",
+  "description": "What the team left on the client systems and whether it was removed.",
+  "needs": [
+   "cleanup"
+  ],
+  "formats": [
+   "pdf",
+   "pdf_classic",
+   "docx",
+   "html",
+   "markdown"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "show_table": {
+     "default": true,
+     "description": "The table of artifacts.",
+     "title": "Show Table",
+     "type": "boolean"
+    },
+    "show_details": {
+     "default": true,
+     "description": "One entry per artifact with its notes.",
+     "title": "Show Details",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "show_table": true,
+   "show_details": true
+  }
+ },
+ {
+  "kind": "scope_assets",
+  "label": "Scope and assets",
+  "description": "The assets in scope: name, type and address, and the findings on each.",
+  "needs": [
+   "assets"
+  ],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "columns": {
+     "default": [
+      "name",
+      "type",
+      "identifier"
+     ],
+     "description": "Table columns, in order.",
+     "items": {
+      "enum": [
+       "name",
+       "type",
+       "identifier",
+       "findings"
+      ],
+      "type": "string"
+     },
+     "maxItems": 4,
+     "minItems": 1,
+     "title": "Columns",
+     "type": "array"
+    },
+    "only_in_scope": {
+     "default": true,
+     "description": "Leave out assets marked out of scope.",
+     "title": "Only In Scope",
+     "type": "boolean"
+    },
+    "only_with_findings": {
+     "default": false,
+     "description": "List only assets that a finding in the report affects.",
+     "title": "Only With Findings",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "columns": [
+    "name",
+    "type",
+    "identifier"
+   ],
+   "only_in_scope": true,
+   "only_with_findings": false
+  }
+ },
+ {
+  "kind": "severity_definitions",
+  "label": "Severity definitions",
+  "description": "A table explaining each severity rating and its score range.",
+  "needs": [],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "severities": {
+     "default": [
+      "CRITICAL",
+      "HIGH",
+      "MEDIUM",
+      "LOW",
+      "INFO"
+     ],
+     "description": "Severities listed, in order.",
+     "items": {
+      "enum": [
+       "CRITICAL",
+       "HIGH",
+       "MEDIUM",
+       "LOW",
+       "INFO"
+      ],
+      "type": "string"
+     },
+     "maxItems": 5,
+     "minItems": 1,
+     "title": "Severities",
+     "type": "array"
+    },
+    "show_scores": {
+     "default": true,
+     "description": "The score range column (CVSS 3.1 ranges).",
+     "title": "Show Scores",
+     "type": "boolean"
+    },
+    "definitions": {
+     "additionalProperties": {
+      "maxLength": 500,
+      "type": "string"
+     },
+     "default": {},
+     "description": "Your own wording for a severity, replacing the default.",
+     "propertyNames": {
+      "enum": [
+       "CRITICAL",
+       "HIGH",
+       "MEDIUM",
+       "LOW",
+       "INFO"
+      ]
+     },
+     "title": "Definitions",
+     "type": "object"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "severities": [
+    "CRITICAL",
+    "HIGH",
+    "MEDIUM",
+    "LOW",
+    "INFO"
+   ],
+   "show_scores": true,
+   "definitions": {}
+  }
+ },
+ {
+  "kind": "team",
+  "label": "Team",
+  "description": "The engagement team: names and roles (and e-mail addresses if you choose).",
+  "needs": [
+   "team"
+  ],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "show_role": {
+     "default": true,
+     "description": "Each person's engagement role.",
+     "title": "Show Role",
+     "type": "boolean"
+    },
+    "show_email": {
+     "default": false,
+     "description": "E-mail addresses.",
+     "title": "Show Email",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "show_role": true,
+   "show_email": false
+  }
+ },
+ {
+  "kind": "document_control",
+  "label": "Document control",
+  "description": "Reference, version and date of this document, and the history of issued versions.",
+  "needs": [
+   "reports"
+  ],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "show_history": {
+     "default": true,
+     "description": "Earlier issued versions.",
+     "title": "Show History",
+     "type": "boolean"
+    },
+    "show_issuer": {
+     "default": true,
+     "description": "Who issued each version.",
+     "title": "Show Issuer",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "show_history": true,
+   "show_issuer": true
+  }
+ }
+]

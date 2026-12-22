@@ -1,23 +1,26 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
 {%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
 {%- from 'macros/detail.html.j2' import detail -%}
 {#- The test plan: a summary line and table, then one detail entry per test
-    case in tree order (parent before child, indented by depth). -#}
-<section class="rw-block rw-block-testcases{{ ' rw-break' if b.page_break else '' }}" id="{{ b.id }}">
-<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>
-{% if not b.rows %}<p class="rw-empty">No test cases recorded.</p>
+    case in tree order (parent before child, indented by depth). Options
+    show_table / show_details leave either part out. -#}
+<section class="rw-block rw-block-testcases{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if not b.has_items %}<p class="rw-empty">No test cases recorded.</p>
 {% else %}
-<p class="rw-summary-line">{{ b.summary }}</p>
+{% if b.show_table %}<p class="rw-summary-line">{{ b.summary }}</p>
 {{ strips(b.above) }}
 <table class="rw-table">
 <thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>#</th><th>TEST CASE</th><th>CATEGORY</th><th>RESULT</th>{% if b.show_detection %}<th>DETECTION</th>{% endif %}<th>FINDINGS</th></tr></thead>
 <tbody>
-{% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref"><a href="#tc-{{ r.ref }}">{{ r.number }}</a></td><td class="rw-depth-{{ r.depth }}">{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}</td><td>{{ r.category }}</td><td class="{{ r.status_cls }}">{{ r.status }}</td>{% if b.show_detection %}<td>{{ r.detection }}</td>{% endif %}<td>{{ r.findings }}</td></tr>
+{% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{% if r.href %}<a href="{{ r.href }}">{{ r.number }}</a>{% else %}{{ r.number }}{% endif %}</td><td class="rw-depth-{{ r.depth }}">{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}</td><td>{{ r.category }}</td><td class="{{ r.status_cls }}">{{ r.status }}</td>{% if b.show_detection %}<td>{{ r.detection }}</td>{% endif %}<td>{{ r.findings }}</td></tr>
 {% endfor %}
 </tbody>
 </table>
 {{ strips(b.below) }}
-<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Test Case Details</h2>
+{% endif %}
+{% if b.details %}<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Test Case Details</h2>
 {% for d in b.details %}{{ detail(d, d.number, d.status, 'rw-tc ' ~ d.status_cls, 'rw-detail-depth-' ~ d.depth) }}
-{% endfor %}
+{% endfor %}{% endif %}
 {% endif %}
 </section>

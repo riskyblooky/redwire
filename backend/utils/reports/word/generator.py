@@ -37,7 +37,7 @@ class DocxReportGenerator:
     def __init__(self, engagement, sections, findings, testcases, cleanup_artifacts=None, theme=None,
                  storage=None, markdown_image_map=None, marking_profile=None, finding_custom_fields=None,
                  finding_statuses=None, detection_results=None, layout_name=None, client=None,
-                 template_bytes: bytes = b''):
+                 template_bytes: bytes = b'', block_inputs=None):
         self.theme = theme
         self.storage = storage
         self.markdown_image_map = markdown_image_map or {}
@@ -46,7 +46,8 @@ class DocxReportGenerator:
             engagement, sections, findings, testcases, cleanup_artifacts,
             theme=theme, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields,
             default_title=_DEFAULTS['cover_title'], finding_statuses=finding_statuses,
-            detection_results=detection_results)
+            detection_results=detection_results,
+            **(block_inputs or {}))
         self.finding_statuses = finding_statuses
         self.layout_name = layout_name or ''
         self.client = client

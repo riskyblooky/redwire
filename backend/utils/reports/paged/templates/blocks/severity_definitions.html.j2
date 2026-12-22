@@ -1,0 +1,15 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import strips -%}
+<section class="rw-block rw-block-sevdefs{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if b.intro %}<div class="rw-rich">{{ b.intro }}</div>{% endif %}
+{{ strips(b.above) }}
+<table class="rw-table rw-sevdefs">
+<thead><tr><th>SEVERITY</th>{% if b.show_scores %}<th>SCORE</th>{% endif %}<th>MEANING</th></tr></thead>
+<tbody>
+{% for r in b.rows %}<tr><td><span class="rw-sev rw-sev-{{ r.severity }}">{{ r.label|upper }}</span></td>{% if b.show_scores %}<td class="rw-nowrap">{{ r.range }}</td>{% endif %}<td>{{ r.text }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}
+</section>

@@ -230,6 +230,9 @@ export interface RegistrationCode {
 }
 
 // Report Layout types
+/** The four section kinds from before blocks. Still returned (null for the
+ *  new kinds) and derived by the server from `block_type`; read
+ *  `block_type` instead. */
 export const SectionType = {
     TEXT: 'text',
     FINDINGS: 'findings',
@@ -239,15 +242,28 @@ export const SectionType = {
 
 export type SectionType = typeof SectionType[keyof typeof SectionType];
 
+/** A layout block (docs/report-engine-weasyprint.md 9.1): its kind and
+ *  options come from GET /report-blocks (lib/hooks/use-report-blocks.ts). */
 export interface ReportSection {
     id: string;
-    section_type: SectionType;
+    block_type: string;
+    section_type?: SectionType | null;
     title: string;
     content: string;
     sort_order: number;
+    /** Only the options that differ from the kind's defaults. */
+    options?: Record<string, unknown> | null;
+    content_ref_id?: string | null;
     classification_level?: string | null;
     classification_suffix?: string | null;
     page_break_before?: boolean | null;
+}
+
+/** Layout-wide choices. */
+export interface LayoutSettings {
+    kind?: 'report' | 'letter';
+    number_headings?: boolean;
+    default_theme_id?: string | null;
 }
 
 export interface ReportLayout {
@@ -255,6 +271,7 @@ export interface ReportLayout {
     name: string;
     engagement_id: string;
     is_default: boolean;
+    settings?: LayoutSettings | null;
     sections: ReportSection[];
     created_at: string;
     updated_at: string;
@@ -262,18 +279,18 @@ export interface ReportLayout {
     updated_by?: string;
 }
 
-export interface ReportLayoutTemplateSection {
-    id: string;
-    section_type: SectionType;
-    title: string;
-    content: string;
-    sort_order: number;
-}
+export type ReportLayoutTemplateSection = ReportSection;
 
 export interface ReportLayoutTemplate {
     id: string;
     name: string;
     description?: string;
+    settings?: LayoutSettings | null;
+    /** Seeded starting layouts: found by slug, can't be deleted (409). */
+    slug?: string | null;
+    is_system?: boolean;
+    /** Engagement types this template is the starting layout for. */
+    engagement_types?: string[] | null;
     sections: ReportLayoutTemplateSection[];
     created_at: string;
     updated_at: string;

@@ -1,27 +1,8 @@
 'use client';
 
-import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
-import { useState, useCallback, useEffect, useMemo, useRef, Fragment } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
 import { apiErrorMessage } from '@/lib/api';
-import {
-    DndContext,
-    closestCenter,
-    KeyboardSensor,
-    PointerSensor,
-    useSensor,
-    useSensors,
-    DragEndEvent,
-} from '@dnd-kit/core';
-import {
-    arrayMove,
-    SortableContext,
-    sortableKeyboardCoordinates,
-    useSortable,
-    verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -38,16 +19,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-    DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
-import {
-    FileText, Download, AlertTriangle, CheckCircle, Plus, GripVertical, Trash2, Save, Import, Upload, Search,
-    ClipboardList, Type, ChevronDown, LayoutTemplate, Palette, Sparkles, Package, Network, Maximize2,
-    Minimize2, Eye, EyeOff, Paperclip, X, Archive, ShieldAlert, MessageSquare, FileType2, Lock, Stamp,
+    FileText, Download, AlertTriangle, CheckCircle, LayoutTemplate, Palette, Package, Network,
+    Eye, EyeOff, Paperclip, X, Archive, ShieldAlert, FileType2, Lock, Stamp,
     FileSpreadsheet, Hash, Cpu,
 } from 'lucide-react';
 import { cn, pluralize, formatBytes } from '@/lib/utils';
@@ -58,235 +31,36 @@ import { usePermission, useEngagementViewGate } from '@/lib/hooks/use-permission
 import { useEngagementReports } from '@/lib/hooks/use-engagement-reports';
 import { suggestReportIdentity } from '@/lib/report-identity';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
-import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
-import {
-    useReportLayouts,
-    useCreateReportLayout,
-    useUpdateReportLayout,
-    useDeleteReportLayout,
-    useImportLayoutFromTemplate,
-} from '@/lib/hooks/use-report-layouts';
-import { useReportLayoutTemplates, useCreateReportLayoutTemplate } from '@/lib/hooks/use-report-layout-templates';
 import { useReportThemes } from '@/lib/hooks/use-report-themes';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { useEngagement } from '@/lib/hooks/use-engagements';
-import { EntityClassificationField } from '@/components/marking/entity-classification-field';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
-import { SectionType, type EditorFieldContext, type ReportLayout } from '@/lib/types';
-import { type LocalSection, toSectionPayload, toTemplateSectionPayload, adoptSavedSectionIds } from '@/lib/report-sections';
-import { isAxiosError } from 'axios';
 import { toast } from 'sonner';
 import { useFindings } from '@/lib/hooks/use-findings';
 import { useTestCases } from '@/lib/hooks/use-testcases';
 import { useCleanupArtifacts } from '@/lib/hooks/use-cleanup-artifacts';
-import { Checkbox } from '@/components/ui/checkbox';
 import dynamic from 'next/dynamic';
-import { SEVERITY_BADGE } from '@/lib/severity';
-import { useThreads, type Thread } from '@/lib/hooks/use-discussions';
-import { useAuthStore } from '@/stores/auth-store';
-import { AnnotationSurface, type AnnotationSurfaceHandle } from '@/components/discussions/annotation-surface';
-import { ReportSectionThreads } from '@/components/engagements/report-section-threads';
 import { downloadBlob } from '@/lib/download';
-import { cleanupStatusStyle } from '@/lib/cleanup-status';
 import { Spinner, PageLoader } from '@/components/ui/spinner';
 import { Skeleton } from '@/components/ui/skeleton';
-import { submitOnEnter } from '@/lib/submit-on-enter';
 import { formatTime } from '@/lib/dates';
 import { track } from '@/lib/usage-features';
-import { activate } from '@/lib/a11y';
-import { QueryError } from '@/components/ui/query-error';
 import { EngagementReportsPanel } from '@/components/engagements/engagement-reports';
 import type { EngagementReport } from '@/lib/hooks/use-engagement-reports';
 import type { ReportConfiguration } from '@/lib/hooks/use-reports';
+import { ReportLayoutBuilder } from '@/components/reports/report-layout-builder';
+import { ReportItemPicker } from '@/components/reports/report-item-picker';
+import { useReportLayoutEditor } from '@/components/reports/use-report-layout-editor';
 
-const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
 const AttackGraph = dynamic(
     () => import('@/components/engagements/attack-graph').then(m => ({ default: m.AttackGraph })),
     { ssr: false, loading: () => <PageLoader size="lg" /> }
 );
 
-/** A finding, test case or cleanup artifact as the report's item pickers read it. */
-interface ReportPickItem {
-    id: string;
-    title: string;
-    category?: string | null;
-    severity?: string;
-    status?: string;
-}
-
 // The Word-template picker's "no explicit template" choice (the server's default).
 const DOCX_DEFAULT = '_default';
-
-function newLocalId() {
-    return 'local_' + Math.random().toString(36).slice(2, 10);
-}
-
-// Shared type → label / color / icon meta for section cards.
-function sectionTypeMeta(t: SectionType) {
-    if (t === SectionType.TEXT) return { label: 'Text', color: 'bg-blue-500/10 text-blue-400 border-blue-500/20', icon: <Type className="h-3.5 w-3.5" /> };
-    if (t === SectionType.FINDINGS) return { label: 'Findings', color: 'bg-amber-500/10 text-amber-400 border-amber-500/20', icon: <Search className="h-3.5 w-3.5" /> };
-    if (t === SectionType.TESTCASES) return { label: 'Test Cases', color: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20', icon: <ClipboardList className="h-3.5 w-3.5" /> };
-    return { label: 'Cleanup', color: 'bg-lime-500/10 text-lime-400 border-lime-500/20', icon: <Sparkles className="h-3.5 w-3.5" /> };
-}
-
-// ── Hover-to-insert zone between expanded section cards ──
-function InsertZone({ at, onAdd, disabled }: {
-    at: number;
-    onAdd: (type: SectionType, at: number) => void;
-    disabled?: boolean;
-}) {
-    if (disabled) return <div className="h-3" />;
-    return (
-        <div className="group relative h-6">
-            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px bg-primary/0 group-hover:bg-primary/40 transition-colors" />
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <button aria-label="Add a section here"
-                        className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-5 rounded-full bg-slate-800 border border-slate-700 text-slate-400 opacity-0 group-hover:opacity-100 hover:bg-primary/20 hover:text-primary hover:border-primary/40 flex items-center justify-center transition-all"
-                        title="Add a section here"
-                    >
-                        <Plus className="h-3 w-3" />
-                    </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="bg-slate-900 border-slate-800 text-slate-300">
-                    <DropdownMenuItem onClick={() => onAdd(SectionType.TEXT, at)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2"><Type className="h-4 w-4 text-blue-400" /> Text Section</DropdownMenuItem>
-                    <DropdownMenuSeparator className="bg-slate-800" />
-                    <DropdownMenuItem onClick={() => onAdd(SectionType.FINDINGS, at)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2"><Search className="h-4 w-4 text-amber-400" /> Findings Placeholder</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onAdd(SectionType.TESTCASES, at)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2"><ClipboardList className="h-4 w-4 text-emerald-400" /> Test Cases Placeholder</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => onAdd(SectionType.CLEANUP_ARTIFACTS, at)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2"><Sparkles className="h-4 w-4 text-lime-400" /> Cleanup Artifacts Placeholder</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
-        </div>
-    );
-}
-
-// ── Expanded (full-editor) draggable section card ──
-function ExpandedSectionCard({
-    section, onDelete, disabled, collapsed, onToggleCollapse, openThreads = 0, children,
-}: {
-    section: LocalSection;
-    openThreads?: number;
-    onDelete: () => void;
-    disabled?: boolean;
-    collapsed?: boolean;
-    onToggleCollapse: () => void;
-    children: React.ReactNode;
-}) {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.localId });
-    const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
-    const meta = sectionTypeMeta(section.section_type);
-    return (
-        <div ref={setNodeRef} style={style} className="rounded-lg border border-slate-800 bg-slate-950/30">
-            <div className={cn('flex items-center gap-2 p-3', !collapsed && 'border-b border-slate-800/60')}>
-                <button aria-label="Drag to reorder"
-                    {...attributes}
-                    {...listeners}
-                    className="p-1 rounded hover:bg-slate-700/50 cursor-grab active:cursor-grabbing text-slate-500 hover:text-slate-300 touch-none"
-                >
-                    <GripVertical className="h-4 w-4" />
-                </button>
-                <button aria-label="Toggle section"
-                    onClick={onToggleCollapse}
-                    className="p-1 rounded hover:bg-slate-700/50 text-slate-400 hover:text-white"
-                    title={collapsed ? 'Expand section' : 'Collapse section'}
-                >
-                    <ChevronDown className={cn('h-4 w-4 transition-transform', collapsed && '-rotate-90')} />
-                </button>
-                <p className="flex-1 min-w-0 text-sm font-medium text-white truncate cursor-pointer" onClick={onToggleCollapse}>{section.title || 'Untitled Section'}</p>
-                {openThreads > 0 && (
-                    <span className="flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300 shrink-0" title={`${openThreads} open review ${pluralize(openThreads, 'thread')}`}>
-                        <MessageSquare className="h-3 w-3" /> {openThreads}
-                    </span>
-                )}
-                <Badge variant="outline" className={cn('text-[10px] gap-1 shrink-0', meta.color)}>{meta.icon} {meta.label}</Badge>
-                <Button aria-label="Delete"
-                    variant="ghost" size="icon"
-                    className="h-7 w-7 text-slate-500 hover:text-red-400 shrink-0"
-                    onClick={onDelete} disabled={disabled}
-                >
-                    <Trash2 className="h-3.5 w-3.5" />
-                </Button>
-            </div>
-            {!collapsed && <div className="p-4 space-y-4">{children}</div>}
-        </div>
-    );
-}
-
-// ── Sortable Section Card ──
-function SortableSectionCard({
-    section,
-    isSelected,
-    onClick,
-    onDelete,
-}: {
-    section: LocalSection;
-    isSelected: boolean;
-    onClick: () => void;
-    onDelete: () => void;
-}) {
-    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.localId });
-    const style = {
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.5 : 1,
-    };
-
-    const typeLabel = section.section_type === SectionType.TEXT ? 'Text' : section.section_type === SectionType.FINDINGS ? 'Findings' : section.section_type === SectionType.TESTCASES ? 'Test Cases' : 'Cleanup';
-    const typeColor = section.section_type === SectionType.TEXT
-        ? 'bg-blue-500/10 text-blue-400 border-blue-500/20'
-        : section.section_type === SectionType.FINDINGS
-            ? 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-            : section.section_type === SectionType.TESTCASES
-                ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                : 'bg-lime-500/10 text-lime-400 border-lime-500/20';
-    const typeIcon = section.section_type === SectionType.TEXT
-        ? <Type className="h-3.5 w-3.5" />
-        : section.section_type === SectionType.FINDINGS
-            ? <Search className="h-3.5 w-3.5" />
-            : section.section_type === SectionType.TESTCASES
-                ? <ClipboardList className="h-3.5 w-3.5" />
-                : <Sparkles className="h-3.5 w-3.5" />;
-
-    return (
-        <div
-            ref={setNodeRef}
-            style={style}
-            className={cn(
-                'flex items-center gap-2 p-3 rounded-lg border transition-all cursor-pointer group',
-                isSelected
-                    ? 'border-primary/50 bg-primary/10 shadow-lg shadow-primary/5'
-                    : 'border-slate-800 bg-slate-900/40 hover:border-slate-700 hover:bg-slate-800/40',
-            )}
-            onClick={onClick}
-        >
-            <button aria-label="Drag to reorder"
-                {...attributes}
-                {...listeners}
-                className="p-1 rounded hover:bg-slate-700/50 cursor-grab active:cursor-grabbing text-slate-500 hover:text-slate-300 touch-none"
-                onClick={e => e.stopPropagation()}
-            >
-                <GripVertical className="h-4 w-4" />
-            </button>
-            <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-white truncate">{section.title || 'Untitled Section'}</p>
-            </div>
-            <Badge variant="outline" className={cn('text-[10px] gap-1 shrink-0', typeColor)}>
-                {typeIcon} {typeLabel}
-            </Badge>
-            <Button aria-label="Delete"
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7 text-slate-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-                onClick={e => { e.stopPropagation(); onDelete(); }}
-            >
-                <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-        </div>
-    );
-}
-
 
 // ═══════════════════════════════════════════════════════════════════
 // Main Reporting Tab
@@ -341,17 +115,6 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const generatorRef = useRef<HTMLDivElement>(null);
     const builderRef = useRef<HTMLDivElement>(null);
 
-    // ── Report layouts CRUD ──
-    const { data: layouts = [], isLoading: layoutsLoading, isError: layoutsFailed, error: layoutsError, refetch: refetchLayouts } = useReportLayouts(engagementId);
-    const createLayout = useCreateReportLayout();
-    const updateLayout = useUpdateReportLayout();
-    const deleteLayout = useDeleteReportLayout();
-    const importFromTemplate = useImportLayoutFromTemplate();
-
-    // ── Templates ──
-    const { data: templates = [] } = useReportLayoutTemplates();
-    const saveAsTemplate = useCreateReportLayoutTemplate();
-
     // ── Report Themes ──
     const { data: themes = [] } = useReportThemes();
     const [selectedThemeId, setSelectedThemeId] = useState<string | null>(null);
@@ -384,47 +147,11 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         }
     }, [themes, selectedThemeId]);
 
-    // ── Local state ──
-    const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(null);
-    const [layoutName, setLayoutName] = useState('');
-    // updated_at of the layout as loaded: sent with Save so a stale copy
-    // can't overwrite co-editors (the backend answers 409).
-    const [layoutVersion, setLayoutVersion] = useState<string | null>(null);
-    const [sections, setSections] = useState<LocalSection[]>([]);
-    const [selectedSectionIdx, setSelectedSectionIdx] = useState<number | null>(null);
-    const [expandedBuilder, setExpandedBuilder] = useState(false);
-    const [collapsedSectionIds, setCollapsedSectionIds] = useState<Set<string>>(new Set());
-
-    // ── Review threads on sections ──
-    // One fetch + one socket for every section's threads; grouped client-side.
-    const { user } = useAuthStore();
-    const queryClient = useQueryClient();
+    // ── The open layout (the builder edits it; the generator reads it) ──
     const searchParams = useSearchParams();
-    const focusSectionId = searchParams?.get('sectionId') || null;
-    const targetCommentId = searchParams?.get('commentId') || null;
-    const targetThreadId = searchParams?.get('threadId') || null;
-    const { data: sectionThreads = [] } = useThreads({ engagement_id: engagementId, resource_type: 'report_section' });
-    const threadsBySection = useMemo(() => {
-        const m = new Map<string, Thread[]>();
-        for (const t of sectionThreads) {
-            if (!t.resource_id) continue;
-            m.set(t.resource_id, [...(m.get(t.resource_id) ?? []), t]);
-        }
-        return m;
-    }, [sectionThreads]);
-    useCollaboration({
-        resourceType: 'engagement',
-        resourceId: engagementId,
-        onMessage: (data) => {
-            if (data.type === 'discussion_updated') {
-                queryClient.invalidateQueries({ queryKey: ['threads'] });
-                queryClient.invalidateQueries({ queryKey: ['comments'] });
-            }
-        },
-    });
-    // Annotation editors by section id, so a save can refresh drifted anchors.
-    const surfaceRefs = useRef(new Map<string, AnnotationSurfaceHandle>());
-    const [isDirty, setIsDirty] = useState(false);
+    const { confirm, ConfirmDialog } = useConfirmDialog();
+    const layoutEditor = useReportLayoutEditor(engagementId, { confirm, focusSectionId: searchParams?.get('sectionId') || null });
+    const { selectedLayoutId, layoutName, sections, isDirty, layouts } = layoutEditor;
 
     // ── Temporary item selection (not saved in layout) ──
     const { data: allFindings = [] } = useFindings({ engagement_id: engagementId });
@@ -435,493 +162,13 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [selectedCleanupIds, setSelectedCleanupIds] = useState<Set<string> | null>(null);
     const preflightFindingIds = useMemo(() => (selectedFindingIds ? Array.from(selectedFindingIds).sort() : undefined), [selectedFindingIds]);
     const preflight = useReportPreflight(engagementId, selectedLayoutId, preflightFindingIds, canGenerateReport,
-        format === 'pdf' ? pdfEngine ?? undefined : undefined);
+        format === 'pdf' ? pdfEngine ?? undefined : undefined, format);
+    // Blocks the chosen format leaves out (shown under the format, not as warnings).
+    const blockNotes = (preflight.data?.warnings ?? []).filter(w => w.kind === 'block_unsupported');
     // The engine used when none is chosen, and whether the server forces one
     // (PDF_ENGINE_FORCE: then the choice changes nothing).
     const pdfEngineDefault: PdfEngine = preflight.data?.pdf_engine_default ?? 'weasyprint';
     const pdfEngineForced = !!preflight.data?.pdf_engine_forced;
-
-    // ── Dialogs ──
-    const [importDialogOpen, setImportDialogOpen] = useState(false);
-    const [saveTemplateDialogOpen, setSaveTemplateDialogOpen] = useState(false);
-    const [newLayoutDialogOpen, setNewLayoutDialogOpen] = useState(false);
-    const [templateName, setTemplateName] = useState('');
-    const [templateDescription, setTemplateDescription] = useState('');
-    const [newLayoutName, setNewLayoutName] = useState('');
-
-    const { confirm, ConfirmDialog } = useConfirmDialog();
-
-    // ── DnD sensors ──
-    const sensors = useSensors(
-        useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
-        useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-    );
-
-    // ── Load layout into local state ──
-    const applyLayout = useCallback((layout: ReportLayout) => {
-        setSelectedLayoutId(layout.id);
-        setLayoutVersion(layout.updated_at);
-        setLayoutName(layout.name);
-        setSections(
-            layout.sections
-                .sort((a, b) => a.sort_order - b.sort_order)
-                .map(s => ({
-                    localId: newLocalId(),
-                    id: s.id,
-                    section_type: s.section_type,
-                    title: s.title,
-                    content: s.content,
-                    classification_level: s.classification_level ?? null,
-                    classification_suffix: s.classification_suffix ?? null,
-                    page_break_before: s.page_break_before ?? false,
-                }))
-        );
-        setSelectedSectionIdx(null);
-        setIsDirty(false);
-    }, []);
-
-    const loadLayout = useCallback((layoutId: string | null) => {
-        if (!layoutId) {
-            setSelectedLayoutId(null);
-            setLayoutVersion(null);
-            setLayoutName('');
-            setSections([]);
-            setSelectedSectionIdx(null);
-            setIsDirty(false);
-            return;
-        }
-        const layout = layouts.find(l => l.id === layoutId);
-        if (layout) applyLayout(layout);
-    }, [layouts, applyLayout]);
-
-    // Someone else saved the open layout: pick up their version when we have
-    // nothing unsaved (with unsaved edits, Save reports the conflict).
-    useEffect(() => {
-        if (!selectedLayoutId || isDirty || !layoutVersion) return;
-        const latest = layouts.find(l => l.id === selectedLayoutId);
-        if (latest && latest.updated_at !== layoutVersion) applyLayout(latest);
-    }, [layouts, selectedLayoutId, isDirty, layoutVersion, applyLayout]);
-
-    // Auto-select first layout on load
-    // (or, for a ?sectionId= deep link, the layout holding that section).
-    useEffect(() => {
-        if (layouts.length > 0 && !selectedLayoutId) {
-            const linked = focusSectionId && layouts.find(l => l.sections.some(s => s.id === focusSectionId));
-            loadLayout((linked || layouts[0]).id);
-        }
-    }, [layouts, selectedLayoutId, loadLayout, focusSectionId]);
-    // A deep link to a section's thread opens the all-sections view so the
-    // section's thread list can expand and scroll into view.
-    useEffect(() => {
-        if (focusSectionId) setExpandedBuilder(true);
-    }, [focusSectionId]);
-
-    // Layouts loading, or loaded and the first not applied yet (the effect
-    // above runs after the paint).
-    const builderPending = layoutsLoading || (layouts.length > 0 && !selectedLayoutId);
-
-    // ── Handlers ──
-    const handleDragEnd = (event: DragEndEvent) => {
-        const { active, over } = event;
-        if (over && active.id !== over.id) {
-            setSections(prev => {
-                const oldIdx = prev.findIndex(s => s.localId === active.id);
-                const newIdx = prev.findIndex(s => s.localId === over.id);
-                const updated = arrayMove(prev, oldIdx, newIdx);
-                return updated;
-            });
-            setIsDirty(true);
-            // Adjust selected index
-            if (selectedSectionIdx !== null) {
-                const selectedLocalId = sections[selectedSectionIdx]?.localId;
-                if (selectedLocalId) {
-                    setSections(prev => {
-                        const newIdx = prev.findIndex(s => s.localId === selectedLocalId);
-                        setSelectedSectionIdx(newIdx >= 0 ? newIdx : null);
-                        return prev;
-                    });
-                }
-            }
-        }
-    };
-
-    const addSection = (sectionType: SectionType, atIndex?: number) => {
-        const title = sectionType === SectionType.TEXT
-            ? 'New Section'
-            : sectionType === SectionType.FINDINGS
-                ? 'Findings'
-                : sectionType === SectionType.TESTCASES
-                    ? 'Test Cases'
-                    : 'Cleanup Artifacts';
-        const newSection: LocalSection = {
-            localId: newLocalId(),
-            section_type: sectionType,
-            title,
-            content: '',
-        };
-        setSections(prev => {
-            if (atIndex == null || atIndex >= prev.length) return [...prev, newSection];
-            const next = [...prev];
-            next.splice(Math.max(0, atIndex), 0, newSection);
-            return next;
-        });
-        setSelectedSectionIdx(atIndex == null ? sections.length : Math.min(atIndex, sections.length));
-        setIsDirty(true);
-    };
-
-    const deleteSection = async (idx: number) => {
-        const confirmed = await confirm({
-            title: 'Remove Section',
-            description: `Remove "${sections[idx]?.title || 'Untitled'}" from this layout?`,
-            confirmLabel: 'Remove',
-            variant: 'destructive',
-        });
-        if (!confirmed) return;
-        setSections(prev => prev.filter((_, i) => i !== idx));
-        if (selectedSectionIdx === idx) setSelectedSectionIdx(null);
-        else if (selectedSectionIdx !== null && selectedSectionIdx > idx) setSelectedSectionIdx(selectedSectionIdx - 1);
-        setIsDirty(true);
-    };
-
-    const updateSectionTitle = (idx: number, title: string) => {
-        setSections(prev => prev.map((s, i) => i === idx ? { ...s, title } : s));
-        setIsDirty(true);
-    };
-
-    // Live text sections auto-save themselves (meta.autosaved).
-    const updateSectionContent = (idx: number, content: string, meta?: EditorChangeMeta) => {
-        setSections(prev => prev.map((s, i) => i === idx ? { ...s, content } : s));
-        if (!meta?.autosaved) setIsDirty(true);
-    };
-
-    const updateSectionClassification = (idx: number, level: string | null, suffix: string | null) => {
-        setSections(prev => prev.map((s, i) => i === idx ? { ...s, classification_level: level, classification_suffix: suffix } : s));
-        setIsDirty(true);
-    };
-
-    const updateSectionPageBreak = (idx: number, value: boolean) => {
-        setSections(prev => prev.map((s, i) => i === idx ? { ...s, page_break_before: value } : s));
-        setIsDirty(true);
-    };
-
-    // AI for a text section (Ask AI / Review, and Draft with AI). A saved
-    // section is drafted by id; an unsaved one from its engagement.
-    const sectionFieldContext = (section: LocalSection): EditorFieldContext => ({
-        resourceType: 'report section',
-        fieldName: section.title || 'Section',
-        entityContext: { Section: section.title, Engagement: engagement?.name },
-        draft: section.id
-            ? { resourceType: 'report_section', field: 'content', resourceId: section.id, sectionTitle: section.title }
-            : { resourceType: 'report_section', field: 'content', engagementId, sectionTitle: section.title },
-    });
-
-    // Text section body. Once the section is saved it's an annotation editor
-    // (select text → review comment, highlights + comment rail); before that it
-    // has no id for threads to attach to, so it's a plain editor.
-    const renderTextContent = (section: LocalSection, idx: number) => section.id ? (
-        <AnnotationSurface
-            // Live co-editing with everyone on this layout; edits auto-save.
-            // The room is fixed at mount, so key by section
-            // to remount (and switch rooms) when the selected section changes.
-            key={section.id}
-            collaborative
-            ref={(h) => {
-                if (h) surfaceRefs.current.set(section.id!, h);
-                else surfaceRefs.current.delete(section.id!);
-            }}
-            value={section.content}
-            onChange={(val, m) => updateSectionContent(idx, val, m)}
-            canEdit={canGenerateReport}
-            engagementId={engagementId}
-            resourceType="report_section"
-            resourceId={section.id}
-            field="content"
-            fieldContext={sectionFieldContext(section)}
-            minHeight="250px"
-            placeholder="Write your section content here…"
-            focusThreadId={focusSectionId === section.id ? targetThreadId : null}
-        />
-    ) : (
-        <>
-            <TiptapEditor
-                value={section.content}
-                onChange={val => updateSectionContent(idx, val)}
-                placeholder="Write your section content here…"
-                minHeight="250px"
-                disabled={!canGenerateReport}
-                engagementId={engagementId}
-                fieldContext={sectionFieldContext(section)}
-            />
-            <p className="text-[11px] text-slate-500">Save the layout to enable review comments on this section.</p>
-        </>
-    );
-
-    const renderSectionThreads = (section: LocalSection) => section.id ? (
-        <ReportSectionThreads
-            engagementId={engagementId}
-            sectionId={section.id}
-            threads={threadsBySection.get(section.id) ?? []}
-            currentUserId={user?.id}
-            users={engagement?.assigned_users}
-            focus={focusSectionId === section.id}
-            targetCommentId={focusSectionId === section.id ? targetCommentId : null}
-            targetThreadId={focusSectionId === section.id ? targetThreadId : null}
-        />
-    ) : null;
-
-    // Full editor for a single section — used by both the collapsed master-detail
-    // panel and the expanded all-sections view.
-    const renderSectionFields = (section: LocalSection, idx: number) => (
-        <>
-            <div className="space-y-1.5">
-                <Label className="text-xs text-slate-400 uppercase tracking-wide">Section Title</Label>
-                <Input
-                    value={section.title}
-                    onChange={e => updateSectionTitle(idx, e.target.value)}
-                    className="bg-slate-950/50 border-slate-800 text-white h-9"
-                    disabled={!canGenerateReport}
-                />
-            </div>
-
-            <EntityClassificationField
-                engagementId={engagementId}
-                level={section.classification_level || null}
-                suffix={section.classification_suffix || null}
-                inheritLabel="Inherit (engagement default)"
-                label="Classification Marking"
-                onChange={(lvl, suf) => updateSectionClassification(idx, lvl, suf)}
-            />
-            <p className="text-xs text-slate-500 -mt-1">
-                Marks the <span className="text-slate-400">section title</span> only.
-                {section.section_type === SectionType.TEXT
-                    ? ' Body paragraphs are not auto-marked — prefix each portion in the content yourself (e.g. “(U) …”), per best practice that each paragraph is marked individually.'
-                    : ' Findings / test cases / cleanup entries are marked per the profile’s table-placement rules.'}
-            </p>
-
-            <div className="flex items-center gap-3">
-                <Switch
-                    checked={!!section.page_break_before}
-                    onCheckedChange={(v) => updateSectionPageBreak(idx, v)}
-                    disabled={!canGenerateReport}
-                />
-                <Label className="text-xs text-slate-400 uppercase tracking-wide">Start on a new page</Label>
-            </div>
-
-            {section.section_type === SectionType.TEXT ? (
-                <div className="space-y-1.5">
-                    <Label className="text-xs text-slate-400 uppercase tracking-wide">Content</Label>
-                    {renderTextContent(section, idx)}
-                </div>
-            ) : (() => {
-                const isFindings = section.section_type === SectionType.FINDINGS;
-                const isTestcases = section.section_type === SectionType.TESTCASES;
-                const items: ReportPickItem[] = isFindings ? allFindings : isTestcases ? allTestCases : allCleanup;
-                const selectedIds = isFindings ? selectedFindingIds : isTestcases ? selectedTestcaseIds : selectedCleanupIds;
-                const setSelectedIds = isFindings ? setSelectedFindingIds : isTestcases ? setSelectedTestcaseIds : setSelectedCleanupIds;
-                const allSelected = selectedIds === null;
-                const selectedCount = allSelected ? items.length : selectedIds.size;
-                const colorClasses = isFindings
-                    ? { icon: 'text-amber-400/70', badge: 'border-amber-500/30 text-amber-400' }
-                    : isTestcases
-                        ? { icon: 'text-emerald-400/70', badge: 'border-emerald-500/30 text-emerald-400' }
-                        : { icon: 'text-lime-400/70', badge: 'border-lime-500/30 text-lime-400' };
-                const Icon = isFindings ? Search : isTestcases ? ClipboardList : Sparkles;
-                const label = isFindings ? 'Findings' : isTestcases ? 'Test Cases' : 'Cleanup Artifacts';
-
-                const toggleItem = (id: string) => {
-                    if (allSelected) {
-                        const newSet = new Set(items.map((i) => i.id));
-                        newSet.delete(id);
-                        setSelectedIds(newSet);
-                    } else {
-                        const newSet = new Set(selectedIds);
-                        if (newSet.has(id)) newSet.delete(id);
-                        else newSet.add(id);
-                        if (newSet.size === items.length) setSelectedIds(null);
-                        else setSelectedIds(newSet);
-                    }
-                };
-                const toggleAll = () => { if (allSelected) setSelectedIds(new Set()); else setSelectedIds(null); };
-                const isItemSelected = (id: string) => allSelected || selectedIds.has(id);
-                const severityBadge = (severity: string) => {
-                    return <Badge className={cn('text-[9px] h-4 px-1.5 border-none', SEVERITY_BADGE[severity] || SEVERITY_BADGE.INFO)}>{severity}</Badge>;
-                };
-                const statusBadge = (status: string) => {
-                    return <Badge className={cn('text-[9px] h-4 px-1.5 border', cleanupStatusStyle(status).badge)}>{cleanupStatusStyle(status).label}</Badge>;
-                };
-                return (
-                    <div className="rounded-lg border border-slate-700 bg-slate-900/50 overflow-hidden">
-                        <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-800 bg-slate-900/80">
-                            <div className="flex items-center gap-2">
-                                <Icon className={cn('h-4 w-4', colorClasses.icon)} />
-                                <span className="text-xs font-semibold text-slate-300">{label} to Include</span>
-                                <Badge variant="outline" className={cn('text-[10px] h-5 px-1.5', colorClasses.badge)}>{selectedCount}/{items.length}</Badge>
-                            </div>
-                            <Button size="sm" variant="ghost" className="h-6 px-2 text-[10px] text-slate-400 hover:text-white" onClick={toggleAll}>
-                                {allSelected ? 'Deselect All' : 'Select All'}
-                            </Button>
-                        </div>
-                        <div className="max-h-[300px] overflow-y-auto">
-                            {items.length === 0 ? (
-                                <div className="p-6 text-center"><p className="text-xs text-slate-500">No {label.toLowerCase()} found for this engagement</p></div>
-                            ) : (
-                                <div className="divide-y divide-slate-800/50">
-                                    {items.map((item) => (
-                                        <label key={item.id} className="flex items-center gap-3 px-4 py-2 hover:bg-slate-800/40 cursor-pointer transition-colors">
-                                            <Checkbox
-                                                checked={isItemSelected(item.id)}
-                                                onCheckedChange={() => toggleItem(item.id)}
-                                                className="border-slate-600 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                                            />
-                                            <div className="flex-1 min-w-0">
-                                                <p className="text-xs font-medium text-white truncate">{item.title}</p>
-                                                {isFindings && item.category && (<p className="text-[10px] text-slate-500 truncate">{item.category}</p>)}
-                                            </div>
-                                            {isFindings && item.severity && severityBadge(item.severity)}
-                                            {!isFindings && !isTestcases && item.status && statusBadge(item.status)}
-                                            {isTestcases && item.category && (<span className="text-[10px] text-slate-500 shrink-0">{item.category}</span>)}
-                                        </label>
-                                    ))}
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                );
-            })()}
-        </>
-    );
-
-    /** Saves the layout; resolves true only when it was saved. */
-    const handleSave = async (): Promise<boolean> => {
-        if (!layoutName.trim()) {
-            toast.error('Please enter a layout name');
-            return false;
-        }
-        const sectionPayload = toSectionPayload(sections);
-        try {
-            let saved: { updated_at: string; sections: { id: string; sort_order: number }[] };
-            if (selectedLayoutId) {
-                saved = await updateLayout.mutateAsync({
-                    engagementId,
-                    layoutId: selectedLayoutId,
-                    name: layoutName,
-                    sections: sectionPayload,
-                    expected_updated_at: layoutVersion ?? undefined,
-                });
-                toast.success('Layout saved');
-            } else {
-                saved = await createLayout.mutateAsync({
-                    engagementId,
-                    name: layoutName,
-                    sections: sectionPayload,
-                });
-                setSelectedLayoutId((saved as unknown as { id: string }).id);
-                toast.success('Layout created');
-            }
-            // Adopt server ids (new sections get one; existing ones keep theirs),
-            // then re-anchor review highlights against the saved text.
-            setLayoutVersion(saved.updated_at);
-            setSections(prev => adoptSavedSectionIds(prev, saved.sections));
-            await Promise.all([...surfaceRefs.current.values()].map(h => h.refreshAnchors().catch(() => undefined)));
-            setIsDirty(false);
-            return true;
-        } catch (err) {
-            if (isAxiosError(err) && err.response?.status === 409 && selectedLayoutId) {
-                const reload = await confirm({
-                    title: 'Layout changed by someone else',
-                    description: 'Another user saved this layout after you opened it. Saving now would overwrite their changes and delete any sections they added, so it was not saved. Reload their version? Your unsaved changes will be lost — copy anything you need first.',
-                    confirmLabel: 'Reload',
-                    variant: 'destructive',
-                });
-                if (reload) {
-                    const { data } = await refetchLayouts();
-                    const latest = data?.find(l => l.id === selectedLayoutId);
-                    if (latest) applyLayout(latest);
-                }
-                return false;
-            }
-            toast.error(getErrorMessage(err, 'Failed to save layout'));
-            return false;
-        }
-    };
-
-    const handleDeleteLayout = async () => {
-        if (!selectedLayoutId) return;
-        const confirmed = await confirm({
-            title: 'Delete Layout',
-            description: `Delete "${layoutName}"? This cannot be undone.`,
-            confirmLabel: 'Delete',
-            variant: 'destructive',
-        });
-        if (!confirmed) return;
-        try {
-            await deleteLayout.mutateAsync({ engagementId, layoutId: selectedLayoutId });
-            setSelectedLayoutId(null);
-            setLayoutName('');
-            setSections([]);
-            setSelectedSectionIdx(null);
-            setIsDirty(false);
-            toast.success('Layout deleted');
-        } catch (err) {
-            toast.error(getErrorMessage(err, 'Failed to delete layout'));
-        }
-    };
-
-    const handleImportTemplate = async (templateId: string) => {
-        try {
-            const imported = await importFromTemplate.mutateAsync({ engagementId, templateId });
-            loadLayout(imported.id);
-            setImportDialogOpen(false);
-            toast.success('Layout imported from template');
-        } catch (err) {
-            toast.error(getErrorMessage(err, 'Failed to import template'));
-        }
-    };
-
-    const handleSaveAsTemplate = async () => {
-        if (!templateName.trim()) {
-            toast.error('Enter a template name');
-            return;
-        }
-        try {
-            await saveAsTemplate.mutateAsync({
-                name: templateName,
-                description: templateDescription || undefined,
-                sections: toTemplateSectionPayload(sections),
-            });
-            setSaveTemplateDialogOpen(false);
-            setTemplateName('');
-            setTemplateDescription('');
-            toast.success('Saved as template');
-        } catch (err) {
-            toast.error(getErrorMessage(err, 'Failed to save template'));
-        }
-    };
-
-    const handleCreateNewLayout = async () => {
-        if (!newLayoutName.trim()) {
-            toast.error('Enter a layout name');
-            return;
-        }
-        try {
-            const created = await createLayout.mutateAsync({
-                engagementId,
-                name: newLayoutName,
-                sections: [],
-            });
-            // Set state directly from the response (cache hasn't refetched yet)
-            setSelectedLayoutId(created.id);
-            setLayoutName(created.name);
-            setSections([]);
-            setSelectedSectionIdx(null);
-            setIsDirty(false);
-            setNewLayoutDialogOpen(false);
-            setNewLayoutName('');
-            toast.success('New layout created');
-        } catch (err) {
-            toast.error(getErrorMessage(err, 'Failed to create layout'));
-        }
-    };
 
     // Clean up blob URL on unmount or when preview closes
     const cleanupPreview = useCallback(() => {
@@ -944,7 +191,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 description: 'Reports are built from the saved layout, so your unsaved changes to this layout would not be in it. Save them and generate?',
                 confirmLabel: 'Save & generate',
             });
-            if (!save || !(await handleSave())) return;
+            if (!save || !(await layoutEditor.save())) return;
         }
         setIsGenerating(true);
         try {
@@ -1051,7 +298,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 });
                 if (!discard) return;
             }
-            loadLayout(st.layout_id);
+            layoutEditor.loadLayout(st.layout_id);
         }
         setFormat(st.report_format);
         setSelectedThemeId(st.theme_id ?? null);
@@ -1084,8 +331,6 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         setSavedPreview(false);
     };
 
-    const selectedSection = selectedSectionIdx !== null ? sections[selectedSectionIdx] : null;
-
     return (
         <div className="space-y-6">
             <Tabs defaultValue="report" className="space-y-4">
@@ -1108,447 +353,26 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                 onSelectLayout={(id) => {
                     if (id === selectedLayoutId) return;
                     if (isDirty) { toast.warning('Save or discard your layout changes first'); return; }
-                    loadLayout(id);
+                    layoutEditor.loadLayout(id);
                 }}
             />
 
             {/* ─── Report Builder ─── */}
-            <Card ref={builderRef} className="border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative scroll-mt-24">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-primary/5 rounded-full blur-3xl -mr-32 -mt-32" />
-                <CardHeader>
-                    <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                            <div className="p-2 rounded-lg bg-primary/10 border border-primary/20">
-                                <LayoutTemplate className="h-5 w-5 text-primary" />
-                            </div>
-                            <div>
-                                <CardTitle className="text-xl font-bold text-white">Report Builder</CardTitle>
-                                <CardDescription className="text-slate-400">
-                                    Build your report layout with drag-and-drop sections
-                                </CardDescription>
-                            </div>
-                        </div>
-                        {activeUsers.length > 0 && <PresenceIndicator users={activeUsers} />}
-                    </div>
-                </CardHeader>
-                <CardContent className="space-y-4 relative">
-                    {/* Layout Selector Row */}
-                    <div className="flex items-center gap-3 flex-wrap">
-                        <div className="flex-1 min-w-[200px]">
-                            {layoutsFailed ? (
-                                <QueryError compact className="items-start py-0 text-left" title="Couldn't load the layouts"
-                                    error={layoutsError} onRetry={() => { void refetchLayouts(); }} />
-                            ) : (
-                            <Select
-                                value={selectedLayoutId || ''}
-                                onValueChange={(v) => loadLayout(v)}
-                            >
-                                <SelectTrigger className="bg-slate-950/50 border-slate-800 text-white h-10">
-                                    <SelectValue placeholder={layoutsLoading ? 'Loading…' : 'Select a layout'} />
-                                </SelectTrigger>
-                                <SelectContent className="bg-slate-900 border-slate-800 text-white">
-                                    {layouts.map(l => (
-                                        <SelectItem key={l.id} value={l.id} className="focus:bg-primary/20 focus:text-primary">
-                                            {l.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            )}
-                        </div>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5"
-                            onClick={() => setNewLayoutDialogOpen(true)}
-                            disabled={!canGenerateReport}
-                        >
-                            <Plus className="h-3.5 w-3.5" /> New Layout
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5"
-                            onClick={() => setImportDialogOpen(true)}
-                            disabled={!canGenerateReport}
-                        >
-                            <Import className="h-3.5 w-3.5" /> Import Template
-                        </Button>
-                    </div>
-
-                    {/* Until the layouts load and the first is applied: the
-                        builder's shape, so Generate Report below doesn't get
-                        pushed off screen when the sections fill in. */}
-                    {builderPending && <ReportBuilderSkeleton />}
-
-                    {/* Layout Name */}
-                    {selectedLayoutId && (
-                        <div className="space-y-1.5">
-                            <Label className="text-xs text-slate-400 uppercase tracking-wide">Layout Name</Label>
-                            <Input
-                                value={layoutName}
-                                onChange={e => { setLayoutName(e.target.value); setIsDirty(true); }}
-                                className="bg-slate-950/50 border-slate-800 text-white h-9"
-                                disabled={!canGenerateReport}
-                            />
-                        </div>
-                    )}
-
-                    {/* Two-column builder (collapsed / master-detail mode) */}
-                    {(selectedLayoutId || sections.length > 0) && !expandedBuilder && (
-                        <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-                            {/* Left: Section List */}
-                            <div className="lg:col-span-2 space-y-3">
-                                <div className="flex items-center justify-between">
-                                    <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Sections</h3>
-                                    <div className="flex items-center gap-2">
-                                    <Button size="sm" variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5 h-8" onClick={() => setExpandedBuilder(true)}>
-                                        <Maximize2 className="h-3.5 w-3.5" /> Expand all
-                                    </Button>
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5 h-8"
-                                                disabled={!canGenerateReport}
-                                            >
-                                                <Plus className="h-3.5 w-3.5" /> Add <ChevronDown className="h-3 w-3" />
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="bg-slate-900 border-slate-800 text-slate-300">
-                                            <DropdownMenuItem onClick={() => addSection(SectionType.TEXT)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2">
-                                                <Type className="h-4 w-4 text-blue-400" /> Text Section
-                                            </DropdownMenuItem>
-                                            <DropdownMenuSeparator className="bg-slate-800" />
-                                            <DropdownMenuItem onClick={() => addSection(SectionType.FINDINGS)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2">
-                                                <Search className="h-4 w-4 text-amber-400" /> Findings Placeholder
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => addSection(SectionType.TESTCASES)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2">
-                                                <ClipboardList className="h-4 w-4 text-emerald-400" /> Test Cases Placeholder
-                                            </DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => addSection(SectionType.CLEANUP_ARTIFACTS)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2">
-                                                <Sparkles className="h-4 w-4 text-lime-400" /> Cleanup Artifacts Placeholder
-                                            </DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                    </div>
-                                </div>
-
-                                {sections.length === 0 ? (
-                                    <div className="text-center py-12 border border-dashed border-slate-800 rounded-lg">
-                                        <LayoutTemplate className="h-10 w-10 mx-auto text-slate-700 mb-3" />
-                                        <p className="text-sm text-slate-500">No sections yet</p>
-                                        <p className="text-xs text-slate-600 mt-1">Click "Add" to build your report layout</p>
-                                    </div>
-                                ) : (
-                                    <DndContext
-                                        sensors={sensors}
-                                        collisionDetection={closestCenter}
-                                        onDragEnd={handleDragEnd}
-                                    >
-                                        <SortableContext items={sections.map(s => s.localId)} strategy={verticalListSortingStrategy}>
-                                            <div className="space-y-2">
-                                                {sections.map((section, idx) => (
-                                                    <SortableSectionCard
-                                                        key={section.localId}
-                                                        section={section}
-                                                        isSelected={selectedSectionIdx === idx}
-                                                        onClick={() => setSelectedSectionIdx(idx)}
-                                                        onDelete={() => deleteSection(idx)}
-                                                    />
-                                                ))}
-                                            </div>
-                                        </SortableContext>
-                                    </DndContext>
-                                )}
-                            </div>
-
-                            {/* Right: Section Editor */}
-                            <div className="lg:col-span-3">
-                                {selectedSection ? (
-                                    <div className="space-y-4 p-4 rounded-lg border border-slate-800 bg-slate-950/30">
-                                        <div className="space-y-1.5">
-                                            <Label className="text-xs text-slate-400 uppercase tracking-wide">Section Title</Label>
-                                            <Input
-                                                value={selectedSection.title}
-                                                onChange={e => updateSectionTitle(selectedSectionIdx!, e.target.value)}
-                                                className="bg-slate-950/50 border-slate-800 text-white h-9"
-                                                disabled={!canGenerateReport}
-                                            />
-                                        </div>
-
-                                        <EntityClassificationField
-                                            engagementId={engagementId}
-                                            level={selectedSection.classification_level || null}
-                                            suffix={selectedSection.classification_suffix || null}
-                                            inheritLabel="Inherit (engagement default)"
-                                            label="Classification Marking"
-                                            onChange={(lvl, suf) => updateSectionClassification(selectedSectionIdx!, lvl, suf)}
-                                        />
-                                        <p className="text-xs text-slate-500 -mt-1">
-                                            Marks the <span className="text-slate-400">section title</span> only.
-                                            {selectedSection.section_type === SectionType.TEXT
-                                                ? ' Body paragraphs are not auto-marked — prefix each portion in the content yourself (e.g. “(U) …”), per best practice that each paragraph is marked individually.'
-                                                : ' Findings / test cases / cleanup entries are marked per the profile’s table-placement rules.'}
-                                        </p>
-
-                                        <div className="flex items-center gap-3">
-                                            <Switch
-                                                checked={!!selectedSection.page_break_before}
-                                                onCheckedChange={(v) => updateSectionPageBreak(selectedSectionIdx!, v)}
-                                                disabled={!canGenerateReport}
-                                            />
-                                            <Label className="text-xs text-slate-400 uppercase tracking-wide">Start on a new page</Label>
-                                        </div>
-
-                                        {selectedSection.section_type === SectionType.TEXT ? (
-                                            <div className="space-y-1.5">
-                                                <Label className="text-xs text-slate-400 uppercase tracking-wide">Content</Label>
-                                                {renderTextContent(selectedSection, selectedSectionIdx!)}
-                                            </div>
-                                        ) : (() => {
-                                            // Multi-select item lists for placeholder sections
-                                            const isFindings = selectedSection.section_type === SectionType.FINDINGS;
-                                            const isTestcases = selectedSection.section_type === SectionType.TESTCASES;
-                                            const items: ReportPickItem[] = isFindings ? allFindings : isTestcases ? allTestCases : allCleanup;
-                                            const selectedIds = isFindings ? selectedFindingIds : isTestcases ? selectedTestcaseIds : selectedCleanupIds;
-                                            const setSelectedIds = isFindings ? setSelectedFindingIds : isTestcases ? setSelectedTestcaseIds : setSelectedCleanupIds;
-                                            const allSelected = selectedIds === null;
-                                            const selectedCount = allSelected ? items.length : selectedIds.size;
-                                            const colorClasses = isFindings
-                                                ? { icon: 'text-amber-400/70', badge: 'border-amber-500/30 text-amber-400' }
-                                                : isTestcases
-                                                    ? { icon: 'text-emerald-400/70', badge: 'border-emerald-500/30 text-emerald-400' }
-                                                    : { icon: 'text-lime-400/70', badge: 'border-lime-500/30 text-lime-400' };
-                                            const Icon = isFindings ? Search : isTestcases ? ClipboardList : Sparkles;
-                                            const label = isFindings ? 'Findings' : isTestcases ? 'Test Cases' : 'Cleanup Artifacts';
-
-                                            const toggleItem = (id: string) => {
-                                                if (allSelected) {
-                                                    // Switch from "all" to explicit set minus this item
-                                                    const newSet = new Set(items.map((i) => i.id));
-                                                    newSet.delete(id);
-                                                    setSelectedIds(newSet);
-                                                } else {
-                                                    const newSet = new Set(selectedIds);
-                                                    if (newSet.has(id)) newSet.delete(id);
-                                                    else newSet.add(id);
-                                                    // If all items are selected again, revert to null (all)
-                                                    if (newSet.size === items.length) setSelectedIds(null);
-                                                    else setSelectedIds(newSet);
-                                                }
-                                            };
-
-                                            const toggleAll = () => {
-                                                if (allSelected) setSelectedIds(new Set());
-                                                else setSelectedIds(null);
-                                            };
-
-                                            const isItemSelected = (id: string) => allSelected || selectedIds.has(id);
-
-                                            const severityBadge = (severity: string) => {
-                                                return <Badge className={cn('text-[9px] h-4 px-1.5 border-none', SEVERITY_BADGE[severity] || SEVERITY_BADGE.INFO)}>{severity}</Badge>;
-                                            };
-
-                                            const statusBadge = (status: string) => {
-                                                return <Badge className={cn('text-[9px] h-4 px-1.5 border', cleanupStatusStyle(status).badge)}>{cleanupStatusStyle(status).label}</Badge>;
-                                            };
-
-                                            return (
-                                                <div className="rounded-lg border border-slate-700 bg-slate-900/50 overflow-hidden">
-                                                    {/* Header */}
-                                                    <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-800 bg-slate-900/80">
-                                                        <div className="flex items-center gap-2">
-                                                            <Icon className={cn('h-4 w-4', colorClasses.icon)} />
-                                                            <span className="text-xs font-semibold text-slate-300">{label} to Include</span>
-                                                            <Badge variant="outline" className={cn('text-[10px] h-5 px-1.5', colorClasses.badge)}>
-                                                                {selectedCount}/{items.length}
-                                                            </Badge>
-                                                        </div>
-                                                        <Button
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            className="h-6 px-2 text-[10px] text-slate-400 hover:text-white"
-                                                            onClick={toggleAll}
-                                                        >
-                                                            {allSelected ? 'Deselect All' : 'Select All'}
-                                                        </Button>
-                                                    </div>
-                                                    {/* Item list */}
-                                                    <div className="max-h-[300px] overflow-y-auto">
-                                                        {items.length === 0 ? (
-                                                            <div className="p-6 text-center">
-                                                                <p className="text-xs text-slate-500">No {label.toLowerCase()} found for this engagement</p>
-                                                            </div>
-                                                        ) : (
-                                                            <div className="divide-y divide-slate-800/50">
-                                                                {items.map((item) => (
-                                                                    <label
-                                                                        key={item.id}
-                                                                        className="flex items-center gap-3 px-4 py-2 hover:bg-slate-800/40 cursor-pointer transition-colors"
-                                                                    >
-                                                                        <Checkbox
-                                                                            checked={isItemSelected(item.id)}
-                                                                            onCheckedChange={() => toggleItem(item.id)}
-                                                                            className="border-slate-600 data-[state=checked]:bg-primary data-[state=checked]:border-primary"
-                                                                        />
-                                                                        <div className="flex-1 min-w-0">
-                                                                            <p className="text-xs font-medium text-white truncate">{item.title}</p>
-                                                                            {isFindings && item.category && (
-                                                                                <p className="text-[10px] text-slate-500 truncate">{item.category}</p>
-                                                                            )}
-                                                                        </div>
-                                                                        {isFindings && item.severity && severityBadge(item.severity)}
-                                                                        {!isFindings && !isTestcases && item.status && statusBadge(item.status)}
-                                                                        {isTestcases && item.category && (
-                                                                            <span className="text-[10px] text-slate-500 shrink-0">{item.category}</span>
-                                                                        )}
-                                                                    </label>
-                                                                ))}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            );
-                                        })()}
-                                        {renderSectionThreads(selectedSection)}
-                                    </div>
-                                ) : (
-                                    <div className="flex items-center justify-center h-full min-h-[300px] rounded-lg border border-dashed border-slate-800">
-                                        <div className="text-center">
-                                            <FileText className="h-10 w-10 mx-auto text-slate-700 mb-3" />
-                                            <p className="text-sm text-slate-500">Select a section to edit</p>
-                                            <p className="text-xs text-slate-600 mt-1">Click on a section in the list to view and edit it</p>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Expanded builder — all sections, full editors, drag to reorder */}
-                    {(selectedLayoutId || sections.length > 0) && expandedBuilder && (
-                        <div className="space-y-3">
-                            <div className="flex items-center justify-between">
-                                <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider">Sections — Expanded</h3>
-                                <div className="flex items-center gap-2">
-                                    {(() => {
-                                        const allCollapsed = sections.length > 0 && sections.every(s => collapsedSectionIds.has(s.localId));
-                                        return (
-                                            <Button size="sm" variant="ghost" className="text-slate-400 hover:text-white gap-1.5 h-8"
-                                                onClick={() => setCollapsedSectionIds(allCollapsed ? new Set() : new Set(sections.map(s => s.localId)))}>
-                                                <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', allCollapsed && '-rotate-90')} />
-                                                {allCollapsed ? 'Expand sections' : 'Collapse sections'}
-                                            </Button>
-                                        );
-                                    })()}
-                                    <Button size="sm" variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5 h-8" onClick={() => setExpandedBuilder(false)}>
-                                        <Minimize2 className="h-3.5 w-3.5" /> Collapse view
-                                    </Button>
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button size="sm" variant="outline" className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5 h-8" disabled={!canGenerateReport}>
-                                                <Plus className="h-3.5 w-3.5" /> Add <ChevronDown className="h-3 w-3" />
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end" className="bg-slate-900 border-slate-800 text-slate-300">
-                                            <DropdownMenuItem onClick={() => addSection(SectionType.TEXT)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2"><Type className="h-4 w-4 text-blue-400" /> Text Section</DropdownMenuItem>
-                                            <DropdownMenuSeparator className="bg-slate-800" />
-                                            <DropdownMenuItem onClick={() => addSection(SectionType.FINDINGS)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2"><Search className="h-4 w-4 text-amber-400" /> Findings Placeholder</DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => addSection(SectionType.TESTCASES)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2"><ClipboardList className="h-4 w-4 text-emerald-400" /> Test Cases Placeholder</DropdownMenuItem>
-                                            <DropdownMenuItem onClick={() => addSection(SectionType.CLEANUP_ARTIFACTS)} className="hover:bg-slate-800 focus:bg-slate-800 cursor-pointer gap-2"><Sparkles className="h-4 w-4 text-lime-400" /> Cleanup Artifacts Placeholder</DropdownMenuItem>
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </div>
-                            </div>
-
-                            {sections.length === 0 ? (
-                                <div className="text-center py-12 border border-dashed border-slate-800 rounded-lg">
-                                    <LayoutTemplate className="h-10 w-10 mx-auto text-slate-700 mb-3" />
-                                    <p className="text-sm text-slate-500">No sections yet</p>
-                                    <p className="text-xs text-slate-600 mt-1">Click "Add" to build your report layout</p>
-                                </div>
-                            ) : (
-                                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-                                    <SortableContext items={sections.map(s => s.localId)} strategy={verticalListSortingStrategy}>
-                                        <div>
-                                            {sections.map((section, idx) => (
-                                                <Fragment key={section.localId}>
-                                                    {/* insert above this section (and between previous + this) */}
-                                                    <InsertZone at={idx} onAdd={addSection} disabled={!canGenerateReport} />
-                                                    <ExpandedSectionCard
-                                                        section={section}
-                                                        disabled={!canGenerateReport}
-                                                        collapsed={collapsedSectionIds.has(section.localId)}
-                                                        onToggleCollapse={() => setCollapsedSectionIds(prev => {
-                                                            const next = new Set(prev);
-                                                            if (next.has(section.localId)) next.delete(section.localId);
-                                                            else next.add(section.localId);
-                                                            return next;
-                                                        })}
-                                                        onDelete={() => deleteSection(idx)}
-                                                        openThreads={section.id ? (threadsBySection.get(section.id) ?? []).filter(t => !t.is_resolved).length : 0}
-                                                    >
-                                                        {renderSectionFields(section, idx)}
-                                                        {renderSectionThreads(section)}
-                                                    </ExpandedSectionCard>
-                                                </Fragment>
-                                            ))}
-                                            {/* insert below the last section */}
-                                            <InsertZone at={sections.length} onAdd={addSection} disabled={!canGenerateReport} />
-                                        </div>
-                                    </SortableContext>
-                                </DndContext>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Action bar */}
-                    {selectedLayoutId && (
-                        <div className="flex items-center justify-between pt-4 border-t border-slate-800/50">
-                            <div className="flex items-center gap-2">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="border-slate-700 text-slate-300 hover:bg-slate-800 gap-1.5"
-                                    onClick={() => {
-                                        setTemplateName(layoutName);
-                                        setSaveTemplateDialogOpen(true);
-                                    }}
-                                    disabled={sections.length === 0}
-                                >
-                                    <Upload className="h-3.5 w-3.5" /> Save as Template
-                                </Button>
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="text-red-400 hover:text-red-300 hover:bg-red-500/10 gap-1.5"
-                                    onClick={handleDeleteLayout}
-                                    disabled={!canGenerateReport}
-                                >
-                                    <Trash2 className="h-3.5 w-3.5" /> Delete Layout
-                                </Button>
-                            </div>
-                            <Button
-                                onClick={handleSave}
-                                disabled={!isDirty || !canGenerateReport || updateLayout.isPending || createLayout.isPending}
-                                className={cn(
-                                    'bg-primary hover:bg-primary/90 text-white gap-1.5 h-9 px-4 rounded-lg transition-all shadow-lg shadow-primary/20',
-                                    !isDirty && 'opacity-50',
-                                )}
-                            >
-                                {(updateLayout.isPending || createLayout.isPending) ? (
-                                    <Spinner />
-                                ) : (
-                                    <Save className="h-4 w-4" />
-                                )}
-                                Save Layout
-                            </Button>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
+            <ReportLayoutBuilder
+                ref={builderRef}
+                engagementId={engagementId}
+                editor={layoutEditor}
+                canEdit={canGenerateReport}
+                confirm={confirm}
+                activeUsers={activeUsers}
+                themeId={selectedThemeId}
+                markingProfileId={selectedMarkingProfileId}
+                renderItemPicker={(kind) => kind === 'findings'
+                    ? <ReportItemPicker kind={kind} items={allFindings} selectedIds={selectedFindingIds} onChange={setSelectedFindingIds} />
+                    : kind === 'testcases'
+                        ? <ReportItemPicker kind={kind} items={allTestCases} selectedIds={selectedTestcaseIds} onChange={setSelectedTestcaseIds} />
+                        : <ReportItemPicker kind={kind} items={allCleanup} selectedIds={selectedCleanupIds} onChange={setSelectedCleanupIds} />}
+            />
 
             {/* ─── Report Generation (existing) ─── */}
             <div ref={generatorRef} className="grid gap-6 md:grid-cols-3 scroll-mt-24">
@@ -1597,6 +421,28 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     ? 'One row per finding the report includes (same selection, order and numbers), for remediation teams'
                                     : 'PDF is recommended for final delivery'}
                             </p>
+                            {blockNotes.length > 0 && (
+                                <div role="note" aria-label="Blocks this format leaves out"
+                                    className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 space-y-1">
+                                    <p className="text-xs font-medium text-amber-400 flex items-center gap-1.5">
+                                        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                                        {blockNotes.length} {pluralize(blockNotes.length, 'block')} of this layout {blockNotes.length === 1 ? 'is' : 'are'} left out of this format
+                                    </p>
+                                    <ul className="space-y-0.5 text-xs text-slate-400">
+                                        {blockNotes.map((w, i) => (
+                                            <li key={`${w.section_id ?? ''}-${i}`}>
+                                                {w.section_id ? (
+                                                    <button type="button" className="text-left hover:text-white hover:underline"
+                                                        onClick={() => {
+                                                            if (layoutEditor.openSection(w.section_id!)) builderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                                        }}>{w.message}</button>
+                                                ) : w.message}
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    {isDirty && <p className="text-[11px] text-amber-400/80">Checked against the saved layout.</p>}
+                                </div>
+                            )}
                         </div>
 
                         {format === 'docx' && (
@@ -1810,7 +656,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     <span className="font-medium text-slate-300">Layout:</span> {layoutName}
                                 </p>
                                 <p className="text-xs text-slate-500">
-                                    {sections.length} {pluralize(sections.length, 'section')} will be rendered in order
+                                    {sections.length} {pluralize(sections.length, 'block')} will be printed in order
                                 </p>
                             </div>
                         ) : (
@@ -1856,10 +702,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                     isDirty={isDirty}
                     engagementId={engagementId}
                     onOpenSection={(sectionId) => {
-                        const idx = sections.findIndex(x => x.id === sectionId);
-                        if (idx < 0) return;
-                        setExpandedBuilder(false);
-                        setSelectedSectionIdx(idx);
+                        if (!layoutEditor.openSection(sectionId)) return;
                         builderRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }}
                 />
@@ -1867,123 +710,6 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
 
             </TabsContent>
             </Tabs>
-
-            {/* ─── Import Template Dialog ─── */}
-            <Dialog open={importDialogOpen} onOpenChange={setImportDialogOpen}>
-                <DialogContent className="max-w-lg">
-                    <DialogHeader>
-                        <DialogTitle className="text-white flex items-center gap-2">
-                            <Import className="h-5 w-5 text-primary" /> Import from Template
-                        </DialogTitle>
-                        <DialogDescription className="text-slate-400">
-                            Select a report layout template to import as a new layout for this engagement.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-2 max-h-[300px] overflow-y-auto py-2">
-                        {templates.length === 0 ? (
-                            <p className="text-sm text-slate-500 text-center py-8">No templates available. Create one on the Templates page.</p>
-                        ) : (
-                            templates.map(t => (
-                                <div
-                                    key={t.id}
-                                    className="flex items-center justify-between p-3 rounded-lg border border-slate-800 bg-slate-900/40 hover:bg-slate-800/50 cursor-pointer transition-colors"
-                                    {...activate(() => handleImportTemplate(t.id))}
-                                >
-                                    <div>
-                                        <p className="text-sm font-medium text-white">{t.name}</p>
-                                        {t.description && <p className="text-xs text-slate-400 mt-0.5">{t.description}</p>}
-                                    </div>
-                                    <Badge variant="secondary" className="text-xs">{t.sections.length} sections</Badge>
-                                </div>
-                            ))
-                        )}
-                    </div>
-                    <DialogFooter>
-                        <Button variant="ghost" onClick={() => setImportDialogOpen(false)}>Cancel</Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            {/* ─── Save as Template Dialog ─── */}
-            <Dialog open={saveTemplateDialogOpen} onOpenChange={setSaveTemplateDialogOpen}>
-                <DialogContent onKeyDown={submitOnEnter(handleSaveAsTemplate, !templateName.trim() || saveAsTemplate.isPending)} className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="text-white flex items-center gap-2">
-                            <Upload className="h-5 w-5 text-primary" /> Save as Template
-                        </DialogTitle>
-                        <DialogDescription className="text-slate-400">
-                            Save this layout as a reusable template for other engagements.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4 py-2">
-                        <div className="space-y-1.5">
-                            <Label className="text-slate-300">Template Name *</Label>
-                            <Input
-                                value={templateName}
-                                onChange={e => setTemplateName(e.target.value)}
-                                placeholder="e.g. Standard Pentest Report"
-                                className="bg-slate-950/50 border-slate-800 text-white"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label className="text-slate-300">Description</Label>
-                            <Input
-                                value={templateDescription}
-                                onChange={e => setTemplateDescription(e.target.value)}
-                                placeholder="A brief description of this template"
-                                className="bg-slate-950/50 border-slate-800 text-white"
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button variant="ghost" onClick={() => setSaveTemplateDialogOpen(false)}>Cancel</Button>
-                        <Button type="submit"
-                            onClick={handleSaveAsTemplate}
-                            disabled={!templateName.trim() || saveAsTemplate.isPending}
-                            className="bg-primary hover:bg-primary/90"
-                        >
-                            {saveAsTemplate.isPending ? <Spinner className="mr-2" /> : <Save className="h-4 w-4 mr-2" />}
-                            Save Template
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            {/* ─── New Layout Dialog ─── */}
-            <Dialog open={newLayoutDialogOpen} onOpenChange={setNewLayoutDialogOpen}>
-                <DialogContent className="max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="text-white">Create New Layout</DialogTitle>
-                        <DialogDescription className="text-slate-400">
-                            Give your new report layout a name to get started.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="py-2">
-                        <div className="space-y-1.5">
-                            <Label className="text-slate-300">Layout Name</Label>
-                            <Input
-                                value={newLayoutName}
-                                onChange={e => setNewLayoutName(e.target.value)}
-                                placeholder="e.g. Final Report"
-                                className="bg-slate-950/50 border-slate-800 text-white"
-                                onKeyDown={e => { if (e.key === 'Enter') handleCreateNewLayout(); }}
-                                autoFocus
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button variant="ghost" onClick={() => setNewLayoutDialogOpen(false)}>Cancel</Button>
-                        <Button type="submit"
-                            onClick={handleCreateNewLayout}
-                            disabled={!newLayoutName.trim() || createLayout.isPending}
-                            className="bg-primary hover:bg-primary/90"
-                        >
-                            {createLayout.isPending ? <Spinner className="mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
-                            Create
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
 
             <ConfirmDialog />
 
@@ -2162,36 +888,6 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     );
 }
 
-/** The builder while its layouts load: name field, section list, editor
- *  pane and action bar, at their loaded sizes. */
-function ReportBuilderSkeleton() {
-    return (
-        <div role="status" aria-busy="true" className="space-y-4">
-            <span className="sr-only">Loading report layouts</span>
-            <div className="space-y-1.5">
-                <Skeleton className="h-4 w-24 border-transparent" />
-                <Skeleton className="h-9" />
-            </div>
-            <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-                <div className="lg:col-span-2 space-y-3">
-                    <div className="flex items-center justify-between">
-                        <Skeleton className="h-5 w-20 border-transparent" />
-                        <Skeleton className="h-8 w-40" />
-                    </div>
-                    <div className="space-y-2">
-                        {Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-[54px]" />)}
-                    </div>
-                </div>
-                <Skeleton className="lg:col-span-3 min-h-[300px] border-dashed bg-transparent" />
-            </div>
-            <div className="flex items-center justify-between pt-4 border-t border-slate-800/50">
-                <Skeleton className="h-8 w-64" />
-                <Skeleton className="h-9 w-32" />
-            </div>
-        </div>
-    );
-}
-
 const Separator = ({ className }: { className?: string }) => (
     <div className={cn("h-px w-full", className)} />
 );
@@ -2213,7 +909,8 @@ function PreflightCard({ data, loading, failed, isDirty, engagementId, onOpenSec
     onOpenSection: (sectionId: string) => void;
 }) {
     const [showAll, setShowAll] = useState(false);
-    const warnings = data?.warnings ?? [];
+    // Block notes are shown under the format choice instead.
+    const warnings = (data?.warnings ?? []).filter(w => w.kind !== 'block_unsupported');
     const shown = showAll ? warnings : warnings.slice(0, PREFLIGHT_SHOWN);
     const leftOut = data
         ? data.excluded_by_status.reduce((n, x) => n + x.count, 0) + data.excluded_by_selection + data.excluded_by_layout
@@ -2259,7 +956,7 @@ function PreflightCard({ data, loading, failed, isDirty, engagementId, onOpenSec
                             </p>
                         )}
                         {!data.has_findings_section && (
-                            <p className="text-amber-400/80">This layout has no Findings section, so the report holds no findings, risk overview or attack graph.</p>
+                            <p className="text-amber-400/80">This layout has no Findings summary or Finding details block, so the report holds no findings, risk overview or attack graph.</p>
                         )}
                         {leftOut > 0 && (
                             <div className="space-y-1.5">
@@ -2274,7 +971,7 @@ function PreflightCard({ data, loading, failed, isDirty, engagementId, onOpenSec
                                         <li className="flex justify-between gap-2"><span>Not selected</span><span className="tabular-nums">{data.excluded_by_selection}</span></li>
                                     )}
                                     {data.excluded_by_layout > 0 && (
-                                        <li className="flex justify-between gap-2"><span>No Findings section</span><span className="tabular-nums">{data.excluded_by_layout}</span></li>
+                                        <li className="flex justify-between gap-2"><span>No finding block</span><span className="tabular-nums">{data.excluded_by_layout}</span></li>
                                     )}
                                 </ul>
                             </div>

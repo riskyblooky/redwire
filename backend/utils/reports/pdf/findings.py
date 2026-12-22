@@ -209,7 +209,7 @@ class FindingsMixin:
         # Attack path — the per-finding subgraph (test cases → finding → assets →
         # cleanup), mirroring the interactive report. Rendered only when there is
         # something beyond the finding node itself to show.
-        if _t(self.theme, 'show_attack_graph') is not False:
+        if _t(self.theme, 'show_attack_graph') is not False and self.doc.finding_attack_path:
             try:
                 sg_nodes, sg_edges = self._finding_subgraph(finding)
                 if len(sg_nodes) >= 2:

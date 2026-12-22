@@ -117,7 +117,9 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'asset_names': ', '.join(clean(a.name) for a in f.assets),
             **by_key,
             'fields': ordered,
-            'custom_fields': [{'label': clean(label), 'value': clean(value)} for label, value in f.custom_fields],
+            'custom_fields': [{'key': clean(key), 'label': clean(label), 'value': clean(value)}
+                              for (label, value), key in zip(f.custom_fields, f.custom_field_keys
+                                                             or [''] * len(f.custom_fields))],
             'evidence': [{
                 'caption': clean(e.description or e.filename), 'description': clean(e.description),
                 'filename': clean(e.filename), 'mark': clean(e.mark.token),
@@ -202,6 +204,9 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'version': clean(doc.version),
             'ref': clean(doc.reference),
             'layout': clean(layout_name),
+            # The structural parts the layout has (cover, contents,
+            # risk_overview, attack_narrative), for a template to honour.
+            'parts': sorted(getattr(doc, 'parts', None) or []),
         },
         'engagement': {
             'name': clean(doc.engagement_name), 'client': clean(doc.client),

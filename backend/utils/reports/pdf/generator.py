@@ -43,6 +43,7 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
         chain_vault_items=None,
         finding_statuses=None,
         detection_results=None,
+        block_inputs=None,
     ):
         self.engagement = engagement
         self.theme = theme
@@ -54,7 +55,8 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
             theme=theme, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields,
             default_title=_DEFAULTS['cover_title'],
-            finding_statuses=finding_statuses, detection_results=detection_results)
+            finding_statuses=finding_statuses, detection_results=detection_results,
+            **(block_inputs or {}))
         # ORM rows in document order, for the attack-graph builders.
         self.findings = [f.src for f in self.doc.findings]
         self.testcases = [t.src for t in self.doc.testcases]
@@ -132,7 +134,9 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
         )
         elements = []
 
-        show_cover = _t(self.theme, 'show_cover_page')
+        # A part prints when the layout has its block and the theme's switch
+        # for it is not off (docs/report-engine-weasyprint.md 9.1).
+        show_cover = _t(self.theme, 'show_cover_page') and self.doc.shows('cover')
 
         if show_cover:
             # Cover page placeholder — actual drawing happens in onFirstPage callback
@@ -140,7 +144,8 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
             elements.append(PageBreak())
 
         # Table of contents
-        self._render_toc(elements)
+        if self.doc.shows('contents'):
+            self._render_toc(elements)
 
         # The overview and attack graph summarise findings, so they appear only
         # when the layout has a findings section (the content model already
@@ -150,11 +155,12 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
         has_findings = self.doc.includes('FINDINGS')
 
         # Risk-overview dashboard (charts) — mirrors the interactive report
-        if has_findings and _t(self.theme, 'show_risk_overview') is not False:
+        if has_findings and self.doc.shows('risk_overview') and _t(self.theme, 'show_risk_overview') is not False:
             self._render_overview(elements)
 
         # Full-engagement attack graph (when small enough to read on a static page)
-        if has_findings and _t(self.theme, 'show_attack_graph') is not False:
+        if (has_findings and self.doc.shows('attack_narrative')
+                and _t(self.theme, 'show_attack_graph') is not False):
             self._render_attack_graph_section(elements)
 
         # Sections

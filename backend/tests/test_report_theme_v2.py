@@ -302,12 +302,12 @@ async def test_one_preview_at_a_time_per_worker(client, make_user, authenticate_
     import routers.report_themes as rt
     await _admin(make_user, authenticate_as)
     monkeypatch.setattr(rt, "PREVIEW_WAIT_S", 0.05)
-    await rt._PREVIEW_LOCK.acquire()
+    await rt.preview_lock().acquire()
     try:
         r = await client.post("/report-themes/preview", json={})
         assert r.status_code == 503 and r.headers.get("retry-after")
     finally:
-        rt._PREVIEW_LOCK.release()
+        rt.preview_lock().release()
 
 
 async def test_preview_does_not_take_the_render_slot(client, make_user, authenticate_as):

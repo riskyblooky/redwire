@@ -1,10 +1,11 @@
 import re
 
-from pydantic import BaseModel, Field, SecretStr, field_validator, model_validator
-from typing import List, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
+from typing import Any, Dict, List, Literal, Optional
 from enum import Enum
 
-from schemas._field_limits import REPORT_REFERENCE, REPORT_VERSION, UUID_FIELD
+from schemas._field_limits import (CLASSIFICATION_LEVEL, CLASSIFICATION_SUFFIX, LONG_TEXT, REPORT_REFERENCE,
+                                   REPORT_VERSION, TITLE, UUID_FIELD)
 from schemas.base import ResponseModel
 
 
@@ -102,6 +103,10 @@ class ReportPreflightRequest(BaseModel):
     # request): the new engine adds a size warning when the report is near
     # its memory ceiling.
     pdf_engine: Optional[Literal["reportlab", "weasyprint"]] = None
+    # The format about to be generated: block notes (block_unsupported) then
+    # name only the blocks it leaves out. None: every block some document
+    # format leaves out, with the formats.
+    report_format: Optional[ReportFormat] = None
 
 
 class PreflightStatusCount(ResponseModel):
@@ -112,7 +117,7 @@ class PreflightStatusCount(ResponseModel):
 
 class PreflightWarning(ResponseModel):
     # placeholder | no_evidence | missing_fields | missing_image |
-    # excluded_reference | possible_secret | too_large
+    # excluded_reference | possible_secret | too_large | block_unsupported
     kind: str
     message: str
     finding_id: Optional[str] = None
@@ -149,3 +154,56 @@ class ReportPreflight(ResponseModel):
     # whether the operator forced it (then the choice changes nothing).
     pdf_engine_default: Literal["reportlab", "weasyprint"] = "weasyprint"
     pdf_engine_forced: bool = False
+
+
+class BlockPreviewBlock(BaseModel):
+    """An unsaved block, as the layout editor holds it."""
+    model_config = ConfigDict(extra="forbid")
+
+    block_type: str = Field(..., max_length=40)
+    title: str = Field("", max_length=TITLE)
+    content: Optional[str] = Field("", max_length=LONG_TEXT)
+    options: Optional[Dict[str, Any]] = None
+    content_ref_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    classification_level: Optional[str] = Field(None, max_length=CLASSIFICATION_LEVEL)
+    classification_suffix: Optional[str] = Field(None, max_length=CLASSIFICATION_SUFFIX)
+    page_break_before: Optional[bool] = False
+
+
+class BlockPreviewRequest(BaseModel):
+    """``POST /reports/preview-block``: one block of a layout, with the
+    engagement's real data. Either ``section_id`` (a saved block of the
+    layout) or ``block`` (unsaved values), not both. The layout supplies its
+    settings; theme and marking profile resolve as for /generate."""
+    model_config = ConfigDict(extra="forbid")
+
+    engagement_id: str = Field(..., max_length=UUID_FIELD)
+    layout_id: str = Field(..., max_length=UUID_FIELD)
+    section_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    block: Optional[BlockPreviewBlock] = None
+    theme_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    marking_profile_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+
+    @model_validator(mode="after")
+    def _one_source(self):
+        if (self.section_id is None) == (self.block is None):
+            raise ValueError("Send either section_id (a saved block) or block (unsaved values), not both.")
+        return self
+
+
+class BlockPreviewPage(BaseModel):
+    number: int
+    width: int
+    height: int
+    #: ``data:image/png;base64,...``
+    image: str
+
+
+class BlockPreviewResponse(BaseModel):
+    pages: List[BlockPreviewPage]
+    # Pages the block's preview has (only the first few are returned).
+    page_count: int
+    render_ms: int
+    # Detail entries (findings, test cases, cleanup artifacts) printed per
+    # block: a preview stops after this many.
+    limit_items: int

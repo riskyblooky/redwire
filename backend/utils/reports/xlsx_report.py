@@ -102,13 +102,14 @@ class XLSXReportGenerator:
 
     def __init__(self, engagement, sections, findings, testcases, cleanup_artifacts=None, theme=None,
                  marking_profile=None, finding_custom_fields=None, finding_statuses=None,
-                 detection_results=None):
+                 detection_results=None, block_inputs=None):
         self.engagement = engagement
         self.doc = build_report_document(
             engagement, sections, findings, testcases, cleanup_artifacts,
             theme=theme, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields,
             default_title=_DEFAULTS['cover_title'], finding_statuses=finding_statuses,
-            detection_results=detection_results)
+            detection_results=detection_results,
+            **(block_inputs or {}))
         self.author: Optional[str] = None
 
     def _classification(self, item) -> str:

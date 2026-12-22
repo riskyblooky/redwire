@@ -2,7 +2,7 @@
     cover style (dark / light / band / image) is a class; the look is in
     css/cover.css. The theme's footer label is left out when the report is
     marked: the banner carries the classification. -#}
-<section class="rw-cover rw-cover-{{ v.cover.style }}">
+<section class="rw-cover rw-cover-{{ v.cover.style }}" id="{{ b.id }}">
 {% if v.cover.background %}<img class="rw-cover-photo" src="rw-asset:cover-bg" alt=""><div class="rw-cover-scrim"></div>{% endif %}
 <div class="rw-cover-bar"></div>
 {% if v.cover.logo %}<img class="rw-cover-logo" src="rw-asset:logo" alt="">{% endif %}

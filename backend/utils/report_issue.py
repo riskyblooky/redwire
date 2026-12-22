@@ -34,18 +34,24 @@ async def report_finding_numbers(db: AsyncSession, engagement: Engagement, confi
     """{finding id: number} for the findings a report generated now with
     ``config`` (a ReportConfiguration) prints, chosen exactly as
     /reports/generate chooses them: the engagement's findings minus excluded
-    statuses and severities, the picked ones if a selection is given, none
-    when a rendered format's layout has no Findings section."""
-    from models.report_layout import ReportSection, SectionType
-    from utils.reports.content import finding_numbers, finding_sort_key
+    statuses and severities, the picked ones if a selection is given, and
+    for a rendered format only those some finding block of the layout admits
+    (none when it has no finding block: the disclosure rule)."""
+    from models.report_layout import ReportSection
+    from utils.reports import blocks
+    from utils.reports.blocks.filters import admits_any
+    from utils.reports.content import _v, finding_numbers, finding_sort_key, finding_status_group
     from utils.status_roles import finding_statuses
 
     fmt = getattr(config.report_format, "value", config.report_format)
+    filters = None
     if fmt not in _JSON_FORMATS:
-        kinds = set((await db.execute(
-            select(ReportSection.section_type).where(ReportSection.report_layout_id == config.layout_id)
-        )).scalars().all())
-        if SectionType.FINDINGS not in kinds:
+        rows = (await db.execute(
+            select(ReportSection).where(ReportSection.report_layout_id == config.layout_id)
+            .order_by(ReportSection.sort_order)
+        )).scalars().all()
+        filters = blocks.finding_block_options(blocks.specs(rows))
+        if not filters:
             return {}
     q = select(Finding).where(Finding.engagement_id == engagement.id)
     if config.exclude_severities:
@@ -57,6 +63,9 @@ async def report_finding_numbers(db: AsyncSession, engagement: Engagement, confi
     if config.finding_ids is not None:
         chosen = set(config.finding_ids)
         findings = [f for f in findings if str(f.id) in chosen]
+    if filters is not None:
+        findings = [f for f in findings
+                    if admits_any(filters, _v(f.severity).upper(), finding_status_group(f.status, statuses))]
     findings.sort(key=finding_sort_key)
     return finding_numbers(findings, engagement.last_report_number)
 

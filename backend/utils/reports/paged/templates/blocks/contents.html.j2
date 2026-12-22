@@ -1,8 +1,9 @@
 {%- from 'macros/marks.html.j2' import pm -%}
+{%- from 'macros/block.html.j2' import cls -%}
 {#- Contents with page numbers (target-counter). Entries carry the mark the
-    heading they point at carries. -#}
-<section class="rw-contents" id="contents">
-<h1 class="rw-chapter" data-bm="{{ (v.structural_mark.token ~ ' ' if v.structural_mark.token else '') ~ 'Contents' }}">{{ pm(v.structural_mark) }}Contents</h1>
-{% for c in v.contents %}<a class="rw-toc rw-toc-{{ c.level }}" href="{{ c.href }}">{% if c.ref %}<span class="rw-toc-ref">{{ c.ref }}</span> {% endif %}{{ pm(c.mark) }}{{ c.title }}</a>
+    heading they point at carries; option depth 1 lists chapters only. -#}
+<section class="rw-contents{{ cls(b) }}" id="{{ b.id }}">
+{% if b.show_title %}<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>{% endif %}
+{% for c in v.contents if c.level <= b.depth %}<a class="rw-toc rw-toc-{{ c.level }}" href="{{ c.href }}">{% if c.ref %}<span class="rw-toc-ref">{{ c.ref }}</span> {% endif %}{{ pm(c.mark) }}{{ c.title }}</a>
 {% endfor %}
 </section>

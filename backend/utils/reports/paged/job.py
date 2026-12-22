@@ -123,6 +123,61 @@ def _zones(theme, doc: ReportDocument) -> dict:
     }
 
 
+# What a block printed with an empty title used to be called (the old
+# engines' fallback for the four old kinds).
+_FALLBACK_TITLE = {'text': 'Text', 'findings_summary': 'Findings', 'finding_details': 'Findings',
+                   'test_cases': 'Testcases', 'cleanup': 'Cleanup Artifacts'}
+
+
+def block_jobs(doc: ReportDocument, ctx: dict, limit: Optional[int] = None) -> tuple[list, dict]:
+    """The layout's blocks as plain dicts for the render process, and
+    each finding's anchor (the first finding details block that prints it),
+    so a summary earlier in the document can link forward."""
+    from utils.reports import blocks as _blocks
+    from utils.reports.blocks.filters import admits
+    from utils.reports.word.context import _mark_color
+    out, anchors = [], {}
+    for i, item in enumerate(doc.blocks, 1):
+        block = _blocks.get(item.kind)
+        if block is None:
+            continue
+        try:
+            data = block.prepare(doc, item.spec)
+        except Exception:
+            logger.warning('paged report: block %s could not prepare its data', item.kind, exc_info=True)
+            data = {}
+        out.append({
+            'kind': item.kind, 'id': f'blk-{i}',
+            'title': item.title or _FALLBACK_TITLE.get(item.kind, block.label),
+            'options': dict(item.options), 'page_break': bool(item.page_break_before),
+            'content': item.content or '',
+            'heading_mark': item.heading_mark.token, 'heading_mark_color': _mark_color(item.heading_mark),
+            'mark': item.mark.token, 'mark_color': _mark_color(item.mark),
+            'data': data,
+        })
+        if item.kind == 'finding_details':
+            admitted = [f for f in ctx['findings'] if admits(item.options, f['severity'], f['status_group'])]
+            for f in (admitted[:limit] if limit else admitted):
+                anchors.setdefault(f['ref'], f['ref'])
+    return out, anchors
+
+
+def _findings_with_evidence_shown(doc: ReportDocument, limit) -> list:
+    """The findings whose evidence the render may print: all of them, or
+    with a ``limit`` (a block preview prints the first few findings of each
+    details block) only those, so a preview fetches no image it won't show."""
+    if not limit:
+        return list(doc.findings)
+    from utils.reports.blocks.filters import admits
+    keep: dict = {}
+    for b in doc.blocks:
+        if b.kind != 'finding_details':
+            continue
+        shown = [f for f in doc.findings if admits(b.options, f.severity, f.status_group)][:limit]
+        keep.update((f.id, f) for f in shown)
+    return [f for f in doc.findings if f.id in keep]
+
+
 def build_job(gen, directory: str) -> dict:
     """The render job for ``gen`` (a ``PagedReportGenerator``), staging its
     images into ``directory`` (the job's private temp dir)."""
@@ -132,12 +187,14 @@ def build_job(gen, directory: str) -> dict:
 
     doc: ReportDocument = gen.doc
     theme = gen.theme
-    kinds = {s.kind for s in doc.sections}
 
     # Evidence images: keys are ours (ev-1, ev-2 ...), never database ids.
+    # Only findings the layout's blocks admit are in doc.findings, carrying
+    # evidence only when a finding details block prints it.
     ev_items, ev_keys = [], {}
-    if 'FINDINGS' in kinds:
-        for f in doc.findings:
+    limit = getattr(gen, 'limit_items', None)
+    if doc.findings:
+        for f in _findings_with_evidence_shown(doc, limit):
             for e in f.evidence:
                 if e.is_image and e.storage_key and e.id not in ev_keys:
                     key = f'ev-{len(ev_keys) + 1}'
@@ -191,10 +248,6 @@ def build_job(gen, directory: str) -> dict:
             'per_row': bool(m.per_row), 'stamp': bool(m.stamp_images),
         }
 
-    def _table_mark(items):
-        best = doc.table_mark([i.mark for i in items])
-        return {'token': best.token, 'color': hex6(best.color, '#B91C1C') if best.token else ''}
-
     title = f'{doc.engagement_name} — {doc.title}' if doc.engagement_name else doc.title
     if doc.banner:
         title = f'{doc.banner.text} — {title}'
@@ -209,7 +262,7 @@ def build_job(gen, directory: str) -> dict:
     # Operator-authored attack-chain edges, resolved to the refs the graphs
     # use (test cases and findings by ref; vault items as vault_item-<id>).
     chain = None
-    if 'FINDINGS' in kinds and gen.chain_edges:
+    if doc.findings and gen.chain_edges:
         from utils.reports.common import _resolve_chain_edges
         vault_nodes, resolved, dupes = _resolve_chain_edges(
             gen.chain_edges, {t.id: t.ref for t in doc.testcases}, {f.id: f.ref for f in doc.findings},
@@ -224,6 +277,8 @@ def build_job(gen, directory: str) -> dict:
         """A theme switch that is on unless explicitly off."""
         return _t(theme, key) is not False
 
+    blocks, anchors = block_jobs(doc, ctx, limit=getattr(gen, 'limit_items', None))
+
     paged = {
         'lang': 'en',
         'meta': {
@@ -234,9 +289,13 @@ def build_job(gen, directory: str) -> dict:
         },
         'banner': banner,
         'marking': marking,
-        'tables': {'findings': _table_mark(doc.findings if 'FINDINGS' in kinds else []),
-                   'testcases': _table_mark(doc.testcases if 'TESTCASES' in kinds else []),
-                   'cleanup': _table_mark(doc.cleanup if 'CLEANUP_ARTIFACTS' in kinds else [])},
+        # Level → rank, so a block can pick its table's mark (the highest of
+        # the rows it prints).
+        'mark_ranks': {str(abbr): int(m._rank(abbr)) for abbr, _f, _b, _g in m.legend_entries()} if m else {},
+        'blocks': blocks,
+        'finding_anchors': anchors,
+        'layout': {'number_headings': bool((doc.layout_settings or {}).get('number_headings'))},
+        'limit_items': getattr(gen, 'limit_items', None),
         'theme': {
             'page_size': 'a4' if str(_t(theme, 'page_size') or '').lower() == 'a4' else 'letter',
             'show_cover': show_cover,
