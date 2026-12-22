@@ -50,7 +50,7 @@ function VariableMenu({ editor }: { editor: Editor | null }) {
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}
-                className="w-96 max-h-[60vh] overflow-y-auto">
+                className="w-96 max-h-[min(60vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto">
                 {groups.map(([g, vars], gi) => (
                     <Fragment key={g}>
                         {gi > 0 && <DropdownMenuSeparator />}

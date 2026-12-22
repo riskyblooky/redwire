@@ -210,7 +210,7 @@ export function TemplateVariablesBar({ fields, onInsert }: {
                     </DropdownMenuTrigger>
                     {/* Focus stays in the field the variable went into (not back on the button). */}
                     <DropdownMenuContent align="start" onCloseAutoFocus={(e) => e.preventDefault()}
-                        className="w-96 max-h-[60vh] overflow-y-auto bg-slate-900 border-slate-800">
+                        className="w-96 max-h-[min(60vh,var(--radix-dropdown-menu-content-available-height))] overflow-y-auto bg-slate-900 border-slate-800">
                         {groups.map((g, gi) => (
                             <Fragment key={g}>
                                 {gi > 0 && <DropdownMenuSeparator />}
