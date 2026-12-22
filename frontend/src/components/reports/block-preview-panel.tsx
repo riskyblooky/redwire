@@ -10,7 +10,7 @@
  * rail (PreviewRail) and the block's editor takes the width; the choice is
  * remembered in localStorage.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { Eye, PanelRightClose, PanelRightOpen, RefreshCw, ZoomIn, ZoomOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
@@ -112,6 +112,36 @@ export function previewRequestFor(args: {
 /** Kinds whose preview stops after `limit_items` entries. */
 const ITEM_NEEDS: Record<string, string> = { findings: 'findings', testcases: 'test cases', cleanup: 'cleanup artifacts' };
 
+/** Drag to pan a scrollable box (the zoomed preview). Mouse and pen only:
+ *  touch already scrolls natively. */
+export function useDragPan() {
+    const ref = useRef<HTMLDivElement>(null);
+    const drag = useRef<{ x: number; y: number; left: number; top: number; id: number } | null>(null);
+    const [panning, setPanning] = useState(false);
+    const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+        const el = ref.current;
+        if (!el || e.button !== 0 || e.pointerType === 'touch') return;
+        if (el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight) return;
+        drag.current = { x: e.clientX, y: e.clientY, left: el.scrollLeft, top: el.scrollTop, id: e.pointerId };
+        el.setPointerCapture?.(e.pointerId);
+        setPanning(true);
+        e.preventDefault();
+    };
+    const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+        const d = drag.current, el = ref.current;
+        if (!d || !el || e.pointerId !== d.id) return;
+        el.scrollLeft = d.left - (e.clientX - d.x);
+        el.scrollTop = d.top - (e.clientY - d.y);
+    };
+    const end = (e: ReactPointerEvent<HTMLDivElement>) => {
+        if (!drag.current || e.pointerId !== drag.current.id) return;
+        ref.current?.releasePointerCapture?.(e.pointerId);
+        drag.current = null;
+        setPanning(false);
+    };
+    return { ref, panning, handlers: { onPointerDown, onPointerMove, onPointerUp: end, onPointerCancel: end } };
+}
+
 export function BlockPreviewPanel({ request, block, onClose }: {
     request: BlockPreviewRequest | null;
     block?: ReportBlockKind;
@@ -126,6 +156,7 @@ export function BlockPreviewPanel({ request, block, onClose }: {
     const changedAt = useEngagementChangedSince(stable?.engagement_id);
     // Read after mount (no storage during the server render).
     const [zoom, setZoomState] = useState(1);
+    const pan = useDragPan();
     useEffect(() => { setZoomState(readZoomPref(typeof window === 'undefined' ? null : window.localStorage)); }, []);
     const setZoom = (z: number) => {
         setZoomState(z);
@@ -194,8 +225,12 @@ export function BlockPreviewPanel({ request, block, onClose }: {
                 </p>
             )}
             {stable && (
-                <div className={cn('max-h-[calc(100vh-14rem)] overflow-auto rounded-lg bg-slate-800 p-2 space-y-2 transition-opacity',
-                    rendering && preview.data ? 'opacity-60' : '')}>
+                <div ref={pan.ref} {...pan.handlers} tabIndex={0}
+                    aria-label="Preview pages: drag or use the arrow keys to move around when zoomed in"
+                    className={cn('max-h-[calc(100vh-14rem)] overflow-auto rounded-lg bg-slate-800 p-2 space-y-2 transition-opacity select-none',
+                        'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring',
+                        zoom > 1 && (pan.panning ? 'cursor-grabbing' : 'cursor-grab'),
+                        rendering && preview.data ? 'opacity-60' : '')}>
                     {!preview.data && !failed && (
                         <div className="flex flex-col items-center justify-center h-64 gap-2 text-slate-300">
                             <Spinner size="lg" />
@@ -204,7 +239,7 @@ export function BlockPreviewPanel({ request, block, onClose }: {
                     )}
                     {preview.data?.pages.map(p => (
                         <img key={p.number} src={p.image} width={p.width} height={p.height}
-                            alt={`Preview page ${p.number}`} style={{ width: `${zoom * 100}%` }}
+                            alt={`Preview page ${p.number}`} style={{ width: `${zoom * 100}%` }} draggable={false}
                             className="mx-auto block h-auto max-w-none rounded-sm shadow-md bg-white" />
                     ))}
                     {preview.data && preview.data.pages.length === 0 && (
@@ -217,6 +252,7 @@ export function BlockPreviewPanel({ request, block, onClose }: {
                     Showing {preview.data.pages.length} of {preview.data.page_count} {pluralize(preview.data.page_count, 'page')}
                     {' '}· rendered in {(preview.data.render_ms / 1000).toFixed(1)} s
                     {itemNoun && <> · at most the first {preview.data.limit_items} {itemNoun}</>}
+                    {zoom > 1 && <> · drag to move around</>}
                 </p>
             )}
         </div>
