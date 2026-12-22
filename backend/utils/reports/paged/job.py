@@ -207,13 +207,17 @@ def build_job(gen, directory: str) -> dict:
                 ev_items.append((key, e.storage_key))
     ctx = serialize_report(doc, theme=theme, layout_name=getattr(gen, 'layout_name', '') or '',
                            finding_statuses=gen.finding_statuses, evidence_image_keys=ev_keys)
-    md_items, md_map = [], {}
+    md_items, md_map, md_names = [], {}, {}
     for image_id in sorted(markdown_image_ids(ctx)):
         info = gen.markdown_image_map.get(image_id)
         if info and (info.get('content_type') or '').startswith('image/'):
             key = f'md-{len(md_map) + 1}'
             md_map[image_id] = key
             md_items.append((key, info.get('storage_key')))
+            # The uploaded file's name: an image's text alternative when the
+            # author gave none (view._Rich).
+            if info.get('filename'):
+                md_names[key] = str(info['filename'])[:255]
     staged, missing = _assets.stage(gen.storage, ev_items + md_items, directory)
 
     show_cover = bool(_t(theme, 'show_cover_page'))
@@ -339,5 +343,5 @@ def build_job(gen, directory: str) -> dict:
     }
     return {
         'context': ctx, 'paged': paged, 'assets': staged, 'missing': missing,
-        'markdown_images': md_map, 'draft': bool(gen.draft),
+        'markdown_images': md_map, 'markdown_image_names': md_names, 'draft': bool(gen.draft),
     }

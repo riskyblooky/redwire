@@ -6,7 +6,7 @@
 {% if not b.rows %}<p class="rw-empty">No team members assigned.</p>
 {% else %}{{ strips(b.above) }}
 <table class="rw-table">
-<thead><tr><th>NAME</th>{% if b.show_role %}<th>ROLE</th>{% endif %}{% if b.show_email %}<th>E-MAIL</th>{% endif %}</tr></thead>
+<thead><tr><th scope="col">NAME</th>{% if b.show_role %}<th scope="col">ROLE</th>{% endif %}{% if b.show_email %}<th scope="col">E-MAIL</th>{% endif %}</tr></thead>
 <tbody>
 {% for r in b.rows %}<tr><td>{{ r.name }}</td>{% if b.show_role %}<td>{{ r.role }}</td>{% endif %}{% if b.show_email %}<td>{{ r.email }}</td>{% endif %}</tr>
 {% endfor %}

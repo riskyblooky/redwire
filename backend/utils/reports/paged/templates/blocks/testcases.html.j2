@@ -13,7 +13,7 @@
 {% if b.show_table %}<p class="rw-summary-line">{{ b.summary }}</p>
 {{ strips(b.above) }}
 <table class="rw-table">
-<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>#</th><th>TEST CASE</th><th>CATEGORY</th><th>RESULT</th>{% if b.show_detection %}<th>DETECTION</th>{% endif %}<th>FINDINGS</th></tr></thead>
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}<th scope="col">#</th><th scope="col">TEST CASE</th><th scope="col">CATEGORY</th><th scope="col">RESULT</th>{% if b.show_detection %}<th scope="col">DETECTION</th>{% endif %}<th scope="col">FINDINGS</th></tr></thead>
 <tbody>
 {% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{% if r.href %}<a href="{{ r.href }}">{{ r.number }}</a>{% else %}{{ r.number }}{% endif %}</td><td class="rw-depth-{{ r.depth }}">{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}</td><td>{{ r.category }}</td><td class="{{ r.status_cls }}">{{ r.status }}</td>{% if b.show_detection %}<td>{{ r.detection }}</td>{% endif %}<td>{{ r.findings }}</td></tr>
 {% endfor %}

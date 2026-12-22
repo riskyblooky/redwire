@@ -45,6 +45,57 @@ STAMP_FAMILY = 'RW Liberation Sans'
 # attributes double-quoted and escaped).
 _ASSET_IMG = re.compile(r'<img\b([^>]*?)\bsrc="rw-asset:([A-Za-z0-9-]+)"([^>]*?)/?>')
 _ALT = re.compile(r'\balt="([^"]*)"')
+# Alt text that says nothing about the picture.
+_GENERIC_ALT = ('', 'image', 'img', 'screenshot', 'picture', 'photo')
+_FILE_NAME = re.compile(r'[^\s/\\]{1,200}\.(?:png|jpe?g|gif|webp|bmp|tiff?)', re.I)
+
+# Tagged PDF (docs/report-engine-weasyprint.md 7.5) over sanitised author
+# HTML (attributes double-quoted, no nested links):
+# - a link holds text only: WeasyPrint gives every element inside <a> a link
+#   annotation of its own, outside the Link structure element (PDF/UA 7.18.5);
+_LINK = re.compile(r'(<a\b[^>]*>)(.*?)(</a>)', re.S)
+_TAG = re.compile(r'<[^>]+>')
+_IMG_ALT = re.compile(r'<img\b[^>]*?\balt="([^"]*)"[^>]*>')
+# - header cells say what they head (markdown tables: the header row);
+_TH = re.compile(r'<th(?=[\s>])(?![^>]*\bscope=)')
+# - author headings continue the document's outline without skipping a
+#   level (PDF/UA 7.4.2): see ``relevel_headings``.
+_HEADING = re.compile(r'<(/?)h([1-6])(?=[\s>])')
+
+
+def text_only_links(html: str) -> str:
+    """Inline markup inside a link dropped, its text kept (an image inside a
+    link keeps its alt text)."""
+    def sub(m: re.Match) -> str:
+        inner = _IMG_ALT.sub(lambda i: i.group(1), m.group(2))
+        return m.group(1) + _TAG.sub('', inner) + m.group(3)
+    return _LINK.sub(sub, html)
+
+
+def scope_header_cells(html: str) -> str:
+    return _TH.sub('<th scope="col"', html)
+
+
+def relevel_headings(html: str, base: int) -> str:
+    """Author headings moved under the heading they print beneath (level
+    ``base``; 0 when there is none): the shallowest becomes ``base + 1`` and
+    none goes more than one level deeper than the one before it. Levels stop
+    at 6."""
+    levels = [int(m.group(2)) for m in _HEADING.finditer(html) if not m.group(1)]
+    if not levels:
+        return html
+    top = min(levels)
+    state = {'prev': base, 'open': []}
+
+    def sub(m: re.Match) -> str:
+        if m.group(1):
+            new = state['open'].pop() if state['open'] else int(m.group(2))
+            return f'</h{new}'
+        new = min(6, max(1, base + 1 + int(m.group(2)) - top), state['prev'] + 1)
+        state['prev'] = new
+        state['open'].append(new)
+        return f'<h{new}'
+    return _HEADING.sub(sub, html)
 
 
 class _Marks:
@@ -226,12 +277,16 @@ class _Rich:
     wrapped as a numbered figure carrying its portion's mark, and finding /
     figure mentions as internal links (``_Xrefs``)."""
 
-    def __init__(self, md_images: dict, assets: dict, figures: _Figures, image_anchors, xref=None):
+    def __init__(self, md_images: dict, assets: dict, figures: _Figures, image_anchors, xref=None,
+                 names: Optional[dict] = None):
         self.md_images = md_images      # markdown image id → asset key
         self.assets = assets            # checked asset key → path
         self.figures = figures
         self.image_anchors = list(image_anchors or [])
         self.xref = xref
+        # Asset key → the uploaded file's name, for alt text (only when the
+        # theme prints file names).
+        self.names = names or {}
         self.seq = 0
 
     def _resolve(self, image_id: str):
@@ -260,14 +315,24 @@ class _Rich:
             f'<span class="rw-stamp {escape(lb["cls"])} {lb["cls_pos"]}"'
             + (f' style="{lb["style"]}"' if lb['style'] else '') + f'>{escape(lb["token"])}</span>'
             for lb in labels)
-        alt_text = alt if alt and alt.lower() not in ('image', 'screenshot', 'img') else ''
+        alt_text = alt if alt.strip().lower() not in _GENERIC_ALT else ''
+        name = self.names.get(m.group(2))
+        # The PDF's text alternative: the author's alt text, else the file's
+        # name, else the figure number (the caption reads "Figure n."). The
+        # editor writes the pasted file's name as the alt text: said as such.
+        if alt_text and _FILE_NAME.fullmatch(alt_text.strip()):
+            described = f'Image: {alt_text.strip()}'
+        else:
+            described = alt_text or (f'Image: {name}' if name else f'Image, figure {n}')
         return (f'<span class="rw-mdfig" id="fig-{n}">'
                 f'<span class="rw-stamp-box"><img class="rw-mdfig-img" src="rw-asset:{escape(key)}" '
-                f'alt="{escape(alt or "Image")}">{over}</span>'
+                f'alt="{escape(described)}">{over}</span>'
                 f'<span class="rw-caption"><span class="rw-figno">Figure {n}.</span>'
                 f'{(" " + str(escape(alt_text))) if alt_text else ""}</span></span>')
 
-    def __call__(self, text: str, mark: Optional[dict] = None) -> Markup:
+    def __call__(self, text: str, mark: Optional[dict] = None, level: int = 1) -> Markup:
+        """``level``: the heading the text prints under (1 a chapter, 2 a
+        finding or a sub-heading, 0 none); author headings continue from it."""
         if not text or not text.strip():
             return Markup('')
         self.seq += 1
@@ -279,6 +344,7 @@ class _Rich:
             image_src=self._allowed, xref=self.xref, log_name='paged report')
         # Sanitised: only allowlisted tags and attributes survive. Our figure
         # markup is built from escaped values and our own keys.
+        html = relevel_headings(scope_header_cells(text_only_links(html)), level)
         html = _ASSET_IMG.sub(lambda m: self._figure(m, mark), html)
         return Markup(html)
 
@@ -321,9 +387,10 @@ class BlockView:
         # mention can link forward.
         self.finding_anchor: dict = dict(paged.get('finding_anchors') or {})
         self.xrefs = _Xrefs(paged.get('xref') or {}, self.finding_anchor)
-        self.rich = _Rich(job.get('markdown_images') or {}, assets, self.figures, self.image_anchors,
-                          xref=self.xrefs)
         self.show_filenames = bool(theme.get('show_filenames', True))
+        self.rich = _Rich(job.get('markdown_images') or {}, assets, self.figures, self.image_anchors,
+                          xref=self.xrefs,
+                          names=(job.get('markdown_image_names') or {}) if self.show_filenames else {})
         self.show_graph = bool(theme.get('show_attack_graph', True))
         self.show_overview = bool(theme.get('show_risk_overview', True))
         self.tokens = paged['tokens']
@@ -363,6 +430,12 @@ class BlockView:
             self.contents.append({'href': f"#{b['id']}", 'level': level, 'ref': '', 'mark': hmark, 'title': title})
         return {'id': b['id'], 'title': title, 'mark': hmark, 'show_title': show,
                 'bm': f"{hmark['token']} {title}".strip()}
+
+    def title_level(self, b: dict) -> int:
+        """The heading level text directly under the block's title prints
+        under: 1 when the block prints its title, else 0."""
+        opts = b.get('options') or {}
+        return 1 if (bool(opts.get('show_title', True)) and bool(b.get('title') or '')) else 0
 
     def frame(self, b: dict, template: str, **extra) -> dict:
         """The block dict a template gets: kind (template name), heading,
@@ -409,6 +482,10 @@ class BlockView:
     def limited(self, items: list) -> list:
         return items[: self.limit] if self.limit else items
 
+
+# The theme logo's text alternative. RedWire records no organisation name,
+# so it says whose logo it is rather than naming it.
+LOGO_ALT = "Issuer's logo"
 
 # Blocks a letter leaves out: its letterhead takes the cover's place, and a
 # letter has no contents.
@@ -461,6 +538,8 @@ def build_view(job: dict, assets: dict, dropped: Optional[dict] = None, *,
         'lang': paged.get('lang', 'en'), 'meta': paged['meta'], 'banner': paged.get('banner'),
         'draft': bool(job.get('draft')), 'zones': theme['zones'], 'theme': theme, 'cover': cover,
         'header_logo': 'logo' in assets, 'letter': letter,
+        # The theme logo's text alternative (cover, letterhead, running head).
+        'logo_alt': LOGO_ALT,
         # Not in a block preview (one block, not the letter's first page).
         'letterhead': letter and not v.limit,
         'structural_mark': v.structural, 'per_row': v.per_row,

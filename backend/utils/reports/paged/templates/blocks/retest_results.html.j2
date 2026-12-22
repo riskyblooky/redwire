@@ -17,7 +17,7 @@
 {% if b.rows %}
 {{ strips(b.above) }}
 <table class="rw-table rw-retest">
-<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>REF</th><th>FINDING</th><th>SEVERITY</th><th>AT BASELINE</th><th>NOW</th><th>OUTCOME</th></tr></thead>
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}<th scope="col">REF</th><th scope="col">FINDING</th><th scope="col">SEVERITY</th><th scope="col">AT BASELINE</th><th scope="col">NOW</th><th scope="col">OUTCOME</th></tr></thead>
 <tbody>
 {% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{{ r.ref }}{% if r.was %}<br><span class="rw-muted">was {{ r.was }}</span>{% endif %}</td>
 <td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{% if r.in_document %}{{ r.title }}{% else %}<span class="rw-muted">Not in this report</span>{% endif %}{% if b.show_assets and r.assets %}<p class="rw-tl-meta">{{ r.assets }}</p>{% endif %}</td>

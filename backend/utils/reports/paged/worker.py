@@ -10,7 +10,8 @@ logged). In order:
 2. build the view model (``view.py``: marks, numbering, markdown → HTML);
 3. Jinja templates → one HTML string (autoescape, StrictUndefined);
 4. WeasyPrint lays it out, with ``JobFetcher`` as its only way to load
-   anything and ``rw-none:/`` as the base URL;
+   anything and ``rw-none:/`` as the base URL, and writes a tagged PDF
+   (``PDF_VARIANT``);
 5. optionally encrypt (AES-256, pypdf, as the ReportLab engine does);
 6. write the PDF to the job directory and report back a small dict.
 
@@ -135,9 +136,50 @@ def build_html(job: dict, assets: dict, dropped: Optional[dict] = None,
     return html, view
 
 
-def write_pdf(html: str, assets: dict, *, page_size: str = 'letter', tags: bool = True):
-    """Lay out ``html`` with the locked-down fetcher. Returns
-    ``(pdf bytes, page count, refused URLs)``."""
+# Tagged PDF (docs/report-engine-weasyprint.md 7.5): WeasyPrint's PDF/UA-1
+# variant writes the structure tree, the document language and title, the
+# XMP metadata and the PDF/UA identification. The product calls the result a
+# "tagged PDF": every release's golden fixtures pass veraPDF's PDF/UA-1
+# rules in CI (job pdf-ua), and the PDF/UA claim waits for a manual check
+# (backend/help/admin.md, "Accessible PDF reports").
+PDF_VARIANT = 'pdf/ua-1'
+
+
+class RenderLog(logging.Handler):
+    """What WeasyPrint reported during one render that makes the file less
+    accessible: characters no bundled font has (drawn as a box, missing from
+    the text layer) and images with no text alternative. Collected in the
+    render process and returned in the result, so a test (and the log) sees
+    them whatever the logging set-up of the parent."""
+
+    def __init__(self):
+        super().__init__(logging.WARNING)
+        self.missing_glyphs: set = set()
+        self.images_without_alt: list = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        msg = str(record.msg)
+        try:
+            if msg.startswith('.notdef glyph rendered') and len(record.args or ()) >= 2:
+                self.missing_glyphs.add(f'U+{int(record.args[1]):04X}')
+            elif 'has no required alt description' in msg:
+                self.images_without_alt.append(str((record.args or ('?',))[0])[:80])
+        except (TypeError, ValueError):
+            pass
+
+    def __enter__(self):
+        logging.getLogger('weasyprint').addHandler(self)
+        return self
+
+    def __exit__(self, *exc):
+        logging.getLogger('weasyprint').removeHandler(self)
+
+
+def write_pdf(html: str, assets: dict, *, page_size: str = 'letter', tags: bool = True,
+              log: Optional[RenderLog] = None):
+    """Lay out ``html`` with the locked-down fetcher, tagged (``PDF_VARIANT``)
+    unless ``tags`` is false. Returns ``(pdf bytes, page count, refused
+    URLs)``. ``log``: collects missing glyphs and images without alt text."""
     from weasyprint import HTML
     from weasyprint.text.fonts import FontConfiguration
     from utils.reports.paged.fetcher import BASE_URL, JobFetcher
@@ -148,10 +190,12 @@ def write_pdf(html: str, assets: dict, *, page_size: str = 'letter', tags: bool 
         'draft-cover.svg': lambda: (draft_svg(page_size, color='#FFFFFF', alpha=0.08), 'image/svg+xml'),
     })
     font_config = FontConfiguration()
-    document = HTML(string=html, base_url=BASE_URL, url_fetcher=fetcher).render(
-        font_config=font_config, pdf_tags=tags)
-    pages = len(document.pages)
-    pdf = document.write_pdf(pdf_tags=tags)
+    options = {'pdf_variant': PDF_VARIANT} if tags else {}
+    with (log if log is not None else RenderLog()):
+        document = HTML(string=html, base_url=BASE_URL, url_fetcher=fetcher).render(
+            font_config=font_config, pdf_tags=tags, **options)
+        pages = len(document.pages)
+        pdf = document.write_pdf(pdf_tags=tags, **options)
     return pdf, pages, list(fetcher.refused)
 
 
@@ -163,7 +207,13 @@ def render_job(job: dict, workdir: str, password: Optional[str] = None) -> dict:
     for key, why in dropped.items():
         logger.warning('paged report: image %s left out: %s', key, why)
     html, view = build_html(job, checked, dropped, workdir)
-    pdf, pages, refused = write_pdf(html, checked, page_size=view['theme']['page_size'])
+    log = RenderLog()
+    pdf, pages, refused = write_pdf(html, checked, page_size=view['theme']['page_size'],
+                                    tags=bool(job.get('tags', True)), log=log)
+    if log.missing_glyphs:
+        # Printed as boxes and missing from the text layer (and fails PDF/UA
+        # rule 7.21.8): a font that covers the text should ship (section 5).
+        logger.warning('paged report: no bundled font has %s', ', '.join(sorted(log.missing_glyphs)[:20]))
     if password:
         from utils.reports.pdf_security import encrypt_pdf
         pdf = encrypt_pdf(pdf, password)
@@ -173,4 +223,6 @@ def render_job(job: dict, workdir: str, password: Optional[str] = None) -> dict:
     return {'file': OUTPUT_NAME, 'pages': pages, 'bytes': len(pdf), 'html_bytes': len(html),
             'refused': refused[:50], 'dropped': sorted(dropped)[:50],
             'figures': view['figures'], 'stamped': view['stamped'],
+            'missing_glyphs': sorted(log.missing_glyphs)[:50],
+            'images_without_alt': log.images_without_alt[:50],
             'render_s': round(time.monotonic() - started, 2)}

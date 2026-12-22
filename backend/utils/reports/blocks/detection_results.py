@@ -129,7 +129,8 @@ def build(v, b):
         # mark becomes its printed form.
         mark, above, below = v.table_mark(rows)
         rows = [{**r, 'mark': v.mark_of(r),
-                 'notes_html': v.rich(r['notes'], v.mark_of(r)) if r.get('notes') else ''} for r in rows]
+                 'notes_html': v.rich(r['notes'], v.mark_of(r), level=2 if g.get('label') else v.title_level(b))
+                 if r.get('notes') else ''} for r in rows]
         groups.append({**g, 'rows': rows, 'table_mark': mark, 'above': above, 'below': below})
         all_rows += rows
     return v.frame(b, template, groups=groups if opts.get('show_table', True) else [],

@@ -6,8 +6,10 @@
    full-bleed pieces reach the paper edge with offsets equal to the page
    margins (26 / 20 / 24 mm). Styles: dark (default), light, band, image. */
 .rw-cover { page: rw-cover; position: relative; color: var(--rw-cover-fg); break-after: page; }
+/* The photo is decoration: a background (drawn as an artifact in the
+   tagged PDF), never an <img> (a figure that would need alt text). */
 .rw-cover-photo { position: absolute; top: -26mm; left: -20mm; right: -20mm; bottom: -24mm;
-  width: calc(100% + 40mm); height: calc(100% + 50mm); object-fit: cover; }
+  background: url(rw-asset:cover-bg) center / cover no-repeat; }
 .rw-cover-scrim { position: absolute; top: -26mm; left: -20mm; right: -20mm; bottom: -24mm;
   background: rgba(20, 28, 39, 0.62); }
 .rw-cover-logo { position: relative; display: block; width: auto; max-width: 90mm; }
@@ -24,8 +26,10 @@
 .rw-cover-legend-label { font-weight: 600; font-size: 7pt; letter-spacing: 0.06em; color: var(--rw-cover-mute); margin: 0 0 1mm; }
 .rw-cover-legend { margin: 0 0 2mm; }
 .rw-cover-distribution { font-size: 7.5pt; color: var(--rw-cover-mute); margin: 0 0 4mm; }
-.rw-cover-meta { width: 100%; border-collapse: collapse; table-layout: fixed; border-top: 0.5pt solid var(--rw-cover-mute); }
-.rw-cover-meta td { padding: 4mm 6mm 0 0; vertical-align: top; }
+/* Laid out with flex (a small box that never crosses a page), not a table:
+   it is not tabular data. */
+.rw-cover-meta { display: flex; width: 100%; border-top: 0.5pt solid var(--rw-cover-mute); }
+.rw-cover-meta-cell { flex: 1 1 0; min-width: 0; padding: 4mm 6mm 0 0; }
 .rw-doc .rw-cover-meta-label { font-size: 6.8pt; color: var(--rw-cover-mute); margin: 0 0 0.8mm; }
 .rw-doc .rw-cover-meta-value { font-size: 8.5pt; font-weight: 600; color: var(--rw-cover-fg); margin: 0; }
 /* light: white page, the brand bar above the title is the only colour. */
@@ -39,8 +43,8 @@
 /* ── letter (layout setting kind: letter) ──────────────────────────── */
 /* A letterhead on the first page instead of a cover; quieter headings. */
 .rw-letterhead { margin: 0 0 calc(9mm * var(--rw-space)); break-inside: avoid; }
-.rw-lh-top { width: 100%; border-collapse: collapse; }
-.rw-lh-top td { vertical-align: bottom; padding: 0; }
+.rw-lh-top { display: flex; justify-content: space-between; align-items: flex-end; width: 100%; }
+.rw-lh-brand, .rw-lh-meta { padding: 0; }
 .rw-lh-logo { display: block; height: 14mm; width: auto; max-width: 70mm; }
 .rw-lh-meta { text-align: right; color: var(--rw-mute); font-size: 0.92em; }
 .rw-doc .rw-lh-meta p { margin: 0 0 0.8mm; }
@@ -66,10 +70,14 @@
 .rw-block { margin-top: calc(10mm * var(--rw-space)); }
 .rw-block.rw-break { break-before: page; margin-top: 0; }
 .rw-contents + .rw-block { margin-top: 0; }
-.rw-doc a.rw-toc { display: block; color: var(--rw-body); padding: calc(1.1mm * var(--rw-space)) 0; }
-.rw-toc::after { content: leader('.') ' ' target-counter(attr(href), page); color: var(--rw-mute); }
-.rw-doc a.rw-toc-1 { font-weight: 600; color: var(--rw-ink); margin-top: calc(2.5mm * var(--rw-space)); }
-.rw-doc a.rw-toc-2 { padding-left: 7mm; font-size: 0.94em; color: var(--rw-body); }
+/* An entry: a paragraph whose link holds the title only, then the leader
+   and page number (tagged PDF: a link's content is text). */
+.rw-doc p.rw-toc { margin: 0; color: var(--rw-body); padding: calc(1.1mm * var(--rw-space)) 0;
+  orphans: 1; widows: 1; }
+.rw-doc a.rw-toc-link { color: inherit; }
+.rw-toc-link::after { content: leader('.') ' ' target-counter(attr(href), page); color: var(--rw-mute); }
+.rw-doc p.rw-toc-1 { font-weight: 600; color: var(--rw-ink); margin-top: calc(2.5mm * var(--rw-space)); }
+.rw-doc p.rw-toc-2 { padding-left: 7mm; font-size: 0.94em; color: var(--rw-body); }
 .rw-toc-ref { color: var(--rw-mute); }
 .rw-doc .rw-subhead { font-size: 13pt; margin: calc(7mm * var(--rw-space)) 0 calc(2.5mm * var(--rw-space)); }
 .rw-empty { color: var(--rw-mute); }
@@ -191,6 +199,7 @@
 .rw-heat { vertical-align: top; padding: 1mm 1.2mm; border-radius: 0.6mm; line-height: 1.25; overflow-wrap: break-word; }
 .rw-heat-id { display: block; font-family: var(--rw-font-mono); font-weight: 600; }
 .rw-heat-name { display: block; }
+.rw-heat-outcome { display: block; font-size: 0.85em; font-style: italic; }
 .rw-heat-detected { background: #16A34A; color: var(--rw-on-severity); }
 .rw-heat-missed { background: #DC2626; color: var(--rw-on-severity); }
 .rw-heat-partial { background: var(--rw-medium); color: var(--rw-on-severity); }

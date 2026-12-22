@@ -23,4 +23,4 @@ def build(v, b):
     if not content.strip() and (b.get('options') or {}).get('hide_when_empty'):
         return None
     smark = v.marks(b.get('mark', ''), b.get('mark_color', ''))
-    return v.frame(b, template, html=v.rich(content, smark))
+    return v.frame(b, template, html=v.rich(content, smark, level=v.title_level(b)))

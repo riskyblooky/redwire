@@ -52,4 +52,4 @@ def build(v, b):
             for s in opts.get('severities') or SEVERITIES if s in SEVERITIES]
     smark = v.marks(b.get('mark', ''), b.get('mark_color', ''))
     return v.frame(b, template, rows=rows, show_scores=bool(opts.get('show_scores', True)),
-                   intro=v.rich(b.get('content') or '', smark), above=v.agg_above, below=v.agg_below)
+                   intro=v.rich(b.get('content') or '', smark, level=v.title_level(b)), above=v.agg_above, below=v.agg_below)

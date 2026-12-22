@@ -15,7 +15,7 @@
 <p class="rw-summary-line">{{ b.summary }}</p>
 {{ strips(b.above) }}
 <table class="rw-table rw-timeline">
-<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th class="rw-tl-time">TIME</th><th>STEP</th><th>RESULT</th>{% if b.show_detection %}<th>DETECTION</th>{% endif %}</tr></thead>
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}<th scope="col" class="rw-tl-time">TIME</th><th scope="col">STEP</th><th scope="col">RESULT</th>{% if b.show_detection %}<th scope="col">DETECTION</th>{% endif %}</tr></thead>
 <tbody>
 {% for r in b.rows %}
 {% if r.head %}<tr class="rw-tl-day"><td colspan="{{ (4 if b.show_detection else 3) + (1 if v.per_row else 0) }}">{{ r.head }}</td></tr>{% endif %}

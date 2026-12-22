@@ -5,7 +5,7 @@
 {% if b.intro %}<div class="rw-rich">{{ b.intro }}</div>{% endif %}
 {{ strips(b.above) }}
 <table class="rw-table rw-sevdefs">
-<thead><tr><th>SEVERITY</th>{% if b.show_scores %}<th>SCORE</th>{% endif %}<th>MEANING</th></tr></thead>
+<thead><tr><th scope="col">SEVERITY</th>{% if b.show_scores %}<th scope="col">SCORE</th>{% endif %}<th scope="col">MEANING</th></tr></thead>
 <tbody>
 {% for r in b.rows %}<tr><td><span class="rw-sev rw-sev-{{ r.severity }}">{{ r.label|upper }}</span></td>{% if b.show_scores %}<td class="rw-nowrap">{{ r.range }}</td>{% endif %}<td>{{ r.text }}</td></tr>
 {% endfor %}

@@ -653,6 +653,25 @@ python3 verify_html_report.py Report_Acme.html --key <public_key>
 
 Keep the key with `VAULT_ENCRYPTION_KEY` and out of backups, because a leaked key lets anyone sign reports as you. To rotate it, set a new value. Reports signed earlier still verify against the old public key, so keep a note of it with its key id. If the value is malformed, the backend logs an error and generates reports unsigned.
 
+### Accessible PDF reports
+
+PDFs from the new engine are **tagged PDFs**: they carry a structure tree (headings, paragraphs, lists, tables with their header cells, figures with alternative text, links), the document language and title, so screen readers and reflow work. Every image has alternative text: an evidence item's description (else "Screenshot: *file name*"), a pasted image's alt text (else "Image: *file name*"), the logo, and a summary of each chart's numbers. When a theme hides evidence file names, the fallback is the figure number instead. A password-protected PDF keeps the accessibility and copy permissions, so assistive technology can still read it once opened. The Classic engine's PDFs are not tagged.
+
+Tagged PDF, validated against the PDF/UA-1 rules by an automated check: every change to RedWire renders sample reports (each marking profile, every block and image kind, a letter, a draft) and runs veraPDF on them, and the build fails on any rule failure. The PDF/UA claim itself follows a manual check, which a validator cannot do. Until that check has been done and recorded, RedWire does not describe its PDFs as PDF/UA.
+
+**The manual check.** Once per release that changes the report templates, with the sample reports (`cd backend && python -m tests.ua_fixtures /tmp/ua`, inside the backend container) and one real report:
+
+1. **PAC 2024** (PDF Accessibility Checker, Windows): open each file; the PDF/UA and WCAG results should show no errors. Note any warnings.
+2. **Screen reader**: NVDA or JAWS with Adobe Acrobat Reader (Windows), or VoiceOver with Preview / Acrobat (macOS). For each file check:
+   - **Reading order**: read from the top; text comes in the order it prints, the running header, footer and banner are not read as body text, and each finding reads as one piece (title, criticality, status, score, fields, evidence).
+   - **Headings**: the headings list (NVDA *Insert+F7*, VoiceOver rotor) shows chapters, then findings and sub-headings under them, with no level skipped.
+   - **Tables**: moving through a findings summary and a test case table, each cell is announced with its column header; in a test case's detail box, with its row label.
+   - **Alternative text**: every figure announces something meaningful (the evidence description or file name, the chart summaries with their numbers, the logo); nothing is announced as "graphic" without a description.
+   - **Links and bookmarks**: contents entries and finding references jump to the right place; the bookmarks panel lists the chapters and findings.
+   - **Language and title**: the window shows the report title (not the file name), and the reader uses the English voice.
+   - **Password**: a protected copy opens with the password and reads the same.
+3. **Record it**: in `backend/CHANGELOG.md`, under the release's `### Technical`, a line with the date, the RedWire version, the tools and their versions (PAC, screen reader, reader application), the files checked and what was found and fixed. Keep PAC's report with the release. Only after that line exists may the documentation and the UI say "PDF/UA".
+
 ---
 
 ## External MCP clients

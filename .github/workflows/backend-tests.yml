@@ -84,3 +84,64 @@ jobs:
       - name: pytest
         working-directory: backend
         run: python -m pytest -q -p no:warnings tests
+
+  # Tagged PDF (docs/report-engine-weasyprint.md 7.5): the new PDF engine's
+  # fixtures (the golden report under each marking profile, a report with
+  # every block kind and image kind, a letter, a photo cover, a draft) are
+  # rendered as the product renders them and validated against the PDF/UA-1
+  # rules by veraPDF. Blocking: any rule failure fails the build. Locally:
+  #   cd backend && python -m tests.ua_fixtures /tmp/ua
+  #   docker run --rm -v /tmp/ua:/data <the image below> --flavour ua1 --format text -v /data
+  pdf-ua:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # veraPDF 1.30.3, pinned by digest (pushed 2026-10-27). v1.30.4's tag
+      # was re-pushed on 2026-12-20; move to it once that digest is two
+      # weeks old.
+      VERAPDF_IMAGE: verapdf/cli:v1.30.3@sha256:d74b7026c18a0f171e73c153b617fe6520e1511feb24ca98a348b2bb897669fb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install system libraries
+        run: |
+          sudo grep -rlE 'packages\.microsoft\.com|ppa\.launchpadcontent\.net' /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0
+      - name: Install dependencies
+        working-directory: backend
+        run: pip install -r requirements.txt
+      - name: Pull veraPDF
+        run: docker pull "$VERAPDF_IMAGE"
+      # Also fails on a character no bundled font has or an image without
+      # alt text (what WeasyPrint reported while rendering).
+      - name: Render the fixtures
+        working-directory: backend
+        run: python -m tests.ua_fixtures "$RUNNER_TEMP/ua"
+      - name: Validate against PDF/UA-1 (veraPDF)
+        run: |
+          expected=$(ls "$RUNNER_TEMP"/ua/*.pdf | wc -l)
+          set +e
+          docker run --rm -v "$RUNNER_TEMP/ua:/data:ro" "$VERAPDF_IMAGE" \
+            --flavour ua1 --format text -v /data > "$RUNNER_TEMP/verapdf.txt"
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/verapdf.txt"
+          passed=$(grep -c '^PASS ' "$RUNNER_TEMP/verapdf.txt" || true)
+          if [ "$status" -ne 0 ] || [ "$passed" -ne "$expected" ]; then
+            echo "veraPDF: $passed of $expected files pass PDF/UA-1 (exit $status)"
+            exit 1
+          fi
+      - name: Keep the PDFs and the report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pdf-ua
+          path: |
+            ${{ runner.temp }}/ua
+            ${{ runner.temp }}/verapdf.txt
+          retention-days: 7

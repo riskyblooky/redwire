@@ -3,7 +3,8 @@
 {#- ATT&CK coverage. Table: tactic → technique rows with counts and the
     detection outcome, marked like every table (highest row mark; per-row
     marks). Heat map: one column per tactic, one cell per technique coloured
-    by outcome; a figure of the same records, carrying the same mark. -#}
+    by outcome and naming it (colour is never the only cue); a figure of
+    the same records, carrying the same mark. -#}
 <section class="rw-block rw-block-coverage{{ cls(b) }}" id="{{ b.id }}">
 {{ title(b) }}
 {% if not b.has_items %}<p class="rw-empty">No ATT&amp;CK techniques are mapped to the findings or test cases in this report.</p>
@@ -12,16 +13,16 @@
 {{ strips(b.above) }}
 {% if b.style == 'heatmap' %}
 <table class="rw-heatmap">
-<thead><tr>{% for t in b.tactics %}<th>{{ t.name }}</th>{% endfor %}</tr></thead>
+<thead><tr>{% for t in b.tactics %}<th scope="col">{{ t.name }}</th>{% endfor %}</tr></thead>
 <tbody>
-{% for i in range(b.rows_max) %}<tr>{% for t in b.tactics %}{% set r = t.rows[i] if i < t.rows|length else none %}{% if r %}<td class="rw-heat rw-heat-{{ r.outcome }}">{{ pm(r.mark) }}<span class="rw-heat-id">{{ r.id }}</span>{% if r.name %}<span class="rw-heat-name">{{ r.name }}</span>{% endif %}</td>{% else %}<td class="rw-heat-empty"></td>{% endif %}{% endfor %}</tr>
+{% for i in range(b.rows_max) %}<tr>{% for t in b.tactics %}{% set r = t.rows[i] if i < t.rows|length else none %}{% if r %}<td class="rw-heat rw-heat-{{ r.outcome }}">{{ pm(r.mark) }}<span class="rw-heat-id">{{ r.id }}</span>{% if r.name %}<span class="rw-heat-name">{{ r.name }}</span>{% endif %}<span class="rw-heat-outcome">{{ r.outcome_label }}</span></td>{% else %}<td class="rw-heat-empty"></td>{% endif %}{% endfor %}</tr>
 {% endfor %}
 </tbody>
 </table>
 <p class="rw-heat-key"><span class="rw-heat-chip rw-heat-detected"></span>Detected <span class="rw-heat-chip rw-heat-partial"></span>Partially detected <span class="rw-heat-chip rw-heat-missed"></span>Not detected <span class="rw-heat-chip rw-heat-not_assessed"></span>Not assessed</p>
 {% else %}
 <table class="rw-table rw-coverage">
-<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>TECHNIQUE</th>{% if b.show_findings %}<th class="rw-num">FINDINGS</th>{% endif %}{% if b.show_tests %}<th class="rw-num">TESTS</th><th>DETECTION</th>{% endif %}{% if b.show_refs %}<th>RECORDS</th>{% endif %}</tr></thead>
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}<th scope="col">TECHNIQUE</th>{% if b.show_findings %}<th scope="col" class="rw-num">FINDINGS</th>{% endif %}{% if b.show_tests %}<th scope="col" class="rw-num">TESTS</th><th scope="col">DETECTION</th>{% endif %}{% if b.show_refs %}<th scope="col">RECORDS</th>{% endif %}</tr></thead>
 <tbody>
 {% for t in b.tactics %}
 <tr class="rw-tl-day"><td colspan="{{ 1 + (1 if v.per_row else 0) + (1 if b.show_findings else 0) + (2 if b.show_tests else 0) + (1 if b.show_refs else 0) }}">{{ t.name }}{% if t.id %} <span class="rw-group-count">{{ t.id }}</span>{% endif %}</td></tr>

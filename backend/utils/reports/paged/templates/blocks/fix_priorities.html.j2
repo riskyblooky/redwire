@@ -12,7 +12,7 @@
 {% if b.note %}<p class="rw-summary-line">{{ b.note }}</p>{% endif %}
 {% if b.rows %}{{ strips(b.above) }}
 <table class="rw-table rw-fixes">
-<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>REF</th><th>FINDING</th><th>SEVERITY</th><th class="rw-num">PATHS</th></tr></thead>
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}<th scope="col">REF</th><th scope="col">FINDING</th><th scope="col">SEVERITY</th><th scope="col" class="rw-num">PATHS</th></tr></thead>
 <tbody>
 {% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{% if r.href %}<a href="{{ r.href }}">{{ r.ref }}</a>{% else %}{{ r.ref }}{% endif %}</td>
 <td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}{% if b.show_paths and r.paths %}

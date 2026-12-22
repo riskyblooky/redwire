@@ -18,7 +18,7 @@
 <div class="rw-banner rw-banner-top{{ chip }}"><span class="rw-banner-text">{{ v.banner.text }}</span></div>
 <div class="rw-banner rw-banner-bottom{{ chip }}"><span class="rw-banner-text">{{ v.banner.text }}</span></div>
 {% endif %}
-{% if v.header_logo %}<div class="rw-run-head"><img class="rw-run-logo" src="rw-asset:logo" alt="">{% if v.zones.hl %}<span class="rw-run-text">{{ v.zones.hl }}</span>{% endif %}</div>{% endif %}
+{% if v.header_logo %}<div class="rw-run-head"><img class="rw-run-logo" src="rw-asset:logo" alt="{{ v.logo_alt }}">{% if v.zones.hl %}<span class="rw-run-text">{{ v.zones.hl }}</span>{% endif %}</div>{% endif %}
 {% if v.letterhead %}{% include 'letterhead.html.j2' %}{% endif %}
 {% for b in v.blocks %}{% include 'blocks/' ~ b.kind ~ '.html.j2' %}{% endfor %}
 </body>

@@ -760,6 +760,8 @@ async def _do_generate_report(
         row.id: {
             "storage_key": row.storage_key,
             "content_type": row.content_type,
+            # The new PDF's alt text for an image its author left undescribed.
+            "filename": row.original_filename,
         }
         for row in md_img_result.scalars().all()
     }

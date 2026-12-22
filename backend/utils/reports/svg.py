@@ -579,11 +579,15 @@ def graph_svg(nodes: list[dict], edges: list[dict], *, tokens: Optional[Mapping[
     counts: dict[str, int] = {}
     for n in nodes:
         counts[n["type"]] = counts.get(n["type"], 0) + 1
-    parts = {"testcase": "test cases", "finding": "findings", "asset": "assets",
-             "cleanup": "cleanup artefacts", "vault_item": "vault items"}
-    summary = ", ".join(f"{counts[k]} {v}" for k, v in parts.items() if counts.get(k))
+    # The chart's text alternative (the PDF's Figure /Alt): what it shows.
+    parts = {"testcase": ("test case", "test cases"), "finding": ("finding", "findings"),
+             "asset": ("asset", "assets"), "cleanup": ("cleanup artefact", "cleanup artefacts"),
+             "vault_item": ("vault item", "vault items")}
+    summary = ", ".join(f"{counts[k]} {one if counts[k] == 1 else many}"
+                        for k, (one, many) in parts.items() if counts.get(k))
+    links = f"{len(edges)} link" + ("" if len(edges) == 1 else "s")
     out = _svg_open(width if legend else out_w, out_h,
-                    f"{title}: {summary}; {len(edges)} links.", pal, "rw-attack-graph")
+                    f"{title}: {summary}; {links}.", pal, "rw-attack-graph")
     if legend:
         x = 0.0
         for colour, text in ((ENTITY_COLOURS["testcase"], "Test case"), (pal["rw-info"], "Finding"),

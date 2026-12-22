@@ -20,7 +20,7 @@
 {% if g.label %}<h3 class="rw-group-head">{{ g.label }} <span class="rw-group-count">({{ g.rows|length }})</span></h3>{% endif %}
 {{ strips(g.above) }}
 <table class="rw-table rw-summary">
-<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}{% for c in b.columns %}<th{% if c.num %} class="rw-num"{% endif %}>{{ c.label }}</th>{% endfor %}</tr></thead>
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}{% for c in b.columns %}<th scope="col"{% if c.num %} class="rw-num"{% endif %}>{{ c.label }}</th>{% endfor %}</tr></thead>
 <tbody>
 {% for r in g.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}
 {%- for c in b.columns -%}

@@ -93,7 +93,7 @@ def _entries(f: dict, opts: dict, rich, fmark) -> list:
                                 'value': cf['value']})
         elif key in std:
             out.append({'kind': 'rich', 'key': key, 'label': labels.get(key) or std[key]['label'],
-                        'html': rich(std[key]['text'], fmark)})
+                        'html': rich(std[key]['text'], fmark, level=2)})
     if not named_cf:
         out += [{'kind': 'plain', 'key': f"cf:{cf.get('key', '')}",
                  'label': labels.get(f"cf:{cf.get('key', '')}") or cf['label'], 'value': cf['value']} for cf in cfs]
@@ -118,8 +118,12 @@ def _evidence(v, f: dict) -> list:
             labels: list = []
             if v.stamp_images and emark['token']:
                 key, labels = v.figures.stamp(key, emark, _stamp.stamp_anchors(v.image_anchors), _EVIDENCE_MAX_H_PT)
+            # The PDF's text alternative: the description, else the file's
+            # name (only when the theme prints file names), else the number.
+            alt = desc.strip() or (f"Screenshot: {e['filename']}" if v.show_filenames and e['filename']
+                                   else f'Screenshot, figure {n}')
             item.update(kind='image', src=f'rw-asset:{key}', id=f'fig-{n}', number=n, above=ea, below=eb,
-                        stamps=labels, alt=desc or f"Screenshot: {e['filename'] or 'evidence'}")
+                        stamps=labels, alt=alt)
         elif e['is_image']:
             item.update(kind='missing')
         else:

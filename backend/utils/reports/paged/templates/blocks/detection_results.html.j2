@@ -14,10 +14,10 @@
 {{ strips(b.agg_below) }}
 {% endif %}
 {% for g in b.groups %}
-{% if g.label %}<h3 class="rw-group-head"><span class="{{ g.cls }}">{{ g.label }}</span> <span class="rw-group-count">({{ g.rows|length }})</span></h3>{% endif %}
+{% if g.label %}<h2 class="rw-group-head"><span class="{{ g.cls }}">{{ g.label }}</span> <span class="rw-group-count">({{ g.rows|length }})</span></h2>{% endif %}
 {{ strips(g.above) }}
 <table class="rw-table rw-detection">
-<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>#</th><th>TEST CASE</th>{% if b.show_techniques %}<th>TECHNIQUES</th>{% endif %}{% if b.show_executed_at %}<th>RUN (UTC)</th>{% endif %}<th>RESULT</th></tr></thead>
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}<th scope="col">#</th><th scope="col">TEST CASE</th>{% if b.show_techniques %}<th scope="col">TECHNIQUES</th>{% endif %}{% if b.show_executed_at %}<th scope="col">RUN (UTC)</th>{% endif %}<th scope="col">RESULT</th></tr></thead>
 <tbody>
 {% for r in g.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{{ r.number }}</td><td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}{% if b.show_notes and r.notes_html %}<div class="rw-cell-text">{{ r.notes_html }}</div>{% endif %}</td>{% if b.show_techniques %}<td class="rw-code">{% for t in r.techniques %}{{ t.id }}{% if not loop.last %}, {% endif %}{% endfor %}</td>{% endif %}{% if b.show_executed_at %}<td class="rw-nowrap">{{ r.executed or '—' }}</td>{% endif %}<td class="{{ r.cls }}">{{ r.result }}</td></tr>
 {% endfor %}

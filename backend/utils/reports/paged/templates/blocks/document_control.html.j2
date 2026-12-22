@@ -5,14 +5,14 @@
 {{ strips(b.above) }}
 <table class="rw-table rw-doc-current">
 <tbody>
-{% if b.current.reference %}<tr><th>REFERENCE</th><td>{{ b.current.reference }}</td></tr>{% endif %}
-{% if b.current.version %}<tr><th>VERSION</th><td>{{ b.current.version }}</td></tr>{% endif %}
-<tr><th>DATE</th><td>{{ b.current.date }}</td></tr>
+{% if b.current.reference %}<tr><th scope="row">REFERENCE</th><td>{{ b.current.reference }}</td></tr>{% endif %}
+{% if b.current.version %}<tr><th scope="row">VERSION</th><td>{{ b.current.version }}</td></tr>{% endif %}
+<tr><th scope="row">DATE</th><td>{{ b.current.date }}</td></tr>
 </tbody>
 </table>
 {% if b.history %}<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Version History</h2>
 <table class="rw-table">
-<thead><tr><th>VERSION</th><th>DATE</th><th>REFERENCE</th><th>NOTE</th>{% if b.show_issuer %}<th>ISSUED BY</th>{% endif %}{% if b.show_hash %}<th>SHA-256</th>{% endif %}</tr></thead>
+<thead><tr><th scope="col">VERSION</th><th scope="col">DATE</th><th scope="col">REFERENCE</th><th scope="col">NOTE</th>{% if b.show_issuer %}<th scope="col">ISSUED BY</th>{% endif %}{% if b.show_hash %}<th scope="col">SHA-256</th>{% endif %}</tr></thead>
 <tbody>
 {% for r in b.history %}<tr><td>{{ r.version or '—' }}</td><td>{{ r.date }}</td><td>{{ r.reference }}</td><td>{{ r.label }}</td>{% if b.show_issuer %}<td>{{ r.issuer }}</td>{% endif %}{% if b.show_hash %}<td class="rw-code">{{ r.sha256 + '…' if r.sha256 else '—' }}</td>{% endif %}</tr>
 {% endfor %}

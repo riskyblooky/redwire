@@ -1,11 +1,15 @@
 {#- The cover: its own named page (no header or footer zones). The theme's
     cover style (dark / light / band / image) is a class; the look is in
     css/cover.css. The theme's footer label is left out when the report is
-    marked: the banner carries the classification. -#}
+    marked: the banner carries the classification.
+    Tagged PDF: the logo is a figure with a text alternative; the cover
+    photo is decoration, drawn as a CSS background (an artifact, not a
+    figure). The reference / version / date row is laid out with flex, not
+    a table, so a screen reader does not announce a data table. -#}
 <section class="rw-cover rw-cover-{{ v.cover.style }}" id="{{ b.id }}">
-{% if v.cover.background %}<img class="rw-cover-photo" src="rw-asset:cover-bg" alt=""><div class="rw-cover-scrim"></div>{% endif %}
+{% if v.cover.background %}<div class="rw-cover-photo"></div><div class="rw-cover-scrim"></div>{% endif %}
 <div class="rw-cover-bar"></div>
-{% if v.cover.logo %}<img class="rw-cover-logo" src="rw-asset:logo" alt="">{% endif %}
+{% if v.cover.logo %}<img class="rw-cover-logo" src="rw-asset:logo" alt="{{ v.logo_alt }}">{% endif %}
 <div class="rw-cover-main">
 {% if v.cover.type %}<p class="rw-cover-type">{{ v.cover.type }}</p>{% endif %}
 <p class="rw-cover-title">{{ v.cover.title }}</p>
@@ -17,11 +21,11 @@
 {% if v.cover.legend %}<p class="rw-cover-legend-label">CLASSIFICATION LEGEND</p>
 <p class="rw-cover-legend">{% for lg in v.cover.legend %}<span class="rw-chip {{ lg.cls }}">{{ lg.name }}</span> {% endfor %}</p>{% endif %}
 {% if v.cover.distribution %}<p class="rw-cover-distribution">{{ v.cover.distribution }}</p>{% endif %}
-<table class="rw-cover-meta"><tr>
-{%- if v.cover.reference %}<td><p class="rw-cover-meta-label">Reference</p><p class="rw-cover-meta-value">{{ v.cover.reference }}</p></td>{% endif %}
-{%- if v.cover.version %}<td><p class="rw-cover-meta-label">Version</p><p class="rw-cover-meta-value">{{ v.cover.version }}</p></td>{% endif %}
-<td><p class="rw-cover-meta-label">Date</p><p class="rw-cover-meta-value rw-cover-date">{{ v.cover.date }}</p></td>
-{%- if v.cover.label %}<td><p class="rw-cover-meta-label">Classification</p><p class="rw-cover-meta-value rw-cover-label">{{ v.cover.label }}</p></td>{% endif %}
-</tr></table>
+<div class="rw-cover-meta">
+{%- if v.cover.reference %}<div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Reference</p><p class="rw-cover-meta-value">{{ v.cover.reference }}</p></div>{% endif %}
+{%- if v.cover.version %}<div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Version</p><p class="rw-cover-meta-value">{{ v.cover.version }}</p></div>{% endif %}
+<div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Date</p><p class="rw-cover-meta-value rw-cover-date">{{ v.cover.date }}</p></div>
+{%- if v.cover.label %}<div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Classification</p><p class="rw-cover-meta-value rw-cover-label">{{ v.cover.label }}</p></div>{% endif %}
+</div>
 </div>
 </section>

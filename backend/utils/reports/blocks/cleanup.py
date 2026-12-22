@@ -37,7 +37,7 @@ def build(v, b):
         meta = [{'label': lbl, 'value': val} for lbl, val in (
             ('TYPE', c['type']), ('STATUS', c['status']), ('LOCATION', c['location']),
             ('ASSETS', c['asset_names'])) if val]
-        fields = [{'label': fld['label'].upper(), 'html': v.rich(fld['text'], cm)}
+        fields = [{'label': fld['label'].upper(), 'html': v.rich(fld['text'], cm, level=2)}
                   for fld in c['fields'] if (fld.get('text') or '').strip()]
         if meta or fields:
             above, below = strips(cm, v.table_anchors, caption_as=('BOTTOM', 'RIGHT'))

@@ -73,7 +73,7 @@ def build(v, b):
             'id': anchors[t['ref']], 'number': t['number'], 'title': t['title'], 'mark': tm,
             'depth': depth, 'status': t['status_label'],
             'status_cls': _TC_STATUS_CLASS.get(t['status'], 'rw-tc-none'), 'meta': meta,
-            'fields': [{'label': fld['label'].upper(), 'html': v.rich(fld['text'], tm)}
+            'fields': [{'label': fld['label'].upper(), 'html': v.rich(fld['text'], tm, level=2)}
                        for fld in t['fields'] if (fld.get('text') or '').strip()],
             'above': above, 'below': below,
             'evidence': _evidence(v, t) if evidence_mode == 'inline' else [],

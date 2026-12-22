@@ -37,5 +37,5 @@ def build(v, b):
         return None
     smark = v.marks(b.get('mark', ''), b.get('mark_color', ''))
     return v.frame(b, template, rows=rows, show_role=bool(opts.get('show_role', True)),
-                   show_email=bool(opts.get('show_email')), intro=v.rich(b.get('content') or '', smark),
+                   show_email=bool(opts.get('show_email')), intro=v.rich(b.get('content') or '', smark, level=v.title_level(b)),
                    above=v.agg_above, below=v.agg_below)

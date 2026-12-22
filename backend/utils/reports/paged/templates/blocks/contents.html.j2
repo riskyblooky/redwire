@@ -1,9 +1,12 @@
 {%- from 'macros/marks.html.j2' import pm -%}
 {%- from 'macros/block.html.j2' import cls -%}
 {#- Contents with page numbers (target-counter). Entries carry the mark the
-    heading they point at carries; option depth 1 lists chapters only. -#}
+    heading they point at carries; option depth 1 lists chapters only.
+    The link holds text only (the title, then the leader and page number
+    from CSS): in a tagged PDF every element inside a link gets an
+    annotation of its own, outside the link's structure element. -#}
 <section class="rw-contents{{ cls(b) }}" id="{{ b.id }}">
 {% if b.show_title %}<h1 class="rw-chapter" data-bm="{{ b.bm }}">{{ pm(b.mark) }}{{ b.title }}</h1>{% endif %}
-{% for c in v.contents if c.level <= b.depth %}<a class="rw-toc rw-toc-{{ c.level }}" href="{{ c.href }}">{% if c.ref %}<span class="rw-toc-ref">{{ c.ref }}</span> {% endif %}{{ pm(c.mark) }}{{ c.title }}</a>
+{% for c in v.contents if c.level <= b.depth %}<p class="rw-toc rw-toc-{{ c.level }}">{% if c.ref %}<span class="rw-toc-ref">{{ c.ref }}</span> {% endif %}{{ pm(c.mark) }}<a class="rw-toc-link" href="{{ c.href }}">{{ c.title }}</a></p>
 {% endfor %}
 </section>

@@ -63,4 +63,5 @@ def build(v, b):
     return v.frame(b, template, rows=[[r.get(c) or '' for c in cols] for r in rows],
                    columns=[{'key': c, 'label': COLUMN_LABELS[c]} for c in cols],
                    above=v.agg_above, below=v.agg_below,
-                   intro=v.rich(b.get('content') or '', v.marks(b.get('mark', ''), b.get('mark_color', ''))))
+                   intro=v.rich(b.get('content') or '', v.marks(b.get('mark', ''), b.get('mark_color', '')),
+                                 level=v.title_level(b)))

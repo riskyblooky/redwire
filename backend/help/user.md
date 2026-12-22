@@ -458,9 +458,18 @@ issuing a draft asks you first.
 **PDF password.** For a PDF you can set an optional **PDF Password** (up to 32
 letters, digits, punctuation or spaces; the eye button shows what you typed).
 The file then needs that password to open; once open it can be printed and
-copied. RedWire never stores the password, only that the report is
+copied, and screen readers can read it. RedWire never stores the password, only that the report is
 protected, so send it to the client separately (not in the same email). The
 preview shows the protected file, so your browser asks for the password too.
+
+**Accessible PDFs.** PDFs from the new engine are tagged PDFs: screen readers
+follow their headings, tables and links, and every image has a text
+alternative. Give evidence a description: it is the caption and what a screen
+reader says for the picture (without one it says "Screenshot" and the file's
+name). A pasted image is described by its alt text, the text in `![...](...)`
+in Markdown; the editor fills in the file's name when you paste one, so
+replace it with a short description of what the image shows. The Classic
+engine's PDFs are not tagged.
 
 **PDF engine.** PDFs are built by a new engine with the new look (see
 *Report themes* under [Templates](#templates)). For one release the previous

@@ -9,7 +9,7 @@
 {% else %}
 {% if b.show_table %}{{ strips(b.above) }}
 <table class="rw-table">
-<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>ARTIFACT</th><th>TYPE</th><th>STATUS</th><th>LOCATION</th><th>ASSETS</th></tr></thead>
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}<th scope="col">ARTIFACT</th><th scope="col">TYPE</th><th scope="col">STATUS</th><th scope="col">LOCATION</th><th scope="col">ASSETS</th></tr></thead>
 <tbody>
 {% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}</td><td>{{ r.type }}</td><td>{{ r.status }}</td><td class="rw-code">{{ r.location }}</td><td>{{ r.assets }}</td></tr>
 {% endfor %}
