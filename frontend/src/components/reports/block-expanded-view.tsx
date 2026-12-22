@@ -165,7 +165,7 @@ export function ExpandedBlockView({
     const view = (
         <div ref={scrollRef} role="dialog" aria-modal="true" aria-label={title ?? 'All blocks'} data-testid="block-expanded-view"
             className="fixed inset-0 z-50 overflow-y-auto bg-background">
-            <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-6 py-3 backdrop-blur">
+            <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-border bg-background/95 px-4 py-3 backdrop-blur">
                 <div className="flex min-w-0 items-center gap-3">
                     <LayoutTemplate className="h-5 w-5 shrink-0 text-primary" />
                     <div className="min-w-0">
@@ -192,7 +192,7 @@ export function ExpandedBlockView({
                 </div>
             </div>
 
-            <div className={cn('mx-auto grid w-full max-w-[1800px] grid-cols-1 gap-4 px-6 py-4', gridCols)}>
+            <div className={cn('grid w-full grid-cols-1 gap-4 px-4 py-4', gridCols)}>
                 <div className="min-w-0">
                     {sections.length === 0 ? (
                         <div className="rounded-lg border border-dashed border-border py-16 text-center">
