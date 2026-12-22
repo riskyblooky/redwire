@@ -2,8 +2,12 @@
 cases and cleanup artifacts every generator already takes
 (docs/report-engine-weasyprint.md 9.2): the content library items its text
 blocks link, the engagement's assets (scope_assets), its team (team), its
-issued reports (document_control), the layout's settings and the linked
-client (the ``client.*`` variables in report text).
+issued reports (document_control), the ATT&CK technique ids of its findings
+and test cases (attack_coverage, detection_results, attack_narrative), its
+attack chain (attack_narrative's timeline), the issued reports a retest
+compares with and the state of their findings (retest_results), the
+layout's settings and the linked client (the ``client.*`` variables in
+report text).
 
 Loaded only for the blocks the layout has, then passed to every generator
 as ``block_inputs`` (keyword arguments of ``build_report_document``).
@@ -53,7 +57,7 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
         from models.user import User
         rows = (await db.execute(
             select(EngagementReport.version, EngagementReport.reference, EngagementReport.issued_at,
-                   EngagementReport.label, User.full_name, User.username)
+                   EngagementReport.label, User.full_name, User.username, EngagementReport.file_sha256)
             .outerjoin(User, User.id == EngagementReport.issued_by)
             .where(EngagementReport.engagement_id == engagement.id, EngagementReport.issued_at.is_not(None))
             .order_by(EngagementReport.issued_at, EngagementReport.id)
@@ -61,8 +65,23 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
         extras['reports'] = [{
             'version': r[0] or '', 'reference': r[1] or '',
             'date': r[2].strftime('%B %d, %Y').replace(' 0', ' ') if r[2] else '',
-            'label': r[3] or '', 'issuer': r[4] or r[5] or '',
+            'label': r[3] or '', 'issuer': r[4] or r[5] or '', 'sha256': r[6] or '',
         } for r in rows]
+
+    if kinds & {'attack_coverage', 'detection_results', 'attack_narrative'}:
+        extras['techniques'] = await _techniques(db, engagement.id)
+
+    if 'attack_narrative' in kinds:
+        from models.chain_link import ChainLink
+        rows = (await db.execute(
+            select(ChainLink.source_type, ChainLink.source_id, ChainLink.target_type, ChainLink.target_id)
+            .where(ChainLink.engagement_id == engagement.id).order_by(ChainLink.created_at, ChainLink.id)
+        )).all()
+        extras['chain'] = [{'source_type': r[0], 'source_id': r[1], 'target_type': r[2], 'target_id': r[3]}
+                           for r in rows]
+
+    if 'retest_results' in kinds:
+        extras['retest'] = await _retest_inputs(db, engagement.id)
 
     # The linked client, for the client.* variables in report text
     # (utils/reports/variables.py).
@@ -73,3 +92,86 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
 
     return {'content_items': content_items, 'extras': extras,
             'layout_settings': dict(getattr(layout, 'settings', None) or {}), 'client': client}
+
+
+async def _techniques(db: AsyncSession, engagement_id: str) -> dict:
+    """ATT&CK technique ids by finding and by test case, for the whole
+    engagement (the blocks look up only the records the document holds)."""
+    from models.associations import FindingAttackTechnique, TestCaseAttackTechnique
+    from models.finding import Finding
+    from models.testcase import TestCase
+    out: dict = {'finding': {}, 'testcase': {}}
+    for key, assoc, owner, col in (
+            ('finding', FindingAttackTechnique, Finding, FindingAttackTechnique.finding_id),
+            ('testcase', TestCaseAttackTechnique, TestCase, TestCaseAttackTechnique.testcase_id)):
+        rows = (await db.execute(
+            select(col, assoc.technique_id).join(owner, owner.id == col)
+            .where(owner.engagement_id == engagement_id).order_by(col, assoc.technique_id)
+        )).all()
+        for owner_id, tid in rows:
+            out[key].setdefault(owner_id, []).append(tid)
+    return out
+
+
+async def _retest_inputs(db: AsyncSession, engagement_id: str) -> dict:
+    """What a retest comparison needs (``blocks/retest_results.py``): the
+    engagement's issued reports with the finding numbers they printed, and
+    for every finding one of them printed its state now (status, severity,
+    marking, each affected asset's remediation) and the status changes
+    recorded since (``version_history``), to tell its status when a report
+    was issued. Plain data."""
+    from models.associations import FindingAsset
+    from models.asset import Asset
+    from models.engagement_report import EngagementReport
+    from models.finding import Finding
+    from models.version_history import VersionHistory
+
+    reports = (await db.execute(
+        select(EngagementReport.id, EngagementReport.label, EngagementReport.reference, EngagementReport.version,
+               EngagementReport.issued_at, EngagementReport.finding_numbers, EngagementReport.layout_name,
+               EngagementReport.settings)
+        .where(EngagementReport.engagement_id == engagement_id, EngagementReport.issued_at.is_not(None))
+        .order_by(EngagementReport.issued_at, EngagementReport.id)
+    )).all()
+    baselines = []
+    ids: set = set()
+    for r in reports:
+        numbers = {}
+        if isinstance(r.finding_numbers, dict):
+            numbers = {str(k): int(v) for k, v in r.finding_numbers.items()
+                       if isinstance(v, int) and not isinstance(v, bool) and v > 0}
+        ids.update(numbers)
+        baselines.append({'id': r.id, 'label': r.label or '', 'reference': r.reference or '',
+                          'version': r.version or '', 'issued_at': r.issued_at, 'layout_name': r.layout_name or '',
+                          'retest': isinstance(r.settings, dict) and r.settings.get('retest') is True,
+                          'numbers': numbers})
+    findings: dict = {}
+    if ids:
+        rows = (await db.execute(
+            select(Finding.id, Finding.status, Finding.severity, Finding.classification_level,
+                   Finding.classification_suffix, Finding.status_changed_at, Finding.created_at,
+                   Finding.report_number)
+            .where(Finding.engagement_id == engagement_id, Finding.id.in_(list(ids)))
+        )).all()
+        for r in rows:
+            findings[r.id] = {'id': r.id, 'status': getattr(r.status, 'value', r.status),
+                              'severity': str(getattr(r.severity, 'value', r.severity) or '').upper(),
+                              'classification_level': r.classification_level,
+                              'classification_suffix': r.classification_suffix,
+                              'status_changed_at': r.status_changed_at, 'created_at': r.created_at,
+                              'report_number': r.report_number, 'assets': [], 'status_changes': []}
+        for fid, name, remediated, remediated_at in (await db.execute(
+                select(FindingAsset.finding_id, Asset.name, FindingAsset.remediated, FindingAsset.remediated_at)
+                .join(Asset, Asset.id == FindingAsset.asset_id)
+                .where(FindingAsset.finding_id.in_(list(findings)))
+                .order_by(FindingAsset.finding_id, Asset.name))).all():
+            findings[fid]['assets'].append({'name': name or '', 'remediated': bool(remediated),
+                                            'remediated_at': remediated_at})
+        for fid, at, snapshot, changed in (await db.execute(
+                select(VersionHistory.entity_id, VersionHistory.created_at, VersionHistory.snapshot,
+                       VersionHistory.changed_fields)
+                .where(VersionHistory.entity_type == 'finding', VersionHistory.entity_id.in_(list(findings)))
+                .order_by(VersionHistory.entity_id, VersionHistory.created_at, VersionHistory.version))).all():
+            if 'status' in (changed or []) and isinstance(snapshot, dict):
+                findings[fid]['status_changes'].append({'at': at, 'before': snapshot.get('status')})
+    return {'baselines': baselines, 'findings': findings}

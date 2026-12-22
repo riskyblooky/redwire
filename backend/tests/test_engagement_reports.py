@@ -279,3 +279,37 @@ async def test_export_import_round_trip_keeps_pin(client, db_session, make_user,
         ReportLayout.engagement_id == new_id))).scalar_one()
     assert p.layout_id == new_layout.id and p.settings["layout_id"] == new_layout.id
     assert p.created_by == admin.id
+
+
+async def test_a_saved_retest_is_marked_so_it_is_never_the_next_baseline(client, db_session, make_user,
+                                                                          authenticate_as, mem_storage):
+    """A report whose layout has a retest block records ``retest`` in its
+    settings; a plain report does not. The retest block's latest_issued
+    baseline skips marked reports (else a regenerated retest letter would
+    compare with itself)."""
+    from models.report_layout import ReportSection
+    from utils.reports.blocks.retest_results import choose_baseline
+    admin = await make_user(role="admin")
+    eng = await _make_engagement(db_session)
+    plain = await _layout(db_session, eng, "Full report")
+    letter = await _layout(db_session, eng, "Retest letter")
+    db_session.add(ReportSection(id=str(uuid.uuid4()), report_layout_id=letter.id, block_type="retest_results",
+                                 title="Retest", sort_order=0))
+    await db_session.flush()
+    authenticate_as(admin)
+    base = {"report_format": "pdf", "exclude_severities": []}
+    r1 = await _save(client, eng.id, settings={**base, "layout_id": plain.id}, filename="Full.pdf")
+    r2 = await _save(client, eng.id, settings={**base, "layout_id": letter.id}, filename="Retest.pdf")
+    assert r1.status_code == 201 and r2.status_code == 201, (r1.text, r2.text)
+    full = (await db_session.execute(select(EngagementReport).where(
+        EngagementReport.id == r1.json()["report_id"]))).scalar_one()
+    retest = (await db_session.execute(select(EngagementReport).where(
+        EngagementReport.id == r2.json()["report_id"]))).scalar_one()
+    assert "retest" not in (full.settings or {}) and retest.settings.get("retest") is True
+
+    baselines = [{"id": full.id, "numbers": {"a": 1}, "retest": False},
+                 {"id": retest.id, "numbers": {"a": 1}, "retest": True}]
+    chosen, why = choose_baseline(baselines, None)
+    assert chosen["id"] == full.id and why == ""
+    # Pinned by id, a retest can still be the baseline.
+    assert choose_baseline(baselines, retest.id)[0]["id"] == retest.id

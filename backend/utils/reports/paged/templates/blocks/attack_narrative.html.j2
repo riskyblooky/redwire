@@ -1,0 +1,34 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
+{#- The attack narrative. Graph: the whole engagement's attack graph, on its
+    own page (only built when small enough to read on paper,
+    svg.graph_is_drawable). Timeline: the steps in the order they were run,
+    a table marked like the others (its highest row mark; a row carries the
+    highest of its test case and the findings it names). -#}
+<section class="rw-block rw-block-narrative{{ ' rw-block-graph rw-break' if b.svg else '' }}{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if b.svg %}<div class="rw-chart rw-graph">{{ b.svg }}</div>{% endif %}
+{% if b.timeline %}
+{% if b.svg %}<h2 class="rw-subhead rw-timeline-head">{{ pm(v.structural_mark) }}Timeline</h2>{% endif %}
+{% if not b.rows %}<p class="rw-empty">No steps recorded: no test case has a result yet.</p>
+{% else %}
+<p class="rw-summary-line">{{ b.summary }}</p>
+{{ strips(b.above) }}
+<table class="rw-table rw-timeline">
+<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th class="rw-tl-time">TIME</th><th>STEP</th><th>RESULT</th>{% if b.show_detection %}<th>DETECTION</th>{% endif %}</tr></thead>
+<tbody>
+{% for r in b.rows %}
+{% if r.head %}<tr class="rw-tl-day"><td colspan="{{ (4 if b.show_detection else 3) + (1 if v.per_row else 0) }}">{{ r.head }}</td></tr>{% endif %}
+<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-tl-time">{{ r.time or '—' }}</td>
+<td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}<span class="rw-ref">{{ r.number }}</span> {{ r.title }}
+{% if b.show_techniques and r.techniques %}<p class="rw-tl-meta">{% for t in r.techniques %}<span class="rw-tech"><span class="rw-code">{{ t.id }}</span>{% if t.name %} {{ t.name }}{% endif %}</span>{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+{% if b.show_findings and r.findings %}<p class="rw-tl-meta">Led to {% for f in r.findings %}<span class="rw-ref">{% if f.href %}<a href="{{ f.href }}">{{ f.ref }}</a>{% else %}{{ f.ref }}{% endif %}</span> {{ f.title }} ({{ f.severity|title }}){% if not loop.last %}; {% endif %}{% endfor %}</p>{% endif %}
+{% if r.led_to %}<p class="rw-tl-meta">Then test case {{ r.led_to|join(', ') }}</p>{% endif %}</td>
+<td class="{{ r.status_cls }}">{{ r.status_label }}</td>{% if b.show_detection %}<td class="{{ r.detection_cls }}">{{ r.detection }}</td>{% endif %}</tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}
+{% endif %}
+{% endif %}
+</section>

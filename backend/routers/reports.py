@@ -292,6 +292,9 @@ async def report_preflight(
     from utils.report_preflight import block_notes
     warnings += [PreflightWarning(**w) for w in block_notes(
         sections, body.report_format.value if body.report_format else None, engine_used)]
+    # A retest comparison with no issued report to compare with.
+    from utils.report_preflight import retest_notes
+    warnings += [PreflightWarning(**w) for w in await retest_notes(db, body.engagement_id, specs)]
     if engine_used == WEASYPRINT:
         from utils.report_preflight import size_warning
         w = size_warning(sections, included)
@@ -1461,6 +1464,13 @@ async def _generated_report_fields(db: AsyncSession, engagement: Engagement, set
     ))).scalar_one_or_none()
     if layout:
         out.update(layout_id=layout.id, layout_name=layout.name)
+        # A report that itself compares with an earlier one (a retest) is
+        # never the baseline "latest issued" picks for the next retest, or a
+        # regenerated retest letter would compare with itself.
+        from models.report_layout import ReportSection as _RS
+        if (await db.execute(select(_RS.id).where(
+                _RS.report_layout_id == layout.id, _RS.block_type == "retest_results").limit(1))).first():
+            stored["retest"] = True
     # Theme as generation picks it: the one asked for, else the default, else the system theme.
     theme = None
     if config.theme_id:

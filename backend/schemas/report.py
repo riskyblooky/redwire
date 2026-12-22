@@ -118,7 +118,8 @@ class PreflightStatusCount(ResponseModel):
 class PreflightWarning(ResponseModel):
     # placeholder | no_evidence | missing_fields | missing_image |
     # excluded_reference | possible_secret | too_large | block_unsupported |
-    # unknown_variable
+    # unknown_variable | no_baseline (a retest results block with no issued
+    # report to compare with)
     kind: str
     message: str
     finding_id: Optional[str] = None

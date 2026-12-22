@@ -482,9 +482,9 @@ kept as text.
 
 **The layout: a list of blocks.** A report layout is an ordered list of
 **blocks**, each one part of the report: cover, contents, text, key facts,
-risk overview, findings summary, finding details, attack narrative, test
-cases, cleanup, scope and assets, severity definitions, team and document
-control. Edit it in the **Report Builder** on the Reporting tab (or, for a
+risk overview, findings summary, finding details, retest results, attack
+narrative, detection results, ATT&CK coverage, test cases, cleanup, scope and
+assets, severity definitions, team and document control. Edit it in the **Report Builder** on the Reporting tab (or, for a
 reusable layout, under Templates › Report Layouts):
 
 - **Add block** opens a picker grouped by kind, saying what each block
@@ -571,10 +571,74 @@ used it, so no report loses it. Items that come with RedWire carry a
 engagement carries the text of the library items it uses, so it imports
 complete on another server.
 
+**Attack and detection blocks.** Four blocks tell the story of an attack
+and what the defenders saw:
+
+- **Attack narrative.** Its **Style** is the attack graph, a timeline, or
+  both. The timeline lists the test cases that were run in the order they ran
+  (times are UTC), grouped by day: each one's result, whether it was detected,
+  its ATT&CK techniques, the findings it led to (linked test case findings and
+  chain links) and the test cases it led on to. Test cases with a result but
+  no recorded run time come last, under *Time not recorded*; turn on *Test
+  cases not run yet* to list those too. Only the new PDF prints the timeline;
+  the Classic PDF and the HTML report print the graph and the pre-flight
+  check says so.
+- **Detection results.** The test cases grouped by detection result (your own
+  results, labels and order from Administration), with a headline such as
+  "4 of 9 assessed test cases were detected, 2 partially and 3 not at all", a
+  figure per result, and a table of test case, techniques, when it ran and
+  the result. *Results listed* picks which results get a table (by default
+  detected, partially detected and not detected); *Group by* can list them in
+  the order they ran instead; *Notes* adds each test case's notes.
+- **ATT&CK coverage.** Every technique on the report's findings and test
+  cases, under its tactic (in kill-chain order), with how many findings and
+  test cases carry it and whether it was detected: *Detected* if every
+  assessed test case of it was, *Not detected* if none was, *Partially*
+  otherwise, *Not assessed* without a result. **Style** prints a table or a
+  heat map (one column per tactic, coloured by detection). *Techniques from*
+  can limit it to findings or test cases; *Findings and test cases* lists
+  their numbers in the table. Names come from the ATT&CK list built into
+  RedWire (an unknown id prints under *Other*); nothing is fetched online.
+- **Retest results.** Compares the findings with an earlier issued report of
+  this engagement: *Compare with* is the latest issued report (that has
+  finding numbers, so not an uploaded one, and isn't itself a retest, so a
+  retest letter never compares with an earlier retest letter) or the id of
+  one. For each
+  finding that report printed: its number, its status when that report was
+  issued and now, and an outcome:
+
+  | Outcome | When |
+  |---------|------|
+  | Fixed | Its status is one of the remediated statuses |
+  | Risk accepted | Its status is risk accepted |
+  | Partially fixed | Still open, but fixed on some of its assets ("1 of 2 assets") |
+  | Still open | Anything else |
+  | No longer reported | Withdrawn, or deleted since |
+  | New since the baseline | In this report but not in that one |
+
+  Figures for each outcome head the table; the table lists each asset's
+  state (*Affected assets*). The status *then* is worked out from the finding's history, and
+  shows "—" when it can't be. With no issued report to compare with, the
+  block prints "No issued report to compare with" and the pre-flight check
+  warns. Issue the first report before generating the retest letter.
+
+The disclosure rule holds in all four: a finding the layout leaves out is
+never named. The timeline and coverage don't show or count it; the retest
+table shows only its number and statuses, *Not in this report* in place of
+its title (*Only findings in this report* drops those rows). In a layout
+without a finding block, the retest block prints the figures only. Each
+table carries the classification marking of what it holds.
+
+**Document control** lists the issue history: version, date, who issued it,
+its label and reference, and the first 16 characters of the SHA-256 of the
+issued file, so a reader can check their copy is the one issued (*File hash*
+turns it off).
+
 **Formats.** Some blocks print only in some formats: key facts, scope and
-assets, severity definitions, team and document control only in the PDF;
-the risk overview and the attack narrative not in Word or Markdown; the
-contents not in Markdown. When you pick a format in the generator, the blocks
+assets, severity definitions, team, document control, detection results,
+ATT&CK coverage and retest results only in the PDF; the risk overview and
+the attack narrative not in Word or Markdown (and its timeline only in the
+PDF); the contents not in Markdown. When you pick a format in the generator, the blocks
 it leaves out are listed under it (click one to open it); nothing is dropped
 silently.
 
@@ -603,8 +667,8 @@ layout has a finding block, counts follow that block's filters instead.
 | External penetration test | External pentests | Cover, contents, executive summary, key facts, risk overview, findings summary, scope and method (library methodology), systems in scope, finding details (low and info compact), severity definitions, document control |
 | Internal penetration test | Internal pentests | The external layout plus the attack narrative after the findings summary and a test case appendix |
 | Web application test | Web application tests | Cover, contents, summary, risk overview, findings summary, scope, method, finding details (description, impact, steps, "How to fix", references), severity definitions |
-| Red team | Red team and purple team | Cover, contents, executive summary, key facts on attacks, attack narrative, findings, test cases, cleanup, document control |
-| Retest letter | — | A letter: opening, a table of findings with their status after the retest, sign-off |
+| Red team | Red team and purple team | Cover, contents, executive summary, key facts on attacks, attack narrative (graph and timeline), detection results, ATT&CK coverage, findings, test cases, cleanup, document control |
+| Retest letter | — | A letter: opening, retest results against the last issued report, a table of findings with their status after the retest, sign-off |
 | Executive brief | — | Cover, the answer in one paragraph, key facts, risk overview, Critical and High findings only, next steps |
 | Attestation letter | — | A letter that confirms testing took place: counts by severity and fixed, no finding detail |
 

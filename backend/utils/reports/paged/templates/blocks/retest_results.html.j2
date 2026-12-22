@@ -1,0 +1,33 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
+{#- Retest results: the baseline it compares with, one figure per outcome
+    (an aggregate: the engagement's default mark, like key facts), then one
+    row per finding, the table marked with its highest row. A finding this
+    report does not hold prints its number and statuses only. -#}
+<section class="rw-block rw-block-retest{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if not b.baseline %}<p class="rw-empty">{{ b.message }}</p>
+{% else %}
+<p class="rw-summary-line">{{ b.intro }}</p>
+{% if b.tiles %}
+{{ strips(b.agg_above) }}
+<div class="rw-facts">{% for t in b.tiles %}<div class="rw-ov-tile rw-fact rw-tile-{{ t.key }}"><p class="rw-ov-tile-value rw-ret-{{ t.key }}">{{ t.value }}</p><p class="rw-ov-tile-label">{{ t.label|upper }}</p></div>{% endfor %}</div>
+{{ strips(b.agg_below) }}
+{% endif %}
+{% if b.rows %}
+{{ strips(b.above) }}
+<table class="rw-table rw-retest">
+<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>REF</th><th>FINDING</th><th>SEVERITY</th><th>AT BASELINE</th><th>NOW</th><th>OUTCOME</th></tr></thead>
+<tbody>
+{% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{{ r.ref }}{% if r.was %}<br><span class="rw-muted">was {{ r.was }}</span>{% endif %}</td>
+<td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{% if r.in_document %}{{ r.title }}{% else %}<span class="rw-muted">Not in this report</span>{% endif %}{% if b.show_assets and r.assets %}<p class="rw-tl-meta">{{ r.assets }}</p>{% endif %}</td>
+<td>{% if r.severity %}<span class="rw-sev rw-sev-{{ r.severity|lower }}">{{ r.severity }}</span>{% endif %}</td>
+<td>{{ r.then }}</td><td>{{ r.now }}</td>
+<td class="rw-ret-{{ r.outcome }}">{{ r.outcome_label }}{% if r.detail %}<br><span class="rw-muted">{{ r.detail }}</span>{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}
+{% endif %}
+{% endif %}
+</section>

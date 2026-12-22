@@ -154,3 +154,49 @@
 .rw-fact.rw-ov-tile-medium { border-left-color: var(--rw-medium); }
 .rw-fact.rw-ov-tile-low { border-left-color: var(--rw-low); }
 .rw-fact.rw-ov-tile-info { border-left-color: var(--rw-info); }
+
+/* ── phase 4 blocks (M10): narrative timeline, detection, coverage, retest ── */
+/* Outcome colours are the ones the test case verdicts and statuses already
+   print in (content.css .rw-tc-*, .rw-st-* above); partial is the theme's
+   medium severity. Detected / fixed: the defence or the fix worked. */
+.rw-out-good, .rw-ret-fixed { color: #16A34A; }
+.rw-out-bad, .rw-ret-open { color: #DC2626; }
+.rw-out-part, .rw-ret-partial { color: var(--rw-medium); }
+.rw-out-none, .rw-ret-removed { color: #64748B; }
+.rw-ret-accepted { color: #0f766e; } .rw-ret-new { color: #2563EB; }
+.rw-out-good, .rw-out-bad, .rw-out-part, .rw-ret-fixed, .rw-ret-open, .rw-ret-partial, .rw-ret-accepted,
+.rw-ret-new, .rw-ret-removed { font-weight: 600; }
+.rw-muted { color: var(--rw-mute); font-weight: 400; font-size: 0.92em; }
+.rw-doc .rw-headline { font-size: 12pt; font-weight: 600; color: var(--rw-ink); margin: 0 0 3mm; }
+.rw-fact.rw-tile-detected, .rw-fact.rw-tile-fixed { border-left-color: #16A34A; }
+.rw-fact.rw-tile-missed, .rw-fact.rw-tile-open { border-left-color: #DC2626; }
+.rw-fact.rw-tile-partial { border-left-color: var(--rw-medium); }
+.rw-fact.rw-tile-not_assessed, .rw-fact.rw-tile-removed { border-left-color: #64748B; }
+.rw-fact.rw-tile-accepted { border-left-color: #0f766e; } .rw-fact.rw-tile-new { border-left-color: #2563EB; }
+/* Timeline and grouped tables: a full-width row heads each day / tactic. */
+.rw-table tr.rw-tl-day td { background: transparent; font-weight: 600; color: var(--rw-ink);
+  padding-top: calc(3mm * var(--rw-space)); border-bottom: 0.6pt solid var(--rw-rule); }
+.rw-table tr.rw-tl-day { break-after: avoid; }
+.rw-tl-time { width: 14mm; white-space: nowrap; color: var(--rw-mute); }
+.rw-doc .rw-tl-meta { margin: 0.8mm 0 0; font-size: 0.9em; color: var(--rw-mute); }
+.rw-tech { white-space: nowrap; }
+.rw-cell-text { margin-top: 1mm; font-size: 0.94em; color: var(--rw-body); }
+.rw-timeline-head { break-before: page; }
+/* ATT&CK heat map: one column per tactic, one cell per technique. */
+.rw-heatmap { width: 100%; border-collapse: separate; border-spacing: 0.8mm; table-layout: fixed;
+  margin: 2mm 0 2mm; font-size: 6.4pt; }
+.rw-heatmap th { font-weight: 600; color: var(--rw-ink); text-align: left; vertical-align: bottom;
+  padding: 0 0 1mm; border-bottom: 0.9pt solid var(--rw-ink); overflow-wrap: break-word; }
+.rw-heatmap tr { break-inside: avoid; }
+.rw-heat { vertical-align: top; padding: 1mm 1.2mm; border-radius: 0.6mm; line-height: 1.25; overflow-wrap: break-word; }
+.rw-heat-id { display: block; font-family: var(--rw-font-mono); font-weight: 600; }
+.rw-heat-name { display: block; }
+.rw-heat-detected { background: #16A34A; color: var(--rw-on-severity); }
+.rw-heat-missed { background: #DC2626; color: var(--rw-on-severity); }
+.rw-heat-partial { background: var(--rw-medium); color: var(--rw-on-severity); }
+.rw-heat-not_assessed { background: var(--rw-wash); color: var(--rw-body); border: 0.4pt solid var(--rw-rule); }
+.rw-heat-empty { padding: 0; }
+.rw-heat-key { font-size: 7.5pt; color: var(--rw-mute); margin: 1mm 0 3mm; }
+.rw-heat-chip { display: inline-block; width: 3mm; height: 3mm; border-radius: 0.5mm; margin: 0 1mm 0 3mm;
+  vertical-align: -0.4mm; }
+.rw-heat-key .rw-heat-chip:first-child { margin-left: 0; }

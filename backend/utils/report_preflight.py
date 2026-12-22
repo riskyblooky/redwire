@@ -316,14 +316,50 @@ def block_notes(sections, report_format: Optional[str] = None, pdf_engine: Optio
     notes = []
     for sp in blocks.specs(sections):
         block = blocks.get(sp.kind)
+        # The formats that print the block as configured (an option such as
+        # the attack narrative's timeline can be printed by fewer formats
+        # than the kind): a format that prints the kind but not the option
+        # prints the block in part.
+        full = block.formats_of(sp.options)
         skipped = [f for f in wanted if f not in block.formats]
-        if not skipped:
-            continue
-        where = ', '.join(FORMAT_LABELS[f] for f in skipped)
+        partly = [f for f in wanted if f in block.formats and f not in full]
         name = sp.title or block.label
-        notes.append({'kind': 'block_unsupported', 'section_id': sp.section_id,
-                      'message': f'“{name}” ({block.label}) is left out of the {where} '
-                                 f'{"report" if len(skipped) == 1 else "reports"}: only '
-                                 f'{", ".join(FORMAT_LABELS[f] for f in block.formats)} '
-                                 f'{"prints" if len(block.formats) == 1 else "print"} it.'})
+        if skipped:
+            where = ', '.join(FORMAT_LABELS[f] for f in skipped)
+            notes.append({'kind': 'block_unsupported', 'section_id': sp.section_id,
+                          'message': f'“{name}” ({block.label}) is left out of the {where} '
+                                     f'{"report" if len(skipped) == 1 else "reports"}: only '
+                                     f'{", ".join(FORMAT_LABELS[f] for f in full)} '
+                                     f'{"prints" if len(full) == 1 else "print"} it.'})
+        elif partly:
+            where = ', '.join(FORMAT_LABELS[f] for f in partly)
+            what = getattr(block.module, 'partial_what', lambda o: 'part of it')(sp.options)
+            notes.append({'kind': 'block_unsupported', 'section_id': sp.section_id,
+                          'message': f'“{name}” ({block.label}) is printed in part by the {where} '
+                                     f'{"report" if len(partly) == 1 else "reports"}: {what} only by '
+                                     f'{", ".join(FORMAT_LABELS[f] for f in full)}.'})
     return notes
+
+
+async def retest_notes(db: AsyncSession, engagement_id: str, specs) -> list[dict]:
+    """``no_baseline`` warnings: a retest results block with no issued
+    report to compare with (none issued, none that recorded its finding
+    numbers, or the chosen one is not an issued report of this engagement).
+    The block then prints that line instead of the comparison."""
+    from models.engagement_report import EngagementReport
+    from utils.reports.blocks.retest_results import choose_baseline
+    retest = [sp for sp in specs if sp.kind == 'retest_results']
+    if not retest:
+        return []
+    rows = (await db.execute(
+        select(EngagementReport.id, EngagementReport.finding_numbers)
+        .where(EngagementReport.engagement_id == engagement_id, EngagementReport.issued_at.is_not(None))
+        .order_by(EngagementReport.issued_at, EngagementReport.id))).all()
+    baselines = [{'id': r[0], 'numbers': r[1] if isinstance(r[1], dict) else {}} for r in rows]
+    out = []
+    for sp in retest:
+        base, why = choose_baseline(baselines, sp.options.get('baseline'))
+        if base is None:
+            out.append({'kind': 'no_baseline', 'section_id': sp.section_id,
+                        'message': f'“{sp.title or "Retest results"}”: {why}'})
+    return out

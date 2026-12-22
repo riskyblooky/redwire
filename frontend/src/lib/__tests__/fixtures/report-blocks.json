@@ -89,7 +89,7 @@
     },
     "depth": {
      "default": 2,
-     "description": "1: chapters only; 2: chapters and the findings under them.",
+     "description": "How deep the contents go: chapters only, or chapters and the findings under them.",
      "enum": [
       1,
       2
@@ -409,7 +409,7 @@
       "status",
       "page"
      ],
-     "description": "Table columns, in order. \"page\" exists only in the PDF.",
+     "description": "Table columns, in order. The page column only appears in PDFs.",
      "items": {
       "enum": [
        "ref",
@@ -454,7 +454,7 @@
       "LOW",
       "INFO"
      ],
-     "description": "Severities listed. A finding no finding block admits is left out of the whole report.",
+     "description": "Severities listed. A finding that no findings block shows is left out of the whole report.",
      "items": {
       "enum": [
        "CRITICAL",
@@ -553,7 +553,7 @@
       "LOW",
       "INFO"
      ],
-     "description": "Severities shown. A finding no finding block admits is left out of the whole report.",
+     "description": "Severities shown. A finding that no findings block shows is left out of the whole report, counts included.",
      "items": {
       "enum": [
        "CRITICAL",
@@ -575,7 +575,7 @@
       "remediated",
       "accepted"
      ],
-     "description": "Status groups shown (open, in progress, remediated, accepted). Also part of the disclosure rule.",
+     "description": "Statuses shown. A finding that no findings block shows is left out of the whole report, counts included.",
      "items": {
       "enum": [
        "open",
@@ -598,7 +598,7 @@
       "technical_details",
       "references"
      ],
-     "description": "Fields, in order. cf:<key> names a custom field; when none is named, every report-visible custom field prints after the fields.",
+     "description": "Fields, in the order they print. If you pick no custom fields, every custom field shown in reports prints after these.",
      "items": {
       "pattern": "^(description|impact|steps_to_reproduce|technical_details|mitigations|references|cf:[a-z0-9_]{1,64})$",
       "type": "string"
@@ -609,7 +609,7 @@
     },
     "field_labels": {
      "default": {},
-     "description": "A different heading for a field, by field key.",
+     "description": "Print a field under a different heading.",
      "maxProperties": 40,
      "patternProperties": {
       "^(description|impact|steps_to_reproduce|technical_details|mitigations|references|cf:[a-z0-9_]{1,64})$": {
@@ -622,7 +622,7 @@
     },
     "layout": {
      "default": "page_each",
-     "description": "page_each: every finding starts a page; flow: one after another.",
+     "description": "Start every finding on a new page, or run them on one after another.",
      "enum": [
       "page_each",
       "flow"
@@ -645,7 +645,7 @@
       }
      ],
      "default": "LOW",
-     "description": "Findings of this severity and below flow on without a page of their own and without an attack path. null: none compact.",
+     "description": "Findings of this severity and below flow on without a page of their own and without an attack path. None: every finding gets the full layout.",
      "title": "Compact From"
     },
     "evidence": {
@@ -717,12 +717,105 @@
   }
  },
  {
+  "kind": "retest_results",
+  "label": "Retest results",
+  "description": "The findings of an earlier issued report compared with now: fixed, partially fixed, still open, risk accepted, and the findings new since.",
+  "needs": [
+   "findings",
+   "reports"
+  ],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "baseline": {
+     "default": "latest_issued",
+     "description": "The issued report to compare with: latest_issued (the most recent one that recorded its finding numbers), or the id of an issued report of this engagement.",
+     "pattern": "^(latest_issued|[0-9a-fA-F-]{36})$",
+     "title": "Baseline",
+     "type": "string"
+    },
+    "show_summary": {
+     "default": true,
+     "description": "One figure per outcome.",
+     "title": "Show Summary",
+     "type": "boolean"
+    },
+    "show_table": {
+     "default": true,
+     "description": "One row per finding.",
+     "title": "Show Table",
+     "type": "boolean"
+    },
+    "show_assets": {
+     "default": true,
+     "description": "Each finding's affected assets and when each was fixed.",
+     "title": "Show Assets",
+     "type": "boolean"
+    },
+    "show_new": {
+     "default": true,
+     "description": "Findings new since the baseline.",
+     "title": "Show New",
+     "type": "boolean"
+    },
+    "only_in_document": {
+     "default": false,
+     "description": "Only rows for findings this report holds (the figures still count every finding of the baseline).",
+     "title": "Only In Document",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "baseline": "latest_issued",
+   "show_summary": true,
+   "show_table": true,
+   "show_assets": true,
+   "show_new": true,
+   "only_in_document": false
+  }
+ },
+ {
   "kind": "attack_narrative",
   "label": "Attack narrative",
-  "description": "How the attack unfolded: the attack graph of findings, test cases and chain links.",
+  "description": "How the attack unfolded: the attack graph, a timeline of the steps with their techniques, whether each was detected and the findings it led to, or both.",
   "needs": [
    "chain",
-   "findings"
+   "findings",
+   "testcases"
   ],
   "formats": [
    "pdf",
@@ -757,11 +850,39 @@
      "type": "boolean"
     },
     "mode": {
-     "const": "graph",
      "default": "graph",
-     "description": "graph: the attack graph. (A timeline mode comes later.)",
+     "description": "The attack graph, a timeline of the steps in the order they were run, or both.",
+     "enum": [
+      "graph",
+      "timeline",
+      "both"
+     ],
      "title": "Mode",
      "type": "string"
+    },
+    "show_techniques": {
+     "default": true,
+     "description": "Timeline: the ATT&CK techniques of each step.",
+     "title": "Show Techniques",
+     "type": "boolean"
+    },
+    "show_detection": {
+     "default": true,
+     "description": "Timeline: whether the client's team detected each step.",
+     "title": "Show Detection",
+     "type": "boolean"
+    },
+    "show_findings": {
+     "default": true,
+     "description": "Timeline: the findings each step led to (only findings this report holds).",
+     "title": "Show Findings",
+     "type": "boolean"
+    },
+    "show_not_executed": {
+     "default": false,
+     "description": "Timeline: also list test cases with no result yet, after the dated steps.",
+     "title": "Show Not Executed",
+     "type": "boolean"
     }
    },
    "title": "Options",
@@ -772,7 +893,221 @@
    "numbered": false,
    "landscape": false,
    "hide_when_empty": false,
-   "mode": "graph"
+   "mode": "graph",
+   "show_techniques": true,
+   "show_detection": true,
+   "show_findings": true,
+   "show_not_executed": false
+  }
+ },
+ {
+  "kind": "detection_results",
+  "label": "Detection results",
+  "description": "Whether the client's team detected each test case: a headline figure per detection result, then the test cases grouped by result.",
+  "needs": [
+   "testcases"
+  ],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "outcomes": {
+     "description": "Which results are listed, by what they mean (each configured result counts as detected, partially detected, missed or not assessed). The headline counts every assessed test case.",
+     "items": {
+      "enum": [
+       "detected",
+       "partial",
+       "missed",
+       "not_assessed"
+      ],
+      "type": "string"
+     },
+     "title": "Outcomes",
+     "type": "array"
+    },
+    "group_by": {
+     "default": "result",
+     "description": "One table per detection result, or one table in the order the test cases ran.",
+     "enum": [
+      "result",
+      "time"
+     ],
+     "title": "Group By",
+     "type": "string"
+    },
+    "show_summary": {
+     "default": true,
+     "description": "The headline line and one figure per result.",
+     "title": "Show Summary",
+     "type": "boolean"
+    },
+    "show_table": {
+     "default": true,
+     "description": "The test cases.",
+     "title": "Show Table",
+     "type": "boolean"
+    },
+    "show_techniques": {
+     "default": true,
+     "description": "The ATT&CK techniques of each test case.",
+     "title": "Show Techniques",
+     "type": "boolean"
+    },
+    "show_executed_at": {
+     "default": true,
+     "description": "When each test case was run (UTC).",
+     "title": "Show Executed At",
+     "type": "boolean"
+    },
+    "show_notes": {
+     "default": false,
+     "description": "Each test case's notes.",
+     "title": "Show Notes",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "outcomes": [
+    "detected",
+    "partial",
+    "missed"
+   ],
+   "group_by": "result",
+   "show_summary": true,
+   "show_table": true,
+   "show_techniques": true,
+   "show_executed_at": true,
+   "show_notes": false
+  }
+ },
+ {
+  "kind": "attack_coverage",
+  "label": "ATT&CK coverage",
+  "description": "The MITRE ATT&CK techniques of the findings and test cases, by tactic: a table with counts and detection, or a heat map.",
+  "needs": [
+   "findings",
+   "testcases"
+  ],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "style": {
+     "default": "table",
+     "description": "A table by tactic, or a heat map with one column per tactic.",
+     "enum": [
+      "table",
+      "heatmap"
+     ],
+     "title": "Style",
+     "type": "string"
+    },
+    "sources": {
+     "description": "What the techniques come from: findings, test cases or both.",
+     "items": {
+      "enum": [
+       "findings",
+       "testcases"
+      ],
+      "type": "string"
+     },
+     "title": "Sources",
+     "type": "array"
+    },
+    "show_names": {
+     "default": true,
+     "description": "Technique names next to their ids.",
+     "title": "Show Names",
+     "type": "boolean"
+    },
+    "show_refs": {
+     "default": false,
+     "description": "Table: the findings and test cases mapped to each technique.",
+     "title": "Show Refs",
+     "type": "boolean"
+    },
+    "all_tactics": {
+     "default": false,
+     "description": "Heat map: a column for every tactic, also those with no technique.",
+     "title": "All Tactics",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "style": "table",
+   "sources": [
+    "findings",
+    "testcases"
+   ],
+   "show_names": true,
+   "show_refs": false,
+   "all_tactics": false
   }
  },
  {
@@ -1209,6 +1544,12 @@
      "description": "Who issued each version.",
      "title": "Show Issuer",
      "type": "boolean"
+    },
+    "show_hash": {
+     "default": true,
+     "description": "The first 16 characters of each issued file's SHA-256.",
+     "title": "Show Hash",
+     "type": "boolean"
     }
    },
    "title": "Options",
@@ -1220,7 +1561,8 @@
    "landscape": false,
    "hide_when_empty": false,
    "show_history": true,
-   "show_issuer": true
+   "show_issuer": true,
+   "show_hash": true
   }
  }
 ]

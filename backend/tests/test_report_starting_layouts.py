@@ -218,11 +218,13 @@ async def test_the_seven_are_seeded_once_with_their_blocks(db_session):
     assert _kinds(t["web-application"]) == [
         "cover", "contents", "text", "risk_overview", "findings_summary", "scope_assets", "text",
         "finding_details", "severity_definitions"]
-    # Phase 4 kinds (detection results, ATT&CK coverage, retest results) wait for M10.
+    # Phase 4 kinds (M10): detection results, ATT&CK coverage, retest results.
     assert _kinds(t["red-team"]) == [
-        "cover", "contents", "text", "key_facts", "attack_narrative", "findings_summary", "finding_details",
-        "test_cases", "cleanup", "document_control"]
-    assert _kinds(t["retest-letter"]) == ["text", "findings_summary", "text"]
+        "cover", "contents", "text", "key_facts", "attack_narrative", "detection_results", "attack_coverage",
+        "findings_summary", "finding_details", "test_cases", "cleanup", "document_control"]
+    narrative = next(s for s in t["red-team"].sections if s.block_type == "attack_narrative")
+    assert narrative.options == {"mode": "both"}
+    assert _kinds(t["retest-letter"]) == ["text", "retest_results", "findings_summary", "text"]
     assert _kinds(t["executive-brief"]) == ["cover", "text", "key_facts", "risk_overview", "findings_summary", "text"]
     assert _kinds(t["attestation-letter"]) == ["text", "key_facts", "key_facts", "text"]
     # No finding block can reach the attestation letter.
@@ -295,21 +297,70 @@ async def test_repair_adds_what_is_new_and_undoes_no_edit(db_session, monkeypatc
     assert not await sl.ensure_starting_layouts(db_session)
 
 
-async def test_a_deferred_kind_is_added_once_it_exists(db_session, monkeypatch):
-    from utils.reports import blocks
+async def _as_seeded_before_m10(db):
+    """The red team and retest letter templates as an install seeded by M9
+    left them: no phase 4 blocks (their kinds didn't exist, so the ledger
+    never recorded them), the narrative stored as the graph."""
+    from utils.seed_ledger import SeedLedger
+    from models.report_layout_template import ReportLayoutTemplate
+    from utils.reports.starting_layouts import LEDGER_KIND
+    t = await _templates(db)
+    for slug in ("red-team", "retest-letter"):
+        for s in list(t[slug].sections):
+            if s.block_type in ("detection_results", "attack_coverage", "retest_results"):
+                await db.delete(s)
+            elif s.block_type == "attack_narrative":
+                s.options = {"mode": "graph"}
+    ledger = await SeedLedger.open(db, LEDGER_KIND, ReportLayoutTemplate)
+    ledger._seen -= {"red-team/detection_results", "red-team/attack_coverage", "retest-letter/retest_results",
+                     "red-team/attack_narrative@mode=both"}
+    await ledger.save()
+    await db.flush()
+    for slug in ("red-team", "retest-letter"):
+        rows = sorted((await _templates(db))[slug].sections, key=lambda s: s.sort_order)
+        for i, r in enumerate(rows):
+            r.sort_order = i
+    await db.flush()
+
+
+async def test_an_install_seeded_before_m10_gains_the_phase_4_blocks_once(db_session):
     from utils.reports import starting_layouts as sl
+    assert sl.DEFERRED == {}
     await _seed(db_session)
-    assert "detection_results" not in _kinds((await _templates(db_session))["red-team"])
-    # M10 adds the kind: the repair puts it where the seed has it.
-    real_get = blocks.get
-    fake = blocks.get("cleanup")
-    monkeypatch.setattr(blocks, "get", lambda k: fake if k in ("detection_results", "attack_coverage") else real_get(k))
-    monkeypatch.setattr(blocks, "validate_options", lambda k, o: dict(o or {}))
-    result = await sl.ensure_starting_layouts(db_session)
-    assert result.added_blocks == ["red-team/detection_results", "red-team/attack_coverage"]
+    await _as_seeded_before_m10(db_session)
     kinds = _kinds((await _templates(db_session))["red-team"])
+    assert "detection_results" not in kinds and "attack_coverage" not in kinds
+    result = await sl.ensure_starting_layouts(db_session)
+    assert result.added_blocks == ["red-team/detection_results", "red-team/attack_coverage",
+                                   "retest-letter/retest_results"]
+    assert result.upgraded_options == ["red-team/attack_narrative@mode=both"]
+    t = await _templates(db_session)
+    kinds = _kinds(t["red-team"])
     assert kinds[kinds.index("attack_narrative") + 1:kinds.index("attack_narrative") + 3] == [
         "detection_results", "attack_coverage"]
+    assert _kinds(t["retest-letter"]) == ["text", "retest_results", "findings_summary", "text"]
+    assert next(s for s in t["red-team"].sections if s.block_type == "attack_narrative").options == {"mode": "both"}
+    # Twice is a no-op; an administrator who removes one doesn't get it back.
+    assert not await sl.ensure_starting_layouts(db_session)
+    await db_session.delete(next(s for s in t["red-team"].sections if s.block_type == "attack_coverage"))
+    await db_session.flush()
+    assert not await sl.ensure_starting_layouts(db_session)
+    assert "attack_coverage" not in _kinds((await _templates(db_session))["red-team"])
+
+
+async def test_an_edited_narrative_mode_is_not_upgraded(db_session):
+    from utils.reports import starting_layouts as sl
+    await _seed(db_session)
+    await _as_seeded_before_m10(db_session)
+    narrative = next(s for s in (await _templates(db_session))["red-team"].sections
+                     if s.block_type == "attack_narrative")
+    narrative.options = {"mode": "graph", "show_title": False}
+    await db_session.flush()
+    result = await sl.ensure_starting_layouts(db_session)
+    assert result.upgraded_options == []
+    narrative = next(s for s in (await _templates(db_session))["red-team"].sections
+                     if s.block_type == "attack_narrative")
+    assert narrative.options == {"mode": "graph", "show_title": False}
 
 
 async def test_system_templates_cannot_be_deleted_and_import_carries_settings(client, db_session, make_user,

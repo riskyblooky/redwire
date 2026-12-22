@@ -1,0 +1,30 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
+{#- Detection results: the headline and one figure per configured result
+    (an aggregate: the engagement's default mark, like key facts), then the
+    test cases by result, each table marked with its highest row. -#}
+<section class="rw-block rw-block-detection{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if not b.has_items %}<p class="rw-empty">No test cases recorded.</p>
+{% else %}
+{% if b.show_summary %}
+{{ strips(b.agg_above) }}
+<p class="rw-headline">{{ b.headline }}</p>
+<div class="rw-facts">{% for t in b.tiles %}<div class="rw-ov-tile rw-fact rw-tile-{{ t.outcome }}"><p class="rw-ov-tile-value {{ t.cls }}">{{ t.value }}</p><p class="rw-ov-tile-label">{{ t.label|upper }}</p></div>{% endfor %}</div>
+{{ strips(b.agg_below) }}
+{% endif %}
+{% for g in b.groups %}
+{% if g.label %}<h3 class="rw-group-head"><span class="{{ g.cls }}">{{ g.label }}</span> <span class="rw-group-count">({{ g.rows|length }})</span></h3>{% endif %}
+{{ strips(g.above) }}
+<table class="rw-table rw-detection">
+<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>#</th><th>TEST CASE</th>{% if b.show_techniques %}<th>TECHNIQUES</th>{% endif %}{% if b.show_executed_at %}<th>RUN (UTC)</th>{% endif %}<th>RESULT</th></tr></thead>
+<tbody>
+{% for r in g.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{{ r.number }}</td><td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}{% if b.show_notes and r.notes_html %}<div class="rw-cell-text">{{ r.notes_html }}</div>{% endif %}</td>{% if b.show_techniques %}<td class="rw-code">{% for t in r.techniques %}{{ t.id }}{% if not loop.last %}, {% endif %}{% endfor %}</td>{% endif %}{% if b.show_executed_at %}<td class="rw-nowrap">{{ r.executed or '—' }}</td>{% endif %}<td class="{{ r.cls }}">{{ r.result }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(g.below) }}
+{% endfor %}
+{% if b.show_table and not b.groups %}<p class="rw-empty">No test case has one of the listed results.</p>{% endif %}
+{% endif %}
+</section>

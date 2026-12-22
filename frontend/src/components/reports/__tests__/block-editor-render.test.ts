@@ -37,7 +37,9 @@ describe('BlockOptionsForm', () => {
         expect(fieldHtml(html, 'severities')).toContain('aria-pressed="true"');
         expect(fieldHtml(html, 'fields')).toContain('aria-label="Fields, in order"');
         expect(fieldHtml(html, 'field_labels')).toContain('data-kind="map"');
-        expect(fieldHtml(form('attack_narrative'), 'mode')).toContain('Attack graph');
+        // The narrative's mode was a one-value const until M10; now a select.
+        expect(fieldHtml(form('attack_narrative'), 'mode')).toContain('data-kind="enum"');
+        expect(fieldHtml(form('attack_coverage'), 'sources')).toContain('aria-pressed="true"');
         expect(fieldHtml(form('key_facts'), 'facts')).toContain('data-list-item="3"');
     });
 

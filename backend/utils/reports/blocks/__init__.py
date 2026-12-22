@@ -33,8 +33,8 @@ logger = logging.getLogger(__name__)
 # Picker order.
 KINDS = (
     'cover', 'contents', 'text', 'key_facts', 'risk_overview', 'findings_summary', 'finding_details',
-    'attack_narrative', 'test_cases', 'cleanup', 'scope_assets', 'severity_definitions', 'team',
-    'document_control',
+    'retest_results', 'attack_narrative', 'detection_results', 'attack_coverage', 'test_cases', 'cleanup',
+    'scope_assets', 'severity_definitions', 'team', 'document_control',
 )
 # The parts the formats built before blocks always printed in their own
 # fixed place; a layout without the block leaves the part out where it can.
@@ -53,6 +53,21 @@ class Block:
         self.formats: tuple = tuple(module.formats)
         self.template: str = getattr(module, 'template', module.kind)
         self.Options = module.Options
+
+    def needs_of(self, options: Optional[dict]) -> tuple:
+        """What this block uses with these (resolved) options: a module's
+        ``needs_for(options)`` when an option changes it (the attack
+        narrative's timeline needs test cases, its graph does not), else
+        ``needs``."""
+        fn = getattr(self.module, 'needs_for', None)
+        return tuple(fn(options or {})) if fn else self.needs
+
+    def formats_of(self, options: Optional[dict]) -> tuple:
+        """The formats that print the block *as configured*: a module's
+        ``formats_for(options)`` when an option is printed by fewer formats
+        than the kind (the timeline is new-PDF only), else ``formats``."""
+        fn = getattr(self.module, 'formats_for', None)
+        return tuple(fn(options or {})) if fn else self.formats
 
     def defaults(self) -> dict:
         return self.Options().model_dump(mode='json')
@@ -220,7 +235,7 @@ def needs(block_specs) -> set:
     for sp in block_specs:
         b = get(sp.kind)
         if b:
-            out.update(b.needs)
+            out.update(b.needs_of(sp.options))
     return out
 
 

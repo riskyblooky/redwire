@@ -7,7 +7,7 @@ import {
     valueLabel, type FieldSpec,
 } from '@/lib/report-blocks';
 
-// GET /report-blocks as the backend served it when M7 shipped.
+// GET /report-blocks as the backend serves it (regenerated at M10).
 const registry = registryJson as unknown as ReportBlockKind[];
 const kind = (k: string) => registry.find(b => b.kind === k)!;
 const field = (k: string, key: string) => fieldsFromSchema(kind(k).options_schema).find(f => f.key === key)!;
@@ -40,7 +40,18 @@ describe('fieldsFromSchema', () => {
     });
 
     it('const → read-only', () => {
-        expect(field('attack_narrative', 'mode')).toMatchObject({ kind: 'const', value: 'graph' });
+        const schema = { type: 'object', properties: { mode: { const: 'graph', title: 'Mode' } } } as unknown as Parameters<typeof fieldsFromSchema>[0];
+        expect(fieldsFromSchema(schema)[0]).toMatchObject({ kind: 'const', value: 'graph' });
+    });
+
+    it('the M10 kinds: narrative mode, coverage style, detection outcomes, retest baseline', () => {
+        expect(field('attack_narrative', 'mode')).toMatchObject({ kind: 'enum', options: ['graph', 'timeline', 'both'], default: 'graph' });
+        expect(field('attack_coverage', 'style')).toMatchObject({ kind: 'enum', options: ['table', 'heatmap'], label: 'Style' });
+        expect(field('detection_results', 'outcomes')).toMatchObject({ kind: 'multi', options: ['detected', 'partial', 'missed', 'not_assessed'] });
+        expect(field('retest_results', 'baseline')).toMatchObject({ kind: 'string', default: 'latest_issued', label: 'Compare with' });
+        expect(valueLabel('mode', 'both')).toBe('Graph and timeline');
+        expect(valueLabel('outcomes', 'missed')).toBe('Not detected');
+        expect(valueLabel('group_by', 'result')).toBe('Detection result');
     });
 
     it('array of enum → multi; "in order" descriptions make it ordered', () => {
@@ -185,7 +196,8 @@ describe('formats and groups', () => {
         const all = groups.flatMap(g => g.blocks.map(b => b.kind));
         expect(all.sort()).toEqual([...registry.map(b => b.kind), 'future_kind'].sort());
         expect(groups.at(-1)).toMatchObject({ label: 'Other' });
-        expect(groups.find(g => g.label === 'Findings')!.blocks.map(b => b.kind)).toEqual(['findings_summary', 'finding_details', 'attack_narrative']);
+        expect(groups.find(g => g.label === 'Findings')!.blocks.map(b => b.kind)).toEqual(['findings_summary', 'finding_details', 'retest_results']);
+        expect(groups.find(g => g.label === 'Attack and detection')!.blocks.map(b => b.kind)).toEqual(['attack_narrative', 'detection_results', 'attack_coverage']);
     });
 });
 

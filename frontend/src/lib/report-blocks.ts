@@ -29,7 +29,8 @@ export function missingFormats(block: Pick<ReportBlockKind, 'formats'>): string[
 const GROUPS: { label: string; kinds: string[] }[] = [
     { label: 'Front matter', kinds: ['cover', 'contents', 'key_facts', 'risk_overview'] },
     { label: 'Text', kinds: ['text', 'severity_definitions'] },
-    { label: 'Findings', kinds: ['findings_summary', 'finding_details', 'attack_narrative'] },
+    { label: 'Findings', kinds: ['findings_summary', 'finding_details', 'retest_results'] },
+    { label: 'Attack and detection', kinds: ['attack_narrative', 'detection_results', 'attack_coverage'] },
     { label: 'Engagement records', kinds: ['test_cases', 'cleanup', 'scope_assets', 'team', 'document_control'] },
 ];
 
@@ -141,7 +142,8 @@ function fieldFromProperty(key: string, raw: JsonSchema, root: JsonSchema): Fiel
     }
     if (typeIs(s, 'array')) {
         const items = deref(s.items, root);
-        const ordered = /in order/i.test(s.description ?? '');
+        // "Fields, in order" / "in the order they print": the order matters.
+        const ordered = /\bin (the )?order\b/i.test(s.description ?? '');
         if (items.enum) {
             return { ...base, kind: 'multi', options: items.enum.filter(v => typeof v === 'string') as string[], prefixes: [],
                 ordered, minItems: s.minItems, maxItems: s.maxItems };
@@ -199,6 +201,12 @@ const KEY_LABELS: Record<string, string> = {
     only_with_findings: 'Only assets with findings', show_scores: 'Score ranges', definitions: 'Own wording',
     show_role: 'Roles', show_email: 'E-mail addresses', show_history: 'Earlier versions', show_issuer: 'Who issued each',
     facts: 'Figures', figure: 'Figure', label: 'Caption', value: 'Value', depth: 'Depth', mode: 'Mode',
+    show_hash: 'File hash (SHA-256)', show_techniques: 'ATT&CK techniques', show_detection: 'Detection',
+    show_findings: 'Findings each step led to', show_not_executed: 'Test cases not run yet',
+    outcomes: 'Results listed', show_summary: 'Headline figures', show_executed_at: 'When each ran',
+    show_notes: 'Notes', style: 'Style', sources: 'Techniques from', show_names: 'Technique names',
+    show_refs: 'Findings and test cases', all_tactics: 'Every tactic', baseline: 'Compare with',
+    show_new: 'New findings', only_in_document: 'Only findings in this report',
 };
 
 function sentenceCase(s: string): string {
@@ -224,7 +232,10 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     layout: { page_each: 'Each finding on a new page', flow: 'One after another' },
     compact_from: { null: 'None', MEDIUM: 'Medium and below', LOW: 'Low and below', INFO: 'Info only' },
     evidence: { inline: 'Under each finding', appendix: 'In an appendix', none: 'Left out' },
-    group_by: { null: 'No grouping', severity: 'Severity', status: 'Status', category: 'Category', asset: 'Asset' },
+    group_by: {
+        null: 'No grouping', severity: 'Severity', status: 'Status', category: 'Category', asset: 'Asset',
+        result: 'Detection result', time: 'In the order they ran',
+    },
     columns: {
         ref: 'Ref', title: 'Title', severity: 'Severity', score: 'Score', status: 'Status', assets: 'Assets',
         category: 'Category', page: 'Page', name: 'Name', type: 'Type', identifier: 'Identifier', findings: 'Findings',
@@ -236,7 +247,11 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
         testcases: 'Test cases', testcases_executed: 'Test cases executed', attacks_succeeded: 'Attacks succeeded',
         attacks_blocked: 'Attacks blocked', detected: 'Detected', missed: 'Missed', custom: 'Custom value',
     },
-    mode: { graph: 'Attack graph' },
+    mode: { graph: 'Attack graph', timeline: 'Timeline', both: 'Graph and timeline' },
+    outcomes: { detected: 'Detected', partial: 'Partially detected', missed: 'Not detected', not_assessed: 'Not assessed' },
+    style: { table: 'Table', heatmap: 'Heat map' },
+    sources: { findings: 'Findings', testcases: 'Test cases' },
+    baseline: { latest_issued: 'Latest issued report' },
 };
 // Keys whose values (or map keys) are another key's values.
 const VALUE_ALIAS: Record<string, string> = { field_labels: 'fields', definitions: 'severities' };

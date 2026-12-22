@@ -161,8 +161,9 @@ export interface PreflightWarning {
     /** block_unsupported: a block the chosen format leaves out (section_id names it).
      *  unknown_variable: a text block's {{ … }} that is no report variable or
      *  has no value (left as typed). excluded_reference: a mention of a
-     *  finding or figure the report leaves out, or a ref to a left-out finding. */
-    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | 'too_large' | 'block_unsupported' | 'unknown_variable' | string;
+     *  finding or figure the report leaves out, or a ref to a left-out finding.
+     *  no_baseline: a retest results block with no issued report to compare with. */
+    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | 'too_large' | 'block_unsupported' | 'unknown_variable' | 'no_baseline' | string;
     message: string;
     finding_id?: string | null;
     section_id?: string | null;

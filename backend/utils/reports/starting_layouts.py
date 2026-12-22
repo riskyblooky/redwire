@@ -31,12 +31,17 @@ what an administrator did to it:
   emptied list is a choice).
 
 Blocks of a kind the registry doesn't know yet are left out when seeding
-and added by the repair once the kind exists: ``detection_results``,
-``attack_coverage`` and ``retest_results`` (phase 4, milestone M10) are
-already in the definitions below. The red team layout's attack narrative
-should switch to ``mode: timeline`` when M10 adds it; a repair can't change
-an existing block's options, so M10 does that with its own migration or
-leaves it to the administrator (``DEFERRED``).
+and added by the repair once the kind exists (``DEFERRED`` lists what is
+waiting; empty since M10 added ``detection_results``, ``attack_coverage``
+and ``retest_results``, which an install seeded before reaches by repair).
+
+A repair never changes an existing block's options, with one exception
+(``OPTION_UPGRADES``): when a later release changes what a seed block's
+option *defaulted to in the seed*, a block whose options are still exactly
+the old seed's gets the new ones, once (ledger key
+``<slug>/<key>@<name>``). A block whose options were edited is left
+alone. M10: the red team layout's attack narrative, seeded as the graph
+before the timeline existed, becomes ``mode: both``.
 """
 from __future__ import annotations
 
@@ -48,13 +53,14 @@ from sqlalchemy import select
 
 LEDGER_KIND = 'starting_layout_blocks'
 
-# What the seed would print but can't yet (M10): kind → what it waits for.
-DEFERRED = {
-    'detection_results': 'block kind (M10): red team',
-    'attack_coverage': 'block kind (M10): red team',
-    'retest_results': 'block kind (M10): retest letter',
-    'attack_narrative.mode=timeline': 'option (M10): red team, seeded as mode graph',
-}
+# What the seed would print but can't yet: kind → what it waits for.
+DEFERRED: dict = {}
+
+# (slug, block key, name, the options the seed used to store, the new ones):
+# a block still holding exactly the old seed options gets the new ones once.
+OPTION_UPGRADES = (
+    ('red-team', 'attack_narrative', 'mode=both', {'mode': 'graph'}, {'mode': 'both'}),
+)
 
 
 @dataclass(frozen=True)
@@ -216,8 +222,8 @@ STARTING_LAYOUTS: tuple = (
             _b('key_facts', 'key_facts', 'Key facts', {'facts': [
                 {'figure': 'testcases'}, {'figure': 'attacks_succeeded'}, {'figure': 'missed'},
                 {'figure': 'findings'}]}),
-            _b('attack_narrative', 'attack_narrative', 'Attack narrative', {'mode': 'graph'}, page_break=True),
-            # Phase 4 (M10): added by the repair once the kinds exist.
+            _b('attack_narrative', 'attack_narrative', 'Attack narrative', {'mode': 'both'}, page_break=True),
+            # Phase 4 (M10): an install seeded before M10 gets these by repair.
             _b('detection_results', 'detection_results', 'Detection results', page_break=True),
             _b('attack_coverage', 'attack_coverage', 'ATT&CK coverage', page_break=True),
             _b('findings_summary', 'findings_summary', 'Summary of findings', page_break=True),
@@ -232,8 +238,9 @@ STARTING_LAYOUTS: tuple = (
         'A letter giving each finding its status after a retest.',
         (
             _t('opening', 'Retest results', _RETEST_OPENING),
-            # Phase 4 (M10): added by the repair once the kind exists.
-            _b('retest_results', 'retest_results', 'Retest results'),
+            # Phase 4 (M10): an install seeded before M10 gets it by repair.
+            # Under the opening (titled "Retest results" itself): no heading of its own.
+            _b('retest_results', 'retest_results', 'Retest results', {'show_title': False}),
             _b('findings_summary', 'findings_summary', 'Findings and their status', {
                 'columns': ['ref', 'title', 'severity', 'status'], 'show_distribution': False,
                 'show_title': False}),
@@ -351,9 +358,10 @@ class SeedResult:
     created: list = field(default_factory=list)       # slugs
     added_blocks: list = field(default_factory=list)  # "<slug>/<key>"
     fixed_blocks: int = 0
+    upgraded_options: list = field(default_factory=list)  # "<slug>/<key>@<name>"
 
     def __bool__(self):
-        return bool(self.created or self.added_blocks or self.fixed_blocks)
+        return bool(self.created or self.added_blocks or self.fixed_blocks or self.upgraded_options)
 
     def summary(self) -> str:
         parts = []
@@ -363,6 +371,8 @@ class SeedResult:
             parts.append(f"+{len(self.added_blocks)} blocks ({', '.join(self.added_blocks)})")
         if self.fixed_blocks:
             parts.append(f'{self.fixed_blocks} blocks repaired')
+        if self.upgraded_options:
+            parts.append(f"options updated ({', '.join(self.upgraded_options)})")
         return '; '.join(parts)
 
 
@@ -401,6 +411,9 @@ async def ensure_starting_layouts(db) -> SeedResult:
                                                    **_row_fields(sb, library)))
                 n += 1
                 ledger.mark(f'{layout.slug}/{sb.key}')
+            for slug, key, name, _old, _new in OPTION_UPGRADES:
+                if slug == layout.slug:
+                    ledger.mark(f'{slug}/{key}@{name}')
             result.created.append(layout.slug)
             continue
 
@@ -450,6 +463,16 @@ async def ensure_starting_layouts(db) -> SeedResult:
         if changed:
             for i, r in enumerate(rows):
                 r.sort_order = i
+        for slug, key, name, old, new in OPTION_UPGRADES:
+            ukey = f'{slug}/{key}@{name}'
+            sb = next((b for b in layout.blocks if b.key == key), None)
+            if slug != layout.slug or sb is None or ledger.has(ukey):
+                continue
+            match = next((r for r in rows if _matches(r, sb, library)), None)
+            if match is not None and dict(match.options or {}) == old:
+                match.options = dict(new)
+                result.upgraded_options.append(ukey)
+            ledger.mark(ukey)
     await ledger.save()
     await db.flush()
     return result

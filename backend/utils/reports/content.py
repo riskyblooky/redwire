@@ -344,6 +344,9 @@ class CountedFinding:
     status_group: str         # open | progress | remediated | accepted
     status_label: str         # what the client reads
     level: Optional[str] = None
+    # Which finding it is, never printed: the retest comparison counts the
+    # findings new since its baseline (blocks/retest_results.py).
+    id: Optional[str] = None
 
 
 @dataclass
@@ -372,6 +375,11 @@ class TestcaseItem:
     # outcome (detected | partial | missed | not_assessed).
     detection: str = ''
     detection_outcome: str = 'not_assessed'
+    # The configured result's key, and when a result was first recorded
+    # (``TestCase.executed_at``, naive UTC; None: no result, or recorded
+    # before the time was kept).
+    detection_key: str = ''
+    executed_at: Any = None
 
     @property
     def status_label(self) -> str:
@@ -477,6 +485,10 @@ class ReportDocument:
     # status only (blocks/filters.py). None: derived from ``findings``.
     counted: Optional[list] = None
     count_only: bool = False
+    # The configured finding statuses and detection results the document
+    # was built with (blocks that group or compare by them).
+    finding_statuses: Any = None
+    detection_results: Any = None
 
     def shows(self, part: str) -> bool:
         """Whether the layout has a block of this structural kind (cover,
@@ -611,7 +623,7 @@ class ReportDocument:
 
 
 def counted_of(f: 'FindingItem') -> CountedFinding:
-    return CountedFinding(f.severity, f.status, f.status_group, f.status_label, f.mark.level)
+    return CountedFinding(f.severity, f.status, f.status_group, f.status_label, f.mark.level, id=f.id)
 
 
 _FINDING_FIELDS = [
@@ -759,7 +771,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             severity=_v(f.severity).upper(), status=_v(getattr(f, 'status', None)),
             status_group=finding_status_group(getattr(f, 'status', None), finding_statuses),
             status_label=finding_status_label(getattr(f, 'status', None), finding_statuses),
-            level=mk.of(f).level) for f in (findings or [])]
+            level=mk.of(f).level, id=getattr(f, 'id', None)) for f in (findings or [])]
         findings = []
     else:
         findings = [f for f in (findings or [])
@@ -854,7 +866,9 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
                       for x in (getattr(t, 'findings', None) or []) if x.id in f_ref],
             mark=mk.of(t),
             detection=dr.label(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY),
-            detection_outcome=dr.outcome(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY)))
+            detection_outcome=dr.outcome(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY),
+            detection_key=str(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY),
+            executed_at=getattr(t, 'executed_at', None)))
 
     c_items = []
     for ca in (cleanup_artifacts or []):
@@ -906,6 +920,12 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         # stays the engagement default (marking gate R7).
         if counted and any(b.kind in COUNT_BLOCKS or 'counts.' in (b.content or '') for b in b_items):
             levels += [c.level for c in counted]
+        # A retest comparison prints a line (number and status, never a
+        # title) for every finding of its baseline, in the document or not:
+        # those findings' marks count too (blocks/retest_results.py).
+        if any(b.kind == 'retest_results' for b in b_items):
+            levels += [mk.mark(r.get('classification_level'), r.get('classification_suffix')).level
+                       for r in ((extras or {}).get('retest') or {}).get('findings', {}).values()]
         top = engine.highest(levels)
         b = engine.banner(top) if top else None
         if b:
@@ -928,8 +948,13 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         reference=' '.join(str(getattr(theme, 'report_reference', None) or '').split()) if theme else '',
         version=' '.join(str(getattr(theme, 'report_version', None) or '').split()) if theme else '',
         theme=theme, client_row=client, raw_title=title, targets=targets,
-        record_kinds=(None if context_sections is None
-                      else {_LEGACY_KIND[sp.kind] for sp in ctx_specs if sp.kind in _LEGACY_KIND}),
-        counted=counted, count_only=count_only)
+        # The record kinds the document holds, for the serialised context:
+        # those of the layout's old-kind blocks, and test cases whenever a
+        # block brings them in (detection results, ATT&CK coverage, the
+        # narrative's timeline), so counts.testcases.* agree with them.
+        record_kinds=({_LEGACY_KIND[sp.kind] for sp in ctx_specs if sp.kind in _LEGACY_KIND}
+                      | ({'TESTCASES'} if 'testcases' in need else set())),
+        counted=counted, count_only=count_only,
+        finding_statuses=finding_statuses, detection_results=dr)
     doc.resolve_variables()
     return doc
