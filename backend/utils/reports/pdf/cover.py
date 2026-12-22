@@ -49,6 +49,9 @@ class CoverMixin:
         h_right  = _t(self.theme, 'header_right') or ' · '.join(
             p for p in (self.doc.reference, f'v{self.doc.version}' if self.doc.version[:1].isdigit()
                         else self.doc.version) if p)
+        # Report variables in a zone, as plain text (utils/reports/variables.py).
+        z = self.doc.resolve_plain
+        h_left, h_center, h_right = z(h_left), z(h_center), z(h_right)
         canvas.setFont(font_b, 8)
         canvas.setFillColor(colors.HexColor(muted))
         hl, hc, hr = _fit_zones(h_left, h_center, h_right, font_b, 8, W - 108)
@@ -71,6 +74,7 @@ class CoverMixin:
         f_left   = _t(self.theme, 'footer_left') or legacy_footer
         f_center = _t(self.theme, 'footer_center')
         f_right  = _t(self.theme, 'footer_right')
+        f_left, f_center, f_right = z(f_left), z(f_center), z(f_right)
         canvas.setFont(font, 8)
         canvas.setFillColor(colors.HexColor(muted))
         # Page number takes the right zone unless an explicit footer_right is set.
@@ -216,7 +220,7 @@ class CoverMixin:
         # from 34pt until it fits in three lines (then cut with an ellipsis),
         # centred on the line the single-line title sits on.
         box_w = W - 108
-        cover_title = _t(self.theme, 'cover_title') or 'Red Team Assessment Report'
+        cover_title = self.doc.title or _t(self.theme, 'cover_title') or 'Red Team Assessment Report'
         canvas.setFillColor(colors.white)
         lines, size = fit_lines(cover_title, font_b, (34, 30, 26, 22), box_w, 3)
         leading = size * 1.12
@@ -256,7 +260,7 @@ class CoverMixin:
             y_next = y_type - 9
 
         # ── Cover metadata (subtitle / reference / version) ─────────
-        cover_subtitle = _t(self.theme, 'cover_subtitle')
+        cover_subtitle = self.doc.subtitle
         if cover_subtitle:
             canvas.setFillColor(colors.HexColor('#94A3B8'))
             canvas.setFont(font, 11)

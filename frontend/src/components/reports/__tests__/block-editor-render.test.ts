@@ -3,6 +3,7 @@
 // list shows what a row should.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import registryJson from '@/lib/__tests__/fixtures/report-blocks.json';
 import type { ReportBlockKind } from '@/lib/hooks/use-report-blocks';
@@ -84,10 +85,12 @@ describe('BlockListEditor', () => {
         sec({ block_type: 'key_facts', title: 'At a glance', page_break_before: true }),
         sec({ block_type: 'finding_details', title: 'Findings', options: { severities: ['CRITICAL', 'HIGH'] }, classification_level: 'S', classification_suffix: 'NF' }),
     ];
-    const render = (props: Partial<Parameters<typeof BlockListEditor>[0]> = {}) => renderToStaticMarkup(createElement(BlockListEditor, {
-        sections, registry, onChange: () => {}, selectedId: null, onSelect: () => {}, canEdit: true,
-        renderText: () => null, ...props,
-    }));
+    // The text block's toolbar and library panel read queries (not fetched in a static render).
+    const render = (props: Partial<Parameters<typeof BlockListEditor>[0]> = {}) => renderToStaticMarkup(
+        createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BlockListEditor, {
+            sections, registry, onChange: () => {}, selectedId: null, onSelect: () => {}, canEdit: true,
+            renderText: () => null, ...props,
+        })));
 
     it('lists each block with its label, title, option summary and indicators, in order', () => {
         const html = render();
@@ -107,11 +110,31 @@ describe('BlockListEditor', () => {
         expect(html).toContain('data-testid="block-options-form"');
     });
 
-    it('a text block linked to a library item is read-only', () => {
+    it('a text block linked to a library item is read-only, with edit-in-library and detach', () => {
         const html = render({ sections: [sec({ localId: 't', content_ref_id: 'lib-123' })], selectedId: 't', renderText: () => 'EDITOR' });
         expect(html).toContain('Uses library item');
         expect(html).toContain('lib-123');
+        expect(html).toContain('Edit in library');
+        expect(html).toContain('href="/templates?tab=report-content&amp;item=lib-123"');
+        expect(html).toContain('Detach and edit here');
         expect(html).not.toContain('EDITOR');
+        expect(html).not.toContain('data-testid="text-block-toolbar"');
+    });
+
+    it('a text block of its own has the toolbar; mentions only with an engagement', () => {
+        const props = { sections: [sec({ localId: 't', content: 'Hello' })], selectedId: 't', renderText: () => 'EDITOR' };
+        const inLayout = render({ ...props, mentions: { engagementId: 'e1', layoutId: 'L' } });
+        expect(inLayout).toContain('data-testid="text-block-toolbar"');
+        expect(inLayout).toContain('Insert variable');
+        expect(inLayout).toContain('Mention finding');
+        expect(inLayout).toContain('Mention figure');
+        expect(inLayout).toContain('Insert from library');
+        expect(inLayout).toContain('EDITOR');
+        const inTemplate = render(props);
+        expect(inTemplate).toContain('Insert variable');
+        expect(inTemplate).not.toContain('Mention finding');
+        expect(inTemplate).toContain('mentions: in an engagement');
+        expect(render({ ...props, canEdit: false })).not.toContain('data-testid="text-block-toolbar"');
     });
 
     it('hides duplicate / remove without edit rights, and has an empty state', () => {

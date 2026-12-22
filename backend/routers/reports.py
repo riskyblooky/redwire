@@ -1,5 +1,5 @@
 import asyncio
-from fastapi import APIRouter, Depends, HTTPException, status, Response, UploadFile, File, Form
+from fastapi import APIRouter, Depends, HTTPException, status, Response, UploadFile, File, Form, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -80,6 +80,7 @@ from models.report_layout import ReportLayout, SectionType
 from models.report_theme import ReportTheme
 from models.marking_profile import MarkingProfile
 from schemas.report import ReportConfiguration, ReportFormat
+from schemas.report_content import MentionFigureResponse, MentionFindingResponse, MentionTargetsResponse
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm
 from models.permission import Permission
@@ -228,9 +229,21 @@ async def report_preflight(
     for f in included:
         included_counts[f.status] = included_counts.get(f.status, 0) + 1
 
+    # Text blocks with the text they print (a linked block: its library item's).
+    from types import SimpleNamespace
+    from models.report_content_item import ReportContentItem
+    specs = _blocks.specs(sections)
+    lib_ids = {sp.content_ref_id for sp in specs if sp.kind == "text" and sp.content_ref_id}
+    lib = {r.id: r.content or "" for r in (await db.execute(
+        select(ReportContentItem.id, ReportContentItem.content).where(ReportContentItem.id.in_(lib_ids))
+    )).all()} if lib_ids else {}
+    text_blocks = [SimpleNamespace(id=sp.section_id, title=sp.title,
+                                   content=lib.get(sp.content_ref_id, sp.content) if sp.content_ref_id else sp.content)
+                   for sp in specs if sp.kind == "text"]
+
     warnings = []
-    for s in sections:
-        if _v(s.section_type).upper() == "TEXT" and has_placeholder(s.content):
+    for s in text_blocks:
+        if has_placeholder(s.content):
             warnings.append(PreflightWarning(
                 kind="placeholder", section_id=s.id,
                 message=f"“{s.title or 'Untitled section'}” still has template placeholder text."))
@@ -255,11 +268,17 @@ async def report_preflight(
     # Images that won't load, mentions of left-out findings, possible secrets.
     from utils.report_preflight import content_warnings
     included_ids = {f.id for f in included}
+    # Figures the report prints: evidence images of included findings, when
+    # some finding details block prints evidence (content.finding_content_plan).
+    from utils.reports.content import finding_content_plan
+    plan = finding_content_plan(specs)
+    figures = {e.id for f in included for e in (f.evidence or [])
+               if plan["evidence"] and e.include_in_report and (e.mime_type or "").lower().startswith("image/")}
     warnings += [PreflightWarning(**w) for w in await content_warnings(
-        db, body.engagement_id,
-        [s for s in sections if _v(s.section_type).upper() == "TEXT"],
+        db, body.engagement_id, text_blocks,
         included, {f.id: finding_ref(numbers[f.id], width) for f in included},
-        [f for f in findings if f.id not in included_ids], storage=storage_service)]
+        [f for f in findings if f.id not in included_ids], storage=storage_service,
+        figures=figures, variable_values=await _preflight_variable_values(db, engagement))]
     # The new PDF engine has a memory ceiling: warn when this report is near it.
     from utils.reports.paged.engine import WEASYPRINT, forced_engine, resolve_engine
     engine_default = await resolve_engine(None, db)
@@ -283,6 +302,88 @@ async def report_preflight(
         numbers_new_first=finding_ref(new_numbers[0], width) if new_numbers else None,
         numbers_new_last=finding_ref(new_numbers[-1], width) if new_numbers else None,
         pdf_engine_default=engine_default, pdf_engine_forced=forced_engine() is not None)
+
+
+@router.get("/mention-targets", response_model=MentionTargetsResponse)
+async def report_mention_targets(
+    engagement_id: str = Query(..., max_length=64),
+    layout_id: Optional[str] = Query(None, max_length=64),
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """What a text block can mention (docs/report-engine-weasyprint.md 7.3):
+    the engagement's findings with the reference a report with this layout
+    prints (a frozen number once issued; None for a finding the layout or
+    its status leaves out), and the evidence images it prints as figures.
+    Needs finding_view on the engagement (figures: evidence_view too).
+    Without ``layout_id`` (a layout not saved yet) every reportable finding
+    counts as in."""
+    from auth.rbac import has_engagement_perm
+    from utils.reports import blocks as _blocks
+    from utils.reports.blocks.filters import admits_any
+    from utils.reports.content import (finding_content_plan, finding_ref, finding_numbers, finding_sort_key,
+                                       finding_status_group, ref_width, _v)
+    from utils.status_roles import finding_statuses as _load_statuses
+
+    engagement = await db.get(Engagement, engagement_id)
+    if not engagement:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
+    await require_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db,
+                                  action="view findings")
+    finding_filters, evidence_shown = None, True
+    if layout_id:
+        layout = (await db.execute(
+            select(ReportLayout).where(ReportLayout.id == layout_id, ReportLayout.engagement_id == engagement_id)
+            .options(selectinload(ReportLayout.sections)))).scalar_one_or_none()
+        if not layout:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                                detail="Report layout not found for this engagement")
+        specs = _blocks.specs(sorted(layout.sections, key=lambda x: x.sort_order))
+        finding_filters = _blocks.finding_block_options(specs)
+        evidence_shown = finding_content_plan(specs)["evidence"]
+    statuses = await _load_statuses(db)
+    findings = list((await db.execute(
+        select(Finding).where(Finding.engagement_id == engagement_id).options(selectinload(Finding.evidence))
+    )).scalars().all())
+    included = [f for f in findings if f.status not in statuses.excluded and (
+        finding_filters is None or admits_any(finding_filters, _v(f.severity).upper(),
+                                              finding_status_group(f.status, statuses)))]
+    included.sort(key=finding_sort_key)
+    numbers = finding_numbers(included, engagement.last_report_number)
+    width = ref_width(numbers.values())
+    refs = {f.id: finding_ref(numbers[f.id], width) for f in included}
+    rank = {f.id: i for i, f in enumerate(included)}
+    ordered = sorted(findings, key=lambda f: (f.id not in rank, rank.get(f.id, 0), (f.title or "").lower()))
+    out_findings = [MentionFindingResponse(id=f.id, title=f.title or "Untitled", severity=_v(f.severity).upper(),
+                                           ref=refs.get(f.id)) for f in ordered]
+    figures = []
+    if evidence_shown and await has_engagement_perm(current_user, engagement_id, Permission.EVIDENCE_VIEW, db):
+        for f in included:
+            for e in (f.evidence or []):
+                if e.include_in_report and (e.mime_type or "").lower().startswith("image/"):
+                    figures.append(MentionFigureResponse(
+                        id=e.id, finding_id=f.id, finding_ref=refs[f.id],
+                        caption=e.description or "", filename=e.original_filename or ""))
+    return MentionTargetsResponse(findings=out_findings, figures=figures)
+
+
+async def _preflight_variable_values(db: AsyncSession, engagement) -> dict:
+    """The report variables pre-flight can know before the report is built:
+    the engagement's and its client's (``word/context.serialize_report``'s
+    forms). The others (report reference, version, subtitle, marking) depend
+    on the theme and the generate request: not checked here."""
+    from models.client import Client
+    from utils.reports.word.context import _long_date, _title, clean
+    client = await db.get(Client, engagement.client_id) if engagement.client_id else None
+    vals = {
+        "engagement.name": clean(engagement.name), "engagement.client": clean(engagement.client_name),
+        "engagement.type": _title(engagement.engagement_type),
+        "engagement.start_date": _long_date(engagement.start_date),
+        "engagement.end_date": _long_date(engagement.end_date),
+        "client.name": clean(getattr(client, "name", None)) or clean(engagement.client_name),
+        "client.contact_name": clean(getattr(client, "contact_name", None)),
+    }
+    return {k: (v or None) for k, v in vals.items()}
 
 
 @router.post("/preview-block", response_model=BlockPreviewResponse)
@@ -653,6 +754,14 @@ async def _do_generate_report(
     # assets, team, issued reports, layout settings): every format gets it.
     from utils.reports.block_inputs import load_block_inputs
     block_inputs = await load_block_inputs(db, engagement, layout, sections)
+    if preview_sections is not None:
+        # A previewed block shows what the whole report holds: its finding
+        # numbers, counts and mention targets come from the layout (with the
+        # previewed version of the block in place of its saved one).
+        ids = {getattr(s, "id", None) for s in preview_sections} - {None}
+        block_inputs["context_sections"] = (
+            [s for s in sorted(layout.sections, key=lambda s: s.sort_order) if s.id not in ids]
+            + list(preview_sections))
 
     # Lifecycle hook — plugins react to a completed report (push it to a
     # document store, notify a channel...). Fired after the report has

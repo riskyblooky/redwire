@@ -380,10 +380,11 @@ def test_text_block_prints_the_library_items_text():
     assert doc.sections[0].content == "stale copy"
 
 
-def test_text_resolver_hook_applies_to_text_blocks():
-    doc = build_report_document(_engagement(), [_blk("text", "T", content="Hello {{ engagement.name }}")], [], [],
-                                text_resolver=lambda md: md.replace("{{ engagement.name }}", "Op"))
-    assert doc.sections[0].content == "Hello Op"
+def test_report_variables_fill_text_blocks():
+    eng = _engagement()
+    doc = build_report_document(eng, [_blk("text", "T", content="Hello {{ engagement.name }}")], [], [])
+    assert doc.sections[0].content == f"Hello {eng.name}"
+    assert [b.content for b in doc.blocks if b.kind == "text"] == [doc.sections[0].content]
 
 
 def test_legacy_in_memory_list_reads_as_the_migrated_layout():

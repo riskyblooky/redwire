@@ -391,11 +391,14 @@ class BlockItem:
     spec: Any                 # blocks.BlockSpec
     kind: str                 # registry kind (text, finding_details, ...)
     title: str
-    content: str              # markdown: the block's own, or its library item's
+    content: str              # markdown: the block's own, or its library item's (variables filled in)
     options: dict             # resolved (defaults filled in)
     heading_mark: Mark
     mark: Mark
     page_break_before: bool
+    # The text as typed (mentions already current), before variables.
+    raw: str = ''
+    section: Any = None       # the SectionBlock the old formats print it as
 
     @property
     def section_id(self):
@@ -430,6 +433,20 @@ class ReportDocument:
     parts: set = field(default_factory=set)
     layout_settings: dict = field(default_factory=dict)
     extras: dict = field(default_factory=dict)
+    # Variables (utils/reports/variables.py): the theme and the linked client
+    # row their values come from, the title as typed, the values in use, and
+    # what could not be filled in ({where, section_id, unknown, unavailable}).
+    theme: Any = None
+    client_row: Any = None
+    raw_title: str = ''
+    subtitle: str = ''
+    variable_values: dict = field(default_factory=dict)
+    variable_issues: list = field(default_factory=list)
+    # What mentions can point at (utils/reports/xrefs.Targets).
+    targets: Any = None
+    # The block preview: the record kinds (FINDINGS, TESTCASES…) the whole
+    # layout has, for counts; None: those of ``sections``.
+    record_kinds: Any = None
 
     def shows(self, part: str) -> bool:
         """Whether the layout has a block of this structural kind (cover,
@@ -453,6 +470,57 @@ class ReportDocument:
             self.reference = reference
         if version:
             self.version = version
+        if reference or version:
+            self.resolve_variables()
+
+    # ── variables in text (docs/report-engine-weasyprint.md 9.4) ──────────
+
+    def resolve_variables(self) -> None:
+        """Fill the report variables into the title, the cover subtitle and
+        every text block, from what the document holds now. Called when the
+        document is built and again when the report's reference / version
+        are set. A token with no value, or an unknown one, is left as typed
+        and recorded in ``variable_issues``."""
+        from utils.reports import variables as _vars
+        from utils.reports.word.context import serialize_report
+        self.title = self.raw_title
+        self.subtitle = ''
+        ctx = serialize_report(self, theme=self.theme, client=self.client_row)
+        values = _vars.values_from_context(ctx)
+        issues: list = []
+
+        def note(where, section_id, r):
+            if r.unknown or r.unavailable:
+                issues.append({'where': where, 'section_id': section_id,
+                               'unknown': list(r.unknown), 'unavailable': list(r.unavailable)})
+
+        r = _vars.resolve(self.raw_title, values, rich=False)
+        note('the cover title', None, r)
+        self.title = r.text or self.raw_title
+        values['report.title'] = self.title or None
+        raw_sub = str(getattr(self.theme, 'cover_subtitle', None) or '') if self.theme is not None else ''
+        r = _vars.resolve(raw_sub, values, rich=False)
+        note('the cover subtitle', None, r)
+        self.subtitle = r.text or ''
+        values['report.subtitle'] = self.subtitle or None
+        for b in self.blocks:
+            if b.kind != 'text':
+                continue
+            r = _vars.resolve(b.raw, values, rich=True)
+            note(f'“{b.title or "Text"}”', b.section_id, r)
+            b.content = r.text or ''
+            if b.section is not None:
+                b.section.content = b.content
+        self.variable_values = values
+        self.variable_issues = issues
+
+    def resolve_plain(self, text) -> str:
+        """Plain text from the theme (a header / footer zone) with the
+        report variables filled in; what could not be is left as typed."""
+        if not text:
+            return text or ''
+        from utils.reports import variables as _vars
+        return _vars.resolve(str(text), self.variable_values or {}, rich=False).text or ''
 
     @property
     def banner_level(self) -> Optional[str]:
@@ -604,14 +672,24 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
                           theme=None, marking_profile=None, finding_custom_fields=None,
                           default_title='Red Team Assessment Report',
                           finding_statuses=None, detection_results=None, content_items=None,
-                          extras=None, layout_settings=None, text_resolver=None) -> ReportDocument:
+                          extras=None, layout_settings=None, client=None,
+                          context_sections=None) -> ReportDocument:
     """``sections``: the layout's section rows (blocks), or an old in-memory
     section list without block types (expanded as the migration expands
     stored layouts). ``content_items``: library item id → markdown, for text
     blocks that link one. ``extras``: records blocks need beyond the three
-    lists (``assets``, ``team``, ``reports``). ``text_resolver``: applied to
-    every text block's markdown (the variables hook, M8); None leaves text
-    as typed."""
+    lists (``assets``, ``team``, ``reports``). ``client``: the engagement's
+    linked client row (``client.*`` variables). ``context_sections`` (the
+    block preview): the whole layout, which decides what the report holds
+    (findings, their numbers, counts, mention targets) while ``sections``
+    are the blocks printed.
+
+    Text the report prints is made current here: finding and figure
+    mentions get their labels in this report (``xrefs.py``) in text blocks
+    and in finding / test case / cleanup fields, and the report variables
+    are filled into text blocks, the title and the subtitle
+    (``ReportDocument.resolve_variables``)."""
+    from utils.reports import xrefs as _xrefs
     from utils.reports import blocks as _blocks
     from utils.reports.blocks.filters import admits_any
 
@@ -624,8 +702,9 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     # counts, the banner, or a test case's linked findings), and a finding is
     # in only if some finding block's filters admit it (the disclosure rule).
     block_specs = _blocks.specs(sections)
-    need = _blocks.needs(block_specs)
-    finding_filters = _blocks.finding_block_options(block_specs)
+    ctx_specs = block_specs if context_sections is None else _blocks.specs(context_sections)
+    need = _blocks.needs(ctx_specs)
+    finding_filters = _blocks.finding_block_options(ctx_specs)
     if not finding_filters:
         findings = []
     else:
@@ -636,7 +715,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         testcases = []
     if 'cleanup' not in need:
         cleanup_artifacts = []
-    plan = finding_content_plan(block_specs)
+    plan = finding_content_plan(ctx_specs)
     finding_fields = [(k, plan['labels'].get(k, lbl)) for k, lbl in _FINDING_FIELDS if k in plan['fields']]
 
     # Findings in a stable order (finding_sort_key), so F-numbers don't move
@@ -676,6 +755,14 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             custom_field_keys=[k for _l, _v2, k in cf_rows],
             evidence=evidence, mark=fmark))
     f_ref = {f.id: f.ref for f in f_items}
+    targets = _xrefs.Targets.of(f_items)
+
+    def _current(fields):
+        for fld in fields:
+            fld.markdown = _xrefs.normalise(fld.markdown, targets)
+        return fields
+    for f in f_items:
+        _current(f.fields)
 
     # Test cases as a tree: siblings by (category, title), depth-first.
     testcases = list(testcases or [])
@@ -705,7 +792,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             src=t, id=t.id, ref=t_ref[t.id], number=num, depth=depth,
             parent_ref=t_ref.get(parent), title=t.title or 'Untitled',
             category=_v(t.category) if t.category else '', status=testcase_status(t),
-            fields=_fields(t, _TESTCASE_FIELDS),
+            fields=_current(_fields(t, _TESTCASE_FIELDS)),
             assets=[a.name for a in (getattr(t, 'assets', None) or [])],
             # Only findings this report includes: a test case must not carry
             # the title of a finding the layout or the selection left out.
@@ -720,7 +807,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         c_items.append(CleanupItem(
             src=ca, id=getattr(ca, 'id', None), title=ca.title or 'Artifact',
             artifact_type=_title_case(ca.artifact_type), status=_title_case(ca.status) or 'Pending',
-            location=ca.location or '', fields=_fields(ca, _CLEANUP_FIELDS),
+            location=ca.location or '', fields=_current(_fields(ca, _CLEANUP_FIELDS)),
             assets=[a.name for a in (getattr(ca, 'assets', None) or [])],
             finding_refs=[f_ref[x.id] for x in (getattr(ca, 'findings', None) or []) if x.id in f_ref],
             mark=mk.of(ca)))
@@ -733,11 +820,11 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         content = sp.content or ''
         if sp.kind == 'text' and sp.content_ref_id and content_items and sp.content_ref_id in content_items:
             content = content_items[sp.content_ref_id] or ''
-        if sp.kind == 'text' and text_resolver is not None and content:
-            content = text_resolver(content)
+        if sp.kind == 'text':
+            content = _xrefs.normalise(content, targets) or ''
         item = BlockItem(spec=sp, kind=sp.kind, title=sp.title or '', content=content, options=sp.options,
                          heading_mark=smark if explicit else structural, mark=smark,
-                         page_break_before=bool(sp.page_break_before))
+                         page_break_before=bool(sp.page_break_before), raw=content)
         b_items.append(item)
         legacy_kind = _LEGACY_KIND.get(sp.kind)
         if legacy_kind is None or (legacy_kind == 'FINDINGS' and any(x.kind == 'FINDINGS' for x in s_items)):
@@ -745,6 +832,8 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         s_items.append(SectionBlock(
             src=sp.src, kind=legacy_kind, title=item.title, content=content if legacy_kind == 'TEXT' else '',
             heading_mark=item.heading_mark, mark=smark, page_break_before=item.page_break_before))
+        if legacy_kind == 'TEXT':
+            item.section = s_items[-1]
 
     # Banner: the high-water mark of every portion in the document.
     banner = None
@@ -766,7 +855,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         counts[f.severity] = counts.get(f.severity, 0) + 1
 
     title = (getattr(theme, 'cover_title', None) if theme else None) or default_title
-    return ReportDocument(
+    doc = ReportDocument(
         engagement=engagement, title=title, client=getattr(engagement, 'client_name', None) or '',
         engagement_name=getattr(engagement, 'name', None) or '', generated_on=utcnow().date(),
         marking=engine, sections=s_items, findings=f_items, testcases=t_items, cleanup=c_items,
@@ -776,4 +865,9 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         layout_settings=dict(layout_settings or {}), extras=dict(extras or {}),
         # Deprecated on the theme (set per report now): the fallback.
         reference=' '.join(str(getattr(theme, 'report_reference', None) or '').split()) if theme else '',
-        version=' '.join(str(getattr(theme, 'report_version', None) or '').split()) if theme else '')
+        version=' '.join(str(getattr(theme, 'report_version', None) or '').split()) if theme else '',
+        theme=theme, client_row=client, raw_title=title, targets=targets,
+        record_kinds=(None if context_sections is None
+                      else {_LEGACY_KIND[sp.kind] for sp in ctx_specs if sp.kind in _LEGACY_KIND}))
+    doc.resolve_variables()
+    return doc

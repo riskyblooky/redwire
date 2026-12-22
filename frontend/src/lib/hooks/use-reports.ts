@@ -158,8 +158,11 @@ export interface PreflightStatusCount {
 }
 
 export interface PreflightWarning {
-    /** block_unsupported: a block the chosen format leaves out (section_id names it). */
-    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | 'too_large' | 'block_unsupported' | string;
+    /** block_unsupported: a block the chosen format leaves out (section_id names it).
+     *  unknown_variable: a text block's {{ … }} that is no report variable or
+     *  has no value (left as typed). excluded_reference: a mention of a
+     *  finding or figure the report leaves out, or a ref to a left-out finding. */
+    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | 'too_large' | 'block_unsupported' | 'unknown_variable' | string;
     message: string;
     finding_id?: string | null;
     section_id?: string | null;
@@ -219,5 +222,48 @@ export function useReportPreflight(engagementId: string, layoutId: string | null
         staleTime: 30_000,
     });
     useLiveInvalidate({ types: ['finding', 'evidence', 'report_layout'], keys: [[PREFLIGHT_KEY, engagementId]], enabled: on });
+    return query;
+}
+
+
+// ── Mentions (docs/report-engine-weasyprint.md 7.3) ──
+
+export interface MentionFinding {
+    id: string;
+    title: string;
+    severity: string;
+    /** The reference the report prints (frozen once issued); null when the
+     *  layout leaves the finding out. */
+    ref: string | null;
+}
+
+export interface MentionFigure {
+    /** The evidence id. */
+    id: string;
+    finding_id: string;
+    finding_ref: string;
+    caption: string;
+    filename: string;
+}
+
+export interface MentionTargets {
+    findings: MentionFinding[];
+    figures: MentionFigure[];
+}
+
+/** What a text block can mention: the engagement's findings with the number
+ *  a report from this layout prints, and the evidence images it prints as
+ *  figures (GET /reports/mention-targets). */
+export function useMentionTargets(engagementId: string | null | undefined, layoutId?: string | null, enabled = true) {
+    const on = !!engagementId && enabled;
+    const query = useQuery({
+        queryKey: ['report-mention-targets', engagementId, layoutId ?? null],
+        queryFn: async () => (await api.get<MentionTargets>('/reports/mention-targets', {
+            params: { engagement_id: engagementId, layout_id: layoutId || undefined },
+        })).data,
+        enabled: on,
+        staleTime: 30_000,
+    });
+    useLiveInvalidate({ types: ['finding', 'evidence', 'report_layout'], keys: [['report-mention-targets', engagementId]], enabled: on });
     return query;
 }

@@ -3,8 +3,11 @@
 Text maintained once (methodology, disclaimers, severity definitions, the
 legal paragraph) that text blocks link to (``report_sections.content_ref_id``,
 ``ON DELETE SET NULL``): a linked block prints the item's current text at
-generation. The table and the render path exist from M7; the library's API
-and page, the seeded system items and copy-on-delete are M8.
+generation. API: ``routers/report_content.py`` (read: any user; write:
+``manage_report_layout_templates``). Deleting an item first copies its text
+into every block that links it (layouts and layout templates), so no layout
+loses content. System items (``is_system``) are seeded by ``slug``
+(``seed_defaults.py``): editable by managers, not deletable.
 """
 import uuid
 
@@ -22,3 +25,6 @@ class ReportContentItem(Base, AuditMixin):
     content = Column(Text, nullable=False, default="", server_default="")   # markdown
     tags = Column(JSON, nullable=True)
     is_system = Column(Boolean, nullable=False, default=False, server_default="false")
+    # Seeded system items are found by slug (renaming one is fine); null for
+    # the items users make. Not writable through the API.
+    slug = Column(String(60), nullable=True, unique=True)

@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { QueryError } from '@/components/ui/query-error';
 import type { EditorChangeMeta } from '@/components/ui/tiptap-editor';
+import type { Editor } from '@tiptap/core';
 import { PresenceIndicator } from '@/components/collaboration/presence-indicator';
 import { EntityClassificationField } from '@/components/marking/entity-classification-field';
 import { AnnotationSurface } from '@/components/discussions/annotation-surface';
@@ -145,8 +146,10 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
 
     // Text body. Once saved it's an annotation editor (select text → review
     // comment; live co-editing, edits save themselves); before that a plain editor.
-    const renderText = (s: LocalSection, setContent: (c: string, meta?: { silent?: boolean }) => void) => s.id ? (
+    const renderText = (s: LocalSection, setContent: (c: string, meta?: { silent?: boolean }) => void,
+        onEditorReady: (ed: Editor) => void) => s.id && !editor.savedLinked(s) ? (
         <AnnotationSurface
+            onEditorReady={onEditorReady}
             key={s.id}
             collaborative
             ref={(h) => {
@@ -168,8 +171,12 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
     ) : (
         <>
             <TiptapEditor value={s.content} onChange={val => setContent(val)} placeholder="Write your section content here…"
-                minHeight="250px" disabled={!canEdit} engagementId={engagementId} fieldContext={fieldContext(s)} />
-            <p className="text-[11px] text-muted-foreground">Save the layout to enable review comments on this block.</p>
+                minHeight="250px" disabled={!canEdit} engagementId={engagementId} fieldContext={fieldContext(s)}
+                onEditorReady={onEditorReady} />
+            <p className="text-[11px] text-muted-foreground">
+                {s.id ? 'Detached from the library: save the layout to edit this block live with others and add review comments.'
+                    : 'Save the layout to enable review comments on this block.'}
+            </p>
         </>
     );
 
@@ -309,6 +316,7 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
                                 label="Classification Marking" onChange={set} />
                         ) : undefined}
                         renderText={renderText}
+                        mentions={{ engagementId, layoutId: editor.selectedLayoutId }}
                         renderExtras={renderExtras}
                         rowBadges={rowBadges}
                         headerActions={canEdit ? (

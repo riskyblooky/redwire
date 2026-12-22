@@ -21,6 +21,9 @@ def _markdown_from_html(html: str) -> str:
     literal "<file>" in code isn't taken for a tag."""
     if not html:
         return ""
+    # Finding / figure mentions print their label (utils/reports/xrefs.py).
+    from utils.reports.xrefs import to_text
+    html = to_text(html)
     parts = _CODE_RE.split(html)
     return ''.join(p if i % 2 else _html_segment_to_markdown(p)
                    for i, p in enumerate(parts)).strip()

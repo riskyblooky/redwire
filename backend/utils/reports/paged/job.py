@@ -116,10 +116,13 @@ def _zones(theme, doc: ReportDocument) -> dict:
     # With marking on, the classification lives in the banner: the legacy
     # footer_text ("CONFIDENTIAL") would be a second, conflicting marking.
     legacy_footer = None if (doc.marking and doc.banner) else _t(theme, 'footer_text')
+    # Report variables in a zone ({{ report.ref }}, {{ engagement.name }})
+    # are filled in as plain text (utils/reports/variables.py).
+    z = doc.resolve_plain
     return {
-        'hl': str(h_left or ''), 'hc': str(_t(theme, 'header_center') or ''), 'hr': str(h_right or ''),
-        'fl': str(_t(theme, 'footer_left') or legacy_footer or ''),
-        'fc': str(_t(theme, 'footer_center') or ''), 'fr': str(_t(theme, 'footer_right') or ''),
+        'hl': z(str(h_left or '')), 'hc': z(str(_t(theme, 'header_center') or '')), 'hr': z(str(h_right or '')),
+        'fl': z(str(_t(theme, 'footer_left') or legacy_footer or '')),
+        'fc': z(str(_t(theme, 'footer_center') or '')), 'fr': z(str(_t(theme, 'footer_right') or '')),
     }
 
 
@@ -294,6 +297,14 @@ def build_job(gen, directory: str) -> dict:
         'mark_ranks': {str(abbr): int(m._rank(abbr)) for abbr, _f, _b, _g in m.legend_entries()} if m else {},
         'blocks': blocks,
         'finding_anchors': anchors,
+        # What finding and figure mentions point at (view._Xrefs): finding id
+        # → its reference, evidence id → its staged image key and its label
+        # where it is not printed. Ids stay in the job; the PDF gets anchors.
+        'xref': {
+            'findings': dict(doc.targets.findings) if doc.targets else {},
+            'figures': {eid: {'key': {str(k).lower(): v for k, v in ev_keys.items()}.get(eid), 'label': label}
+                        for eid, label in (doc.targets.figures.items() if doc.targets else ())},
+        },
         'layout': {'number_headings': bool((doc.layout_settings or {}).get('number_headings'))},
         'limit_items': getattr(gen, 'limit_items', None),
         'theme': {
@@ -309,7 +320,7 @@ def build_job(gen, directory: str) -> dict:
             'logo_scale': max(25, min(300, logo_scale)),
         },
         'cover': {
-            'title': doc.title, 'subtitle': str(_t(theme, 'cover_subtitle') or ''),
+            'title': doc.title, 'subtitle': doc.subtitle,
             'engagement': doc.engagement_name, 'client': doc.client,
             'type': str(eng_type or '').replace('_', ' ').upper(),
             'reference': doc.reference, 'version': doc.version,

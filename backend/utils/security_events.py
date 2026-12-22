@@ -123,7 +123,7 @@ _AUDITED_WRITE = _re.compile(
     # runbook libraries, report themes / layout templates, skill catalogue.
     r"|clients(/|$)|infra/|intel/|automations(/|$)|tags(/|$)|dashboard/widgets(/|$)"
     r"|finding-templates(/|$)|testcase-templates(/|$)|runbooks(/|$)"
-    r"|report-themes(/|$)|report-layout-templates(/|$)|report-docx-templates(/|$)"
+    r"|report-themes(/|$)|report-layout-templates(/|$)|report-docx-templates(/|$)|report-content(/|$)"
     # Template import (the preview is a read, below), site-wide settings
     # outside /admin: AI prompts, page reminders, configurable statuses and
     # the template review workflow, and the shared stats pages.

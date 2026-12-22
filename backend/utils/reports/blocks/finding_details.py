@@ -109,7 +109,7 @@ def _evidence(v, f: dict) -> list:
                 'caption_mark': 'CAPTION' in v.image_anchors, 'show_filename': v.show_filenames}
         key = (e.get('image') or {}).get('$image') if e['is_image'] else None
         if key and key in v.assets:
-            n = v.figures.next()
+            n = v.figures.next(key)
             ea, eb = strips(emark, v.image_anchors)
             labels: list = []
             if v.stamp_images and emark['token']:

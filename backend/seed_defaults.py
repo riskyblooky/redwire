@@ -10,6 +10,7 @@ operator running `docker compose -f docker-compose.dev.yml up` for the first tim
   - skill taxonomy (categories + skills)
   - one default report theme
   - one default report layout template
+  - the report content library's system items
   - finding templates + testcase templates
 
 The function `seed_all_defaults()` is invoked from main.py's lifespan
@@ -480,6 +481,88 @@ async def seed_default_report_layout() -> bool:
     return True
 
 
+# ── Report content library (docs/report-engine-weasyprint.md 9.5) ───────
+
+def _severity_definitions_md() -> str:
+    """The severity table as the default scoring model defines it (CVSS 3.1
+    ranges), worded as the severity definitions block's defaults."""
+    from utils.reports.blocks.severity_definitions import DEFINITIONS, SCORE_RANGES
+    rows = "\n".join(
+        f"| {'Informational' if s == 'INFO' else s.title()} | {SCORE_RANGES[s]} | {DEFINITIONS[s]} |"
+        for s in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"))
+    return ("Each finding is rated by its CVSS 3.1 base score, which places it in one of five severities.\n\n"
+            "| Severity | CVSS 3.1 score | What it means |\n| --- | --- | --- |\n" + rows)
+
+
+# (slug, name, description, tags, content). Found by slug, so a manager may
+# rename or rewrite one and the next start leaves it alone.
+SYSTEM_CONTENT_ITEMS = [
+    ("severity-definitions", "Severity definitions",
+     "What each severity means, with the CVSS 3.1 score ranges of the default scoring model.",
+     ["severity", "method"], _severity_definitions_md),
+    ("methodology", "Methodology (starter)",
+     "A starting point for the scope and method section. Edit it to describe how your team works.",
+     ["method"],
+     lambda: (
+         "{{ engagement.client }} engaged the assessment team to carry out a {{ engagement.type }} assessment "
+         "between {{ engagement.start_date }} and {{ engagement.end_date }}.\n\n"
+         "The assessment followed these phases:\n\n"
+         "1. **Planning and scoping**: agreeing objectives, targets, rules of engagement and contacts.\n"
+         "2. **Reconnaissance**: gathering information about the targets from open sources and active "
+         "discovery.\n"
+         "3. **Vulnerability discovery**: automated scanning and manual testing for weaknesses.\n"
+         "4. **Exploitation**: confirming weaknesses by exploiting them safely, within the agreed rules.\n"
+         "5. **Post-exploitation**: assessing what an attacker could reach from each foothold.\n"
+         "6. **Reporting**: recording each finding with its evidence, rating and recommended fix.\n\n"
+         "Each finding was rated by its severity; the severity definitions explain the ratings.")),
+    ("limitations", "Limitations",
+     "The usual limits of a time-boxed assessment.",
+     ["legal"],
+     lambda: (
+         "This assessment was carried out over a limited period, against the targets in scope, and reflects "
+         "their state at that time. It cannot show that no other weaknesses exist: systems change, new "
+         "vulnerabilities are found, and an attacker is not bound by the time, scope or rules of engagement "
+         "this assessment observed. Findings should be read as a sample of the risks present, and the "
+         "recommendations applied across similar systems, not only those named.")),
+    ("confidentiality-notice", "Confidentiality notice",
+     "Who may read the report and how it must be handled.",
+     ["legal"],
+     lambda: (
+         "This document contains confidential information about the security of {{ client.name }}'s systems. "
+         "It is intended only for the people {{ client.name }} authorises to receive it. Do not copy, "
+         "distribute or disclose it, in whole or in part, without {{ client.name }}'s written permission. "
+         "If you have received it in error, notify the sender and delete every copy.")),
+]
+
+
+async def add_report_content_items(db) -> int:
+    """Add the system library items whose slug is missing (flushed, not
+    committed). Idempotent: an item already there, edited or renamed, is
+    left as it is; system items cannot be deleted, so none comes back
+    against an administrator's wishes."""
+    from models.report_content_item import ReportContentItem
+    have = set((await db.execute(
+        select(ReportContentItem.slug).where(ReportContentItem.slug.is_not(None)))).scalars().all())
+    added = 0
+    for slug, name, description, tags, content in SYSTEM_CONTENT_ITEMS:
+        if slug in have:
+            continue
+        db.add(ReportContentItem(id=str(uuid.uuid4()), slug=slug, name=name, description=description,
+                                 tags=list(tags), content=content(), is_system=True))
+        added += 1
+    if added:
+        await db.flush()
+    return added
+
+
+async def seed_report_content_items() -> int:
+    async with AsyncSessionLocal() as db:
+        added = await add_report_content_items(db)
+        if added:
+            await db.commit()
+        return added
+
+
 # ── Finding + testcase templates ────────────────────────────────────
 
 async def _admin_id(db) -> str | None:
@@ -576,6 +659,7 @@ async def seed_all_defaults():
                lambda r: r[0] and f"+{r[0]} categories, +{r[1]} skills")
     await _run("report theme", seed_default_report_theme, lambda ok: ok and "+1 (RedWire Default)")
     await _run("report layout", seed_default_report_layout, lambda ok: ok and f"+1 ({_DEFAULT_LAYOUT_NAME})")
+    await _run("report content library", seed_report_content_items, lambda n: n and f"+{n}")
     await _run("finding templates", seed_finding_templates, lambda n: n and f"+{n}")
     await _run("testcase templates", seed_testcase_templates, lambda n: n and f"+{n}")
     await _run("system widgets", seed_system_widgets, lambda n: n and f"+{n}")

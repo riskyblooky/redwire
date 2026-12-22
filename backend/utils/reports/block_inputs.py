@@ -2,7 +2,8 @@
 cases and cleanup artifacts every generator already takes
 (docs/report-engine-weasyprint.md 9.2): the content library items its text
 blocks link, the engagement's assets (scope_assets), its team (team), its
-issued reports (document_control) and the layout's settings.
+issued reports (document_control), the layout's settings and the linked
+client (the ``client.*`` variables in report text).
 
 Loaded only for the blocks the layout has, then passed to every generator
 as ``block_inputs`` (keyword arguments of ``build_report_document``).
@@ -63,5 +64,12 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
             'label': r[3] or '', 'issuer': r[4] or r[5] or '',
         } for r in rows]
 
+    # The linked client, for the client.* variables in report text
+    # (utils/reports/variables.py).
+    client = None
+    if getattr(engagement, 'client_id', None):
+        from models.client import Client
+        client = await db.get(Client, engagement.client_id)
+
     return {'content_items': content_items, 'extras': extras,
-            'layout_settings': dict(getattr(layout, 'settings', None) or {})}
+            'layout_settings': dict(getattr(layout, 'settings', None) or {}), 'client': client}

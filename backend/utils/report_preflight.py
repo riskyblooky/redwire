@@ -6,7 +6,12 @@ read the text the report will print:
   from outside RedWire (reports embed only uploaded images), and evidence
   marked for the report whose file is missing;
 - mentions of findings the report leaves out: a permanent number ("F07")
-  that belongs to an excluded finding, or a link to one (``/findings/<id>``);
+  that belongs to an excluded finding, a link to one (``/findings/<id>``),
+  or a finding / figure mention (``rw:finding/<id>``, ``rw:figure/<id>``,
+  ``utils/reports/xrefs.py``) of something the report does not hold, which
+  prints "[finding not in this report]";
+- report variables in text blocks that are unknown or have no value
+  (``unknown_variable``): they are left as typed;
 - possible unredacted secrets (private keys, AWS access keys, JWTs,
   ``password=...``). Warn only, and never echo the secret: the message shows
   a masked prefix.
@@ -114,18 +119,26 @@ class _Text:
 
 
 async def content_warnings(db: AsyncSession, engagement_id: str, text_sections, included, refs: dict,
-                           excluded: Iterable, storage=None) -> list[dict]:
+                           excluded: Iterable, storage=None, *, figures: Optional[set] = None,
+                           variable_values: Optional[dict] = None) -> list[dict]:
     """Warnings (PreflightWarning fields) for the text the report prints.
 
-    ``text_sections``: the layout's TEXT sections; ``included``: the findings
-    in the report (evidence loaded), ``refs`` their {id: "F03"};
-    ``excluded``: the engagement's other findings."""
+    ``text_sections``: the layout's text blocks, as objects with ``id``,
+    ``title`` and ``content`` (a linked block carrying its library item's
+    text); ``included``: the findings in the report (evidence loaded),
+    ``refs`` their {id: "F03"}; ``excluded``: the engagement's other
+    findings. ``figures``: the evidence ids the report prints as figures
+    (None: every image of an included finding marked for the report).
+    ``variable_values``: the report variables known now (``variables.issues``)."""
     from models.markdown_image import MarkdownImage
+    from utils.reports import variables as _vars
+    from utils.reports import xrefs as _xrefs
 
     texts: list[_Text] = []
     for s in text_sections:
         name = f'“{s.title or "Untitled section"}”'
         texts.append(_Text(s.content, 'Text', name, section_id=s.id))
+    block_texts = list(texts)
     evidence = []
     for f in included:
         name = f'{refs[f.id]} {f.title or "Untitled"}'
@@ -197,6 +210,27 @@ async def content_warnings(db: AsyncSession, engagement_id: str, text_sections, 
     excluded = list(excluded)
     by_number = {f.report_number: f for f in excluded if getattr(f, 'report_number', None)}
     by_id = {str(f.id).lower(): f for f in excluded}
+    included_ids = {str(f.id).lower() for f in included}
+    if figures is None:
+        figures = {e.id for f in included for e in (f.evidence or [])
+                   if e.include_in_report and (e.mime_type or '').lower().startswith('image/')}
+    figure_ids = {str(x).lower() for x in figures}
+    for t in texts:
+        seen_m = set()
+        for kind, tid in _xrefs.mentions(t.text):
+            if (kind, tid) in seen_m:
+                continue
+            seen_m.add((kind, tid))
+            if kind == 'finding' and tid not in included_ids:
+                f = by_id.get(tid)
+                what = f'“{f.title or "Untitled"}”' if f is not None else 'a finding'
+                warn('excluded_reference', t,
+                     f'{t.where}: {t.field} mentions {what}, which this report leaves out; '
+                     f'it prints “{_xrefs.EXCLUDED["finding"]}”.')
+            elif kind == 'figure' and tid not in figure_ids:
+                warn('excluded_reference', t,
+                     f'{t.where}: {t.field} mentions a figure this report does not print; '
+                     f'it prints “{_xrefs.EXCLUDED["figure"]}”.')
     if by_number or by_id:
         for t in texts:
             if not t.text:
@@ -214,6 +248,18 @@ async def content_warnings(db: AsyncSession, engagement_id: str, text_sections, 
                     seen.add(f.id)
                     warn('excluded_reference', t,
                          f'{t.where}: {t.field} links to “{f.title or "Untitled"}”, which this report leaves out.')
+
+    # ── Report variables left as typed ─────────────────────────────────
+    for t in block_texts:
+        unknown, unavailable = _vars.issues(t.text, variable_values)
+        parts = []
+        if unknown:
+            parts.append(f'unknown {", ".join("{{ " + n + " }}" for n in unknown)}')
+        if unavailable:
+            parts.append(f'no value for {", ".join("{{ " + n + " }}" for n in unavailable)}')
+        if parts:
+            warn('unknown_variable', t,
+                 f'{t.where}: {"; ".join(parts)}. Left as typed in the report.')
 
     # ── Possible secrets ───────────────────────────────────────────────
     for t in texts:

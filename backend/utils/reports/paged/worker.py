@@ -129,6 +129,7 @@ def build_html(job: dict, assets: dict, dropped: Optional[dict] = None,
     view = build_view(job, assets, dropped, probe=probe, burn=burn)
     env = _env()
     html = env.get_template('document.html.j2').render(v=view, css=Markup(stylesheet(view)))
+    html = view['fill_xrefs'](html)
     return html, view
 
 

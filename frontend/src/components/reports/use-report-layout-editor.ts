@@ -254,12 +254,18 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
     };
 
     const isSaved = (s: LocalSection) => !!s.id && saved.get(s.id) === sectionSnapshot(s);
+    /** Whether the saved copy of the block linked a library item (a block
+     *  detached since then holds text its live room doesn't have yet). */
+    const savedLinked = (s: LocalSection) => {
+        const snap = s.id ? saved.get(s.id) : undefined;
+        return !!snap && !!(JSON.parse(snap) as unknown[])[4];
+    };
 
     return {
         layoutsQuery, layouts,
         selectedLayoutId, layoutName, setLayoutName, sections, setSections,
         selectedBlockId, setSelectedBlockId, isDirty, errors,
-        loadLayout, save, deleteLayout, importTemplate, createNew, saveAsTemplate, openSection, isSaved,
+        loadLayout, save, deleteLayout, importTemplate, createNew, saveAsTemplate, openSection, isSaved, savedLinked,
         surfaceRefs,
         saving: updateLayout.isPending || createLayout.isPending,
         creating: createLayout.isPending,

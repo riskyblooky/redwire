@@ -29,7 +29,12 @@ _DROP_CONTENT = {'script', 'style', 'iframe', 'object', 'embed', 'template',
 # Footnote anchors only: a free-form id could clobber the report's own
 # elements (#lightbox, #fsearch …) that its script looks up by id.
 _ID_RE = re.compile(r'^fn(?:ref)?[:-][\w.:-]{1,64}$')
-_CLASS_RE = re.compile(r'^(?:language-[\w+#.-]{1,32}|footnote(?:-ref|-backref)?)$')
+_CLASS_RE = re.compile(r'^(?:language-[\w+#.-]{1,32}|footnote(?:-ref|-backref)?|rw-xref)$')
+# In-document targets of a finding / figure mention (utils/reports/xrefs.py):
+# a finding's anchor in the PDF (F03, F03-2), a figure (fig-4), the
+# interactive viewer's finding route (findings/F03). Only on a link carrying
+# class="rw-xref", which author markdown cannot produce.
+_XREF_RE = re.compile(r'^#(?:F\d{2,6}(?:-\d{1,4})?|fig-\d{1,5}|findings/F\d{2,6})$')
 _ALIGN_RE = re.compile(r'^\s*text-align:\s*(?:left|right|center)\s*;?\s*$', re.I)
 _DATA_IMAGE_RE = re.compile(r'^data:image/(?:png|jpe?g|gif|webp|bmp);base64,[A-Za-z0-9+/=\s]+$', re.I)
 _SAFE_SCHEMES = ('http:', 'https:', 'mailto:')
@@ -56,6 +61,7 @@ def _clean_attrs(tag: str, attrs, image_src=None) -> list[tuple[str, str]] | Non
     """Allowed attributes for ``tag``; ``None`` for an image to drop.
     ``image_src``: see ``sanitise_html``."""
     out: list[tuple[str, str]] = []
+    xref = tag == 'a' and any((n or '').lower() == 'class' and v == 'rw-xref' for n, v in attrs)
     for name, value in attrs:
         name = (name or '').lower()
         value = value or ''
@@ -70,6 +76,8 @@ def _clean_attrs(tag: str, attrs, image_src=None) -> list[tuple[str, str]] | Non
         elif name == 'style' and tag in ('th', 'td') and _ALIGN_RE.match(value):
             out.append((name, value.strip()))
         elif name == 'start' and tag == 'ol' and value.isdigit():
+            out.append((name, value))
+        elif name == 'href' and tag == 'a' and xref and _XREF_RE.match(value or ''):
             out.append((name, value))
         elif name == 'href' and tag == 'a':
             href = _safe_href(value)

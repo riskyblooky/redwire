@@ -65,9 +65,10 @@ NAMES = frozenset(v[0] for v in VARIABLES)
 # Every ``{{ … }}`` on one line, up to a sane length: the candidates. The
 # inside is then checked against the name grammar and the whitelist.
 _TOKEN = re.compile(r"\{\{([^{}\n]{0,200})\}\}")
-# A variable name: one word, or word.word. The markdown editor may store an
-# underscore as ``\_``; the backslash is ignored when matching.
-_NAME = re.compile(r"[a-z_]+(?:\.[a-z_]+)?")
+# A variable name: one word, or up to four dotted words (``engagement.name``,
+# ``counts.testcases.total``). The markdown editor may store an underscore as
+# ``\_``; the backslash is ignored when matching.
+_NAME = re.compile(r"[a-z_]+(?:\.[a-z_]+){0,3}")
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]+")
 # Markdown / HTML characters escaped in a value put into a markdown field.
 # ``& < >`` become entities (both the editor's parser and the report's turn
@@ -135,11 +136,14 @@ def _norm(inner: str) -> str:
 
 
 def resolve_text(text: Optional[str], values: dict[str, Optional[str]], *, rich: bool,
-                 max_len: Optional[int] = None) -> Resolution:
+                 max_len: Optional[int] = None, names: Optional[frozenset] = None) -> Resolution:
     """Replace the whitelisted tokens in ``text``.
 
     ``values`` maps a variable name to its value, or None when it has none
-    here. ``rich`` escapes values for a markdown field."""
+    here. ``rich`` escapes values for a markdown field. ``names``: the
+    whitelist (default: the template variables, ``NAMES``; report text
+    passes the report-scoped list, ``utils/reports/variables.py``)."""
+    names = NAMES if names is None else names
     if not text:
         return Resolution(text)
     unknown: list[str] = []
@@ -147,7 +151,7 @@ def resolve_text(text: Optional[str], values: dict[str, Optional[str]], *, rich:
 
     def sub(m: re.Match) -> str:
         name = _norm(m.group(1))
-        if not _NAME.fullmatch(name) or name not in NAMES:
+        if not _NAME.fullmatch(name) or name not in names:
             unknown.append(name)
             return m.group(0)
         value = values.get(name)

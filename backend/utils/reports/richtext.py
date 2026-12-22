@@ -171,6 +171,7 @@ def markdown_without_raw_html(text: str, footnote_prefix: str = '') -> str:
 def render(text, footnote_prefix: str = '', *,
            rewrite_images: Optional[Callable[[str], str]] = None,
            image_src: Optional[Callable[[str], bool]] = None,
+           xref: Optional[Callable[[str, str, str], str]] = None,
            log_name: str = 'report') -> str:
     """Markdown → sanitised HTML fragment ('' for empty text).
 
@@ -178,7 +179,10 @@ def render(text, footnote_prefix: str = '', *,
     app's own image URLs replaced (before sanitising, so whatever it writes
     still goes through the allowlist). ``image_src`` is passed to
     ``sanitise_html``: a predicate for additional allowed ``<img src>``
-    values. A markdown failure falls back to the escaped text."""
+    values. ``xref(kind, id, label_html)`` gives the HTML for a finding or
+    figure mention (``xrefs.py``); without it a mention prints its label.
+    Either way this happens before sanitising. A markdown failure falls
+    back to the escaped text."""
     if not text:
         return ''
     try:
@@ -189,6 +193,8 @@ def render(text, footnote_prefix: str = '', *,
         html = '<p>' + _html.escape(str(text)).replace('\n', '<br/>') + '</p>'
     if rewrite_images is not None:
         html = rewrite_images(html)
+    from utils.reports.xrefs import rewrite_html
+    html = rewrite_html(html, xref)
     return sanitise_html(html, image_src=image_src)
 
 

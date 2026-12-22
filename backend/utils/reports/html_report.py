@@ -220,8 +220,14 @@ class HTMLReportGenerator:
         # Embed our own markdown images first, then rebuild from the
         # allowlist: unsafe link schemes lose their href, and any image still
         # pointing off-file (a remote host) is replaced by a text note.
+        # Finding mentions open the finding in the viewer; figure mentions
+        # read as their label (utils/reports/xrefs.py).
+        from utils.reports import xrefs
+        if getattr(self, '_xref', None) is None:
+            doc = self.__dict__.get('doc')
+            self._xref = xrefs.html_xref(getattr(doc, 'targets', None) or xrefs.Targets({}, {}))
         return richtext.render(text, str(self._md_seq), rewrite_images=self._rewrite_inline_images,
-                               log_name='HTML report')
+                               xref=self._xref, log_name='HTML report')
 
     # ── interactive report: build data + inject into the app template ──
     def _build_report_data(self):
@@ -401,10 +407,10 @@ class HTMLReportGenerator:
 
         from version import VERSION
         meta = {
-            'title': doc.title, 'subtitle': self._theme_set('cover_subtitle') or '',
+            'title': doc.title, 'subtitle': doc.subtitle or '',
             'client': eng.client_name or eng.name, 'engagement': eng_type,
             'ref': ref_full, 'date': generated, 'fields': fields, 'version': VERSION,
-            'footer': self._theme_set('footer_text') or '',
+            'footer': doc.resolve_plain(self._theme_set('footer_text') or ''),
         }
         if self.draft:
             meta['draft'] = True

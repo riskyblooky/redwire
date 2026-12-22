@@ -283,8 +283,9 @@ export default function ReportLayoutTemplateEditPage() {
                             <p className="text-xs text-slate-500">Levels from the default marking profile ({markingProfile.name}).</p>
                         </div>
                     ) : undefined}
-                    renderText={(s, setContent) => (
+                    renderText={(s, setContent, onEditorReady) => (
                         <TiptapEditor
+                            onEditorReady={onEditorReady}
                             imageScope="library"
                             value={s.content}
                             onChange={val => setContent(val)}

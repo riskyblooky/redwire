@@ -120,9 +120,14 @@ class _Figures:
         self.probe = probe
         self.burn = burn
         self.stamped = 0
+        # Evidence asset key → the number it first printed under (figure
+        # mentions resolve to it).
+        self.by_key: dict = {}
 
-    def next(self) -> int:
+    def next(self, key: Optional[str] = None) -> int:
         self.n += 1
+        if key:
+            self.by_key.setdefault(key, self.n)
         return self.n
 
     def stamp(self, key: str, mark: dict, anchors, max_h_pt: float) -> tuple[str, list]:
@@ -161,15 +166,72 @@ class _Figures:
         return key, labels
 
 
+# A figure mention's placeholder in the built HTML until every figure has its
+# number: private-use characters around a per-render nonce and a slot index.
+_SLOT_OPEN, _SLOT_CLOSE = '\ue000', '\ue001'
+
+
+class _Xrefs:
+    """Finding and figure mentions (``utils/reports/xrefs.py``) as this
+    engine prints them: a finding as an internal link to its entry
+    (``#F03``, when a finding details block prints it; else its reference as
+    text), a figure as "Figure N" linked to it.
+
+    Figure numbers are known only once every block is built (a mention may
+    come before its figure), so a figure mention is written as a placeholder
+    and ``fill`` puts the number in the finished HTML. A figure the document
+    does not print (a preview's first few findings) reads as its label."""
+
+    def __init__(self, data: dict, finding_anchor: dict):
+        import secrets
+        self.findings = {str(k).lower(): v for k, v in (data.get('findings') or {}).items()}
+        self.figures = {str(k).lower(): v for k, v in (data.get('figures') or {}).items()}
+        self.finding_anchor = finding_anchor
+        self.nonce = secrets.token_hex(8)
+        self.slots: list[tuple] = []
+        self._slot_re = re.compile(re.escape(_SLOT_OPEN + self.nonce) + r':(\d{1,6})' + re.escape(_SLOT_CLOSE))
+
+    def __call__(self, kind: str, tid: str, inner: str) -> str:
+        from utils.reports import xrefs
+        if kind == 'finding':
+            ref = self.findings.get(tid)
+            if ref is None:
+                return xrefs.text(xrefs.EXCLUDED['finding'])
+            anchor = self.finding_anchor.get(ref)
+            return xrefs.link(f'#{anchor}', ref) if anchor else xrefs.text(ref)
+        fig = self.figures.get(tid)
+        if fig is None:
+            return xrefs.text(xrefs.EXCLUDED['figure'])
+        self.slots.append((fig.get('key'), str(fig.get('label') or '')))
+        return f'{_SLOT_OPEN}{self.nonce}:{len(self.slots) - 1}{_SLOT_CLOSE}'
+
+    def fill(self, html: str, numbers: dict) -> str:
+        """``numbers``: asset key → figure number (``_Figures.by_key``)."""
+        from utils.reports import xrefs
+        if not self.slots:
+            return html
+
+        def sub(m: re.Match) -> str:
+            i = int(m.group(1))
+            if i >= len(self.slots):
+                return ''
+            key, label = self.slots[i]
+            n = numbers.get(key) if key else None
+            return xrefs.link(f'#fig-{n}', f'Figure {n}') if n else xrefs.text(label)
+        return self._slot_re.sub(sub, html)
+
+
 class _Rich:
     """Author markdown → sanitised HTML with our image keys, each app image
-    wrapped as a numbered figure carrying its portion's mark."""
+    wrapped as a numbered figure carrying its portion's mark, and finding /
+    figure mentions as internal links (``_Xrefs``)."""
 
-    def __init__(self, md_images: dict, assets: dict, figures: _Figures, image_anchors):
+    def __init__(self, md_images: dict, assets: dict, figures: _Figures, image_anchors, xref=None):
         self.md_images = md_images      # markdown image id → asset key
         self.assets = assets            # checked asset key → path
         self.figures = figures
         self.image_anchors = list(image_anchors or [])
+        self.xref = xref
         self.seq = 0
 
     def _resolve(self, image_id: str):
@@ -209,10 +271,12 @@ class _Rich:
         if not text or not text.strip():
             return Markup('')
         self.seq += 1
+        # The placeholder characters are ours alone.
+        text = text.replace(_SLOT_OPEN, '').replace(_SLOT_CLOSE, '')
         html = richtext.render(
             text, f'p{self.seq}',
             rewrite_images=lambda h: richtext.rewrite_markdown_image_srcs(h, self._resolve),
-            image_src=self._allowed, log_name='paged report')
+            image_src=self._allowed, xref=self.xref, log_name='paged report')
         # Sanitised: only allowlisted tags and attributes survive. Our figure
         # markup is built from escaped values and our own keys.
         html = _ASSET_IMG.sub(lambda m: self._figure(m, mark), html)
@@ -252,7 +316,13 @@ class BlockView:
         self.stamp_images = bool(marking.get('stamp'))
         self.figures = _Figures(assets, self.marks, page_size=self.page_size, stamp_burn=self.stamp_images,
                                 probe=probe, burn=burn)
-        self.rich = _Rich(job.get('markdown_images') or {}, assets, self.figures, self.image_anchors)
+        # Finding ref → its anchor in the document (the first detail block
+        # that prints it), known before any block is built so a summary or a
+        # mention can link forward.
+        self.finding_anchor: dict = dict(paged.get('finding_anchors') or {})
+        self.xrefs = _Xrefs(paged.get('xref') or {}, self.finding_anchor)
+        self.rich = _Rich(job.get('markdown_images') or {}, assets, self.figures, self.image_anchors,
+                          xref=self.xrefs)
         self.show_filenames = bool(theme.get('show_filenames', True))
         self.show_graph = bool(theme.get('show_attack_graph', True))
         self.show_overview = bool(theme.get('show_risk_overview', True))
@@ -271,10 +341,6 @@ class BlockView:
         self.contents: list = []
         self._heading_no = 0
         self._number_all = bool((paged.get('layout') or {}).get('number_headings'))
-        # Finding ref → its anchor in the document (the first detail block
-        # that prints it), known before any block is built so a summary can
-        # link forward.
-        self.finding_anchor: dict = dict(paged.get('finding_anchors') or {})
         self._anchors_used: set = set()
 
     # ── shared helpers ──────────────────────────────────────────────────
@@ -390,5 +456,8 @@ def build_view(job: dict, assets: dict, dropped: Optional[dict] = None, *,
         'structural_mark': v.structural, 'per_row': v.per_row,
         'contents': v.contents, 'blocks': out, 'css': css,
         'figures': v.figures.n, 'stamped': v.figures.stamped,
+        # Figure mentions' numbers, put in by worker.build_html once the
+        # whole document is built.
+        'fill_xrefs': lambda html: v.xrefs.fill(html, v.figures.by_key),
         'dropped': sorted((dropped or {}).keys()),
     }

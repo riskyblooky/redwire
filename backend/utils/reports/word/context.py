@@ -91,7 +91,7 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
 
     # The layout decides what the client receives, as in the HTML report:
     # a kind the layout doesn't list contributes nothing, not even counts.
-    kinds = {s.kind for s in doc.sections}
+    kinds = getattr(doc, 'record_kinds', None) or {s.kind for s in doc.sections}
     f_items = doc.findings if 'FINDINGS' in kinds else []
     t_items = doc.testcases if 'TESTCASES' in kinds else []
     c_items = doc.cleanup if 'CLEANUP_ARTIFACTS' in kinds else []
@@ -198,7 +198,8 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
     return {
         'report': {
             'title': clean(doc.title),
-            'subtitle': clean(getattr(theme, 'cover_subtitle', None) if theme else None),
+            # Variables filled in (content.ReportDocument.resolve_variables).
+            'subtitle': clean(getattr(doc, 'subtitle', '') or (getattr(theme, 'cover_subtitle', None) if theme else None)),
             'date': _long_date(doc.generated_on), 'date_iso': doc.generated_on.isoformat(),
             # The report's own (generate request), else the theme's (deprecated).
             'version': clean(doc.version),
@@ -235,6 +236,11 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'status_rows': [{'status': k, 'label': label, 'count': n}
                             for label, (k, n) in status_label_counts.items()],
             'status_group': group_counts,
+            # Flat aliases (report text variables take dotted names, not
+            # lookups: utils/reports/variables.py).
+            'critical': sev_counts['CRITICAL'], 'high': sev_counts['HIGH'], 'medium': sev_counts['MEDIUM'],
+            'low': sev_counts['LOW'], 'info': sev_counts['INFO'],
+            'open': group_counts.get('open', 0), 'remediated': group_counts.get('remediated', 0),
             'testcases': {
                 'total': len(testcases), 'executed': executed,
                 'passed': tc_status.count('pass'), 'failed': tc_status.count('fail'),

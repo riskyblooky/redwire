@@ -10,6 +10,7 @@
  * column.
  */
 import { useState, type ReactNode } from 'react';
+import type { Editor } from '@tiptap/core';
 import {
     DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent,
 } from '@dnd-kit/core';
@@ -24,8 +25,9 @@ import { cn } from '@/lib/utils';
 import type { ReportBlockKind } from '@/lib/hooks/use-report-blocks';
 import { summariseOptions, type OptionsContext } from '@/lib/report-blocks';
 import {
-    duplicateBlock, insertBlock, moveBlock, newBlock, removeBlock, type LocalSection,
+    detachFromLibrary, duplicateBlock, insertBlock, linkToLibrary, moveBlock, newBlock, removeBlock, type LocalSection,
 } from '@/lib/report-sections';
+import { LinkedLibraryItem, TextBlockToolbar, type MentionScope } from './text-block-tools';
 import { BlockOptionsForm } from './block-options-form';
 import { BlockFormatBadges } from './block-format-badges';
 import { BlockPicker } from './block-picker';
@@ -47,7 +49,13 @@ export interface BlockListEditorProps {
     /** Asked before a block is removed; resolve false to keep it. */
     confirmRemove?: (s: LocalSection) => Promise<boolean>;
     renderMarking?: (s: LocalSection, set: (level: string | null, suffix: string | null) => void) => ReactNode;
-    renderText: (s: LocalSection, setContent: (content: string, meta?: { silent?: boolean }) => void) => ReactNode;
+    /** The text block's editor; pass `onEditorReady` to it so the toolbar
+     *  (variables, mentions, library) can insert at the cursor. */
+    renderText: (s: LocalSection, setContent: (content: string, meta?: { silent?: boolean }) => void,
+        onEditorReady: (editor: Editor) => void) => ReactNode;
+    /** Finding / figure mentions: the engagement (and saved layout) they
+     *  point into. Absent in the template editor. */
+    mentions?: MentionScope;
     /** Below the block's fields: item pickers, review threads. */
     renderExtras?: (s: LocalSection, block?: ReportBlockKind) => ReactNode;
     /** Extra badges on a row (open review threads). */
@@ -143,9 +151,11 @@ function BlockRow({ section, block, selected, summary, error, canEdit, badges, o
 
 export function BlockListEditor({
     sections, onChange, registry, selectedId, onSelect, canEdit, errors = {}, ctx = {}, confirmRemove,
-    renderMarking, renderText, renderExtras, rowBadges, headerActions, preview,
+    renderMarking, renderText, renderExtras, rowBadges, headerActions, preview, mentions,
 }: BlockListEditorProps) {
     const [pickerOpen, setPickerOpen] = useState(false);
+    // The selected text block's editor (for the toolbar), by block.
+    const [textEditor, setTextEditor] = useState<{ localId: string; editor: Editor } | null>(null);
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -273,14 +283,17 @@ export function BlockListEditor({
                             <div className="space-y-1.5">
                                 <Label className="text-xs text-muted-foreground uppercase tracking-wide">Content</Label>
                                 {selected.content_ref_id ? (
-                                    <div className="rounded-lg border border-border bg-secondary/40 p-3 text-sm text-muted-foreground flex items-start gap-2">
-                                        <Library className="h-4 w-4 mt-0.5 shrink-0" />
-                                        <div>
-                                            <p className="text-foreground">Uses library item <span className="font-mono text-xs">{selected.content_ref_id}</span></p>
-                                            <p className="text-xs mt-0.5">The report prints the library item&apos;s current text, so it can&apos;t be edited here.</p>
-                                        </div>
-                                    </div>
-                                ) : renderText(selected, (content, meta) => patch(selected.localId, { content }, meta))}
+                                    <LinkedLibraryItem itemId={selected.content_ref_id} canEdit={canEdit}
+                                        onDetach={content => onChange(prev => prev.map(s => (s.localId === selected.localId ? detachFromLibrary(s, content) : s)))} />
+                                ) : (
+                                    <>
+                                        <TextBlockToolbar canEdit={canEdit} mentions={mentions} hasOwnText={!!selected.content.trim()}
+                                            editor={textEditor?.localId === selected.localId ? textEditor.editor : null}
+                                            onLinkLibrary={item => onChange(prev => prev.map(s => (s.localId === selected.localId ? linkToLibrary(s, item.id) : s)))} />
+                                        {renderText(selected, (content, meta) => patch(selected.localId, { content }, meta),
+                                            (editor) => setTextEditor(cur => (cur?.localId === selected.localId && cur.editor === editor ? cur : { localId: selected.localId, editor })))}
+                                    </>
+                                )}
                             </div>
                         )}
 

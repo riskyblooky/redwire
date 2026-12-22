@@ -503,8 +503,9 @@ reusable layout, under Templates › Report Layouts):
   figures; for severity definitions your own wording; and so on. A changed
   option shows a reset button, and **Reset to defaults** puts the block back.
   If the server refuses an option when you save, the block is marked in the
-  list with the reason. A text block that prints a library item shows which
-  one and can't be edited in the layout.
+  list with the reason. A text block that prints a library item shows the
+  item's text, with **Edit in library** and **Detach and edit here** (see
+  *The content library* below).
 - **Preview** (with `report_generate`) shows the selected block beside the
   editor as the new PDF engine prints it, with this engagement's data and the
   theme and marking chosen in the generator, about a second after you stop
@@ -518,6 +519,57 @@ reusable layout, under Templates › Report Layouts):
   generating with unsaved changes asks to save first. **Save as Template**
   (with `manage_report_layout_templates`) copies the saved layout, options,
   markings and page breaks included.
+
+**Variables in report text.** Text blocks, library items, the cover title and
+subtitle (on the theme) and the page header and footer can hold variables,
+written `{{ name }}`. **Insert variable** above a text block lists them with an
+example of each; every format fills them in when the report is generated.
+
+| Group | Variables |
+|-------|-----------|
+| Report | `report.title`, `report.subtitle`, `report.date`, `report.date_iso`, `report.version`, `report.ref` |
+| Engagement | `engagement.name`, `engagement.client`, `engagement.type`, `engagement.start_date`, `engagement.end_date` |
+| Client | `client.name`, `client.contact_name` |
+| Marking | `marking.banner`, `marking.distribution_statement` |
+| Counts | `counts.findings`, `counts.critical`, `counts.high`, `counts.medium`, `counts.low`, `counts.info`, `counts.open`, `counts.remediated` |
+| Test cases | `counts.testcases.total`, `counts.testcases.passed`, `counts.testcases.failed`, `counts.testcases.detected`, `counts.testcases.missed` |
+
+Counts are of what the report holds: a finding no block lets in isn't
+counted, and test case counts are zero without a test cases block. A value is
+printed as text, never as formatting. A variable that RedWire doesn't know,
+or that has no value (no client contact, no reference set), is printed as
+typed, and the pre-flight check lists it.
+
+**Mentioning findings and figures.** In an engagement's layout, **Mention
+finding** above a text block lists the engagement's findings with the number
+each has in this layout ("—" for one the layout leaves out); picking one
+inserts a link such as *F03*. The report always prints the finding's current
+number, or its permanent number once a report holding it was issued, so
+renumbering never leaves a stale reference. In the new PDF engine it is a link
+to the finding's page; the HTML report opens the finding; Word, Markdown and
+the Classic PDF print the number. **Mention figure** links to an evidence
+image the report prints: the new PDF prints *Figure N* (numbered as the
+figures are) linked to it; the other formats print its caption and finding,
+e.g. “Login page” (F03). A mention of a finding or figure the report leaves
+out prints *[finding not in this report]* and the pre-flight check warns about
+it. Mentions also work in a finding's own text fields (description,
+remediation…). The layout template editor has no engagement, so it offers
+variables and the library but not mentions.
+
+**The content library.** Templates › **Report Content** holds reusable report
+text: methodology, severity definitions, limitations, a confidentiality notice
+and anything you add. Anyone can browse and search it; with
+`manage_report_layout_templates` you can add, edit and delete items. In a text
+block, **Insert from library** links the block to an item (its own text is
+replaced): the report prints the item's current text, variables filled in, so
+changing the item changes every report that uses it. A linked block shows the
+item's text with **Edit in library** (opens the item) and **Detach and edit
+here**, which copies the text into the block and stops following the library.
+Deleting an item copies its text into every layout and template block that
+used it, so no report loses it. Items that come with RedWire carry a
+**System** badge: you can change them but not delete them. An exported
+engagement carries the text of the library items it uses, so it imports
+complete on another server.
 
 **Formats.** Some blocks print only in some formats: key facts, scope and
 assets, severity definitions, team and document control only in the PDF;
@@ -560,8 +612,9 @@ text left in a text section, Critical and High findings with no evidence in the
 report, findings with no description or remediation, images that won't load
 (an inline image whose upload is gone, an image linked from outside RedWire,
 which reports don't embed, or a report evidence file missing from storage),
-text that mentions a finding the report leaves out (its permanent number such
-as F07, or a link to it), and possible unredacted secrets (private keys, AWS
+text that mentions a finding or figure the report leaves out (its permanent
+number such as F07, or a link to it), variables in a text block that are
+unknown or have no value, and possible unredacted secrets (private keys, AWS
 access keys, JWTs, `password=…`) in the included findings, text sections and
 evidence captions. Secrets are shown masked, never in full. Each warning names
 the field; click it to open the finding or the section. It checks the saved

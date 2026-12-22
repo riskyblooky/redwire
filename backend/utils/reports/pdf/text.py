@@ -417,6 +417,9 @@ def _md_to_flowables(
     """
     if not text:
         return []
+    # Finding / figure mentions print their label (utils/reports/xrefs.py).
+    from utils.reports.xrefs import to_text
+    text = to_text(text)
     ts = table_style or {}
 
     raw = text

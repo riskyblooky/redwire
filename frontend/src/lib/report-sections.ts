@@ -136,3 +136,17 @@ export function sectionSnapshot(s: LocalSection): string {
     return JSON.stringify([s.block_type, s.title, s.content, s.options ?? null, s.content_ref_id ?? null,
         s.classification_level ?? null, s.classification_suffix ?? null, !!s.page_break_before]);
 }
+
+// ── Content library links (docs/report-engine-weasyprint.md 9.5) ──
+
+/** Link a text block to a library item: it prints the item's current text,
+ *  and its own text is dropped (the editor says so before linking). */
+export function linkToLibrary(s: LocalSection, itemId: string): LocalSection {
+    return { ...s, content_ref_id: itemId, content: '' };
+}
+
+/** "Detach and edit here": the block keeps a copy of the item's text as its
+ *  own and no longer follows the library. */
+export function detachFromLibrary(s: LocalSection, itemContent: string): LocalSection {
+    return { ...s, content_ref_id: null, content: itemContent };
+}

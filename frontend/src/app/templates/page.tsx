@@ -18,6 +18,9 @@
  * **Report Themes** — table with name, colour swatches, font family,
  *   default badge. Inline edit and delete actions.
  *
+ * **Report Content** — the report content library: reusable text a layout's
+ *   text block links to (components/templates/report-content-tab.tsx).
+ *
  * **Word Templates** — customer .docx report templates (docxtpl / Jinja):
  *   upload, replace, default, download, plus the variable reference
  *   (components/templates/word-templates-tab.tsx).
@@ -130,9 +133,10 @@ import {
     Copy,
 } from 'lucide-react';
 import { MarkingProfilesManager } from '@/components/marking/marking-profiles-manager';
+import { ReportContentTab } from '@/components/templates/report-content-tab';
 import { WordTemplatesTab } from '@/components/templates/word-templates-tab';
 import { TemplateAttackCoverage } from '@/components/templates/template-attack-coverage';
-import { Radar as RadarIcon } from 'lucide-react';
+import { Radar as RadarIcon, Library } from 'lucide-react';
 import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { TableRowsSkeleton } from '@/components/ui/skeletons';
@@ -201,7 +205,7 @@ function RunbookTreePreview({ items, depth = 0, categoryColor }: { items: Runboo
 // ═══════════════════════════════════════════════════════════════════
 // ─── Server-side paging controls ───
 const TAB_SPEC = {
-    tab: { kind: 'enum', values: ['findings', 'testcases', 'runbooks', 'report-layouts', 'report-themes', 'word-templates', 'marking-profiles', 'attack-coverage'], default: 'findings' },
+    tab: { kind: 'enum', values: ['findings', 'testcases', 'runbooks', 'report-layouts', 'report-content', 'report-themes', 'word-templates', 'marking-profiles', 'attack-coverage'], default: 'findings' },
 } satisfies ParamSpec;
 const FT_SORTS = ['title', 'status', 'category', 'updated_at', 'usage_count'] as const;
 const RB_SORTS = ['name', 'status', 'runbook_type', 'updated_at', 'usage_count'] as const;
@@ -444,6 +448,10 @@ function Templates() {
                             <LayoutTemplate className="h-4 w-4" />
                             Report Layouts
                             <Badge variant="secondary" className="ml-1 h-5 px-1.5 text-xs">{reportLayoutTemplates.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger value="report-content" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
+                            <Library className="h-4 w-4" />
+                            Report Content
                         </TabsTrigger>
                         <TabsTrigger value="report-themes" className="data-[state=active]:bg-primary data-[state=active]:text-white gap-2" {...track('template.tab.switch')}>
                             <Palette className="h-4 w-4" />
@@ -722,6 +730,11 @@ function Templates() {
                                 </LoadSwap>
                             </CardContent>
                         </Card>
+                    </TabsContent>
+
+                    {/* ─── Report content library ─── */}
+                    <TabsContent value="report-content">
+                        <ReportContentTab />
                     </TabsContent>
 
                     {/* ─── Word Templates Tab ─── */}

@@ -14,6 +14,7 @@ import { Markdown, type MarkdownNodeSpec, type MarkdownStorage } from 'tiptap-ma
 import type { EditorView } from '@tiptap/pm/view';
 import Placeholder from '@tiptap/extension-placeholder';
 import Link from '@tiptap/extension-link';
+import { allowLinkUri, shouldAutoLink } from '@/lib/report-mentions';
 import { AuthAwareImage as Image } from './auth-image-node-view';
 import { EditorStyles } from './editor-styles';
 import TaskList from '@tiptap/extension-task-list';
@@ -1071,6 +1072,10 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
         extensions: [
             StarterKit.configure({
                 codeBlock: false, // We'll use CodeBlockLowlight instead
+                // StarterKit (v3) brings a default Link: the one configured
+                // below is the only one (two would both autolink, and the
+                // default refuses rw: mention links).
+                link: false,
                 // Collaboration brings its own (per-user, CRDT-aware) undo.
                 ...(collabPath ? { undoRedo: false as const } : {}),
             }),
@@ -1091,6 +1096,11 @@ export default function TiptapEditor({ value, onChange, placeholder, disabled, m
             }),
             Link.extend({ inclusive: false }).configure({
                 openOnClick: false,
+                // Report finding / figure mentions (rw:finding/<id>) are links
+                // too; the default check drops unknown schemes.
+                isAllowedUri: allowLinkUri,
+                // Not {{ engagement.name }} (looks like a domain).
+                shouldAutoLink,
                 HTMLAttributes: {
                     class: 'text-blue-400 underline hover:text-blue-300 cursor-pointer',
                 },

@@ -56,6 +56,8 @@ export interface AnnotationSurfaceProps {
     collaborative?: boolean;
     /** Live mode: the server's verdict on edit rights (see TiptapEditor collab.onAccess). */
     onCollabAccess?: (canEdit: boolean) => void;
+    /** The editor instance, once created (for a host toolbar that inserts at the cursor). */
+    onEditorReady?: (editor: Editor) => void;
 }
 
 /** Relay path for a record field's live room (backend utils/collab_fields.py). */
@@ -85,6 +87,7 @@ const toLite = (t: Thread): AnchoredThreadLite => ({
 export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationSurfaceProps>(function AnnotationSurface({
     value, onChange, canEdit = false, engagementId, resourceType, resourceId, field,
     fieldContext, minHeight = '260px', placeholder, focusThreadId, footer, outerClassName, collaborative, onCollabAccess,
+    onEditorReady,
 }, ref) {
     const [editor, setEditor] = useState<Editor | null>(null);
     const [activeId, setActiveId] = useState<string | null>(null);
@@ -323,7 +326,7 @@ export const AnnotationSurface = forwardRef<AnnotationSurfaceHandle, AnnotationS
                             disabled={!canEdit}
                             commentThreads={lite}
                             activeCommentId={activeId}
-                            onEditorReady={setEditor}
+                            onEditorReady={(ed) => { setEditor(ed); onEditorReady?.(ed); }}
                             onCommentClick={(id) => {
                                 setActiveId(id);
                                 document.querySelector(`[data-thread-item="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });

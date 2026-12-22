@@ -1679,6 +1679,34 @@ async def import_engagement(
                 return v
             data = {k: (v if k == "markdown_images" else _rewrite(v)) for k, v in data.items()}
 
+        # Finding and figure mentions in text (``[F03](rw:finding/<id>)``,
+        # ``rw:figure/<evidence id>``, utils/reports/xrefs.py) point at the
+        # new ids: the findings' and evidence's ids are registered now (the
+        # rows below take the same ids) and substituted throughout. A
+        # mention of something outside the archive is left as it is and
+        # prints "[finding not in this report]".
+        _mention_ids = {x.get("id") for key in ("findings", "evidence") for x in rows(key)
+                        if isinstance(x, dict) and isinstance(x.get("id"), str)}
+        if _mention_ids:
+            import re as _re
+            from utils.reports.xrefs import UUID as _UUID
+            _mention = _re.compile(r"rw:(finding|figure)/(" + _UUID + r")")
+            for _oid in _mention_ids:
+                new_id(_oid)
+            _known = {k.lower(): v for k, v in id_map.items() if k in _mention_ids}
+
+            def _remention(v):
+                if isinstance(v, str):
+                    if "rw:" not in v:
+                        return v
+                    return _mention.sub(lambda m: f"rw:{m.group(1)}/{_known.get(m.group(2).lower(), m.group(2))}", v)
+                if isinstance(v, list):
+                    return [_remention(x) for x in v]
+                if isinstance(v, dict):
+                    return {k: _remention(x) for k, x in v.items()}
+                return v
+            data = {k: (v if k == "markdown_images" else _remention(v)) for k, v in data.items()}
+
         # ── 1. Engagement ────────────────────────────────────────────
         from models.engagement import Engagement
         from models.client import Client
