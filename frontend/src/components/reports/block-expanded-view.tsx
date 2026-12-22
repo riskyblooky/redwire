@@ -105,6 +105,88 @@ function ExpandedBlockCard({
     );
 }
 
+/** The left pane's id for a block (the cards use the plain localId; one
+ *  id can't be sortable twice). */
+const NAV = 'nav:';
+const fromNav = (id: string | number) => String(id).startsWith(NAV) ? String(id).slice(NAV.length) : String(id);
+
+function NavRow({ section, block, selected, error, canEdit, onJump }: {
+    section: LocalSection;
+    block?: ReportBlockKind;
+    selected: boolean;
+    error?: string;
+    canEdit: boolean;
+    onJump: () => void;
+}) {
+    const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: NAV + section.localId });
+    const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
+    return (
+        <div ref={setNodeRef} style={style} data-nav-block={section.localId}
+            className={cn('group flex items-center gap-1 rounded-md border px-1 py-1 transition-colors',
+                selected ? 'border-primary/50 bg-primary/10' : 'border-transparent hover:bg-accent/50',
+                error && 'border-destructive/60')}>
+            <button type="button" aria-label="Drag to reorder" {...attributes} {...listeners} disabled={!canEdit}
+                className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground hover:bg-accent cursor-grab active:cursor-grabbing touch-none disabled:cursor-default disabled:opacity-40">
+                <GripVertical className="h-3.5 w-3.5" />
+            </button>
+            <button type="button" onClick={onJump} aria-current={selected ? 'true' : undefined}
+                title={`Go to ${section.title || 'Untitled'}`}
+                className="min-w-0 flex-1 rounded px-1 text-left focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                <span className="block truncate text-[9px] font-semibold uppercase tracking-wide text-primary">{block?.label ?? section.block_type}</span>
+                <span className={cn('block truncate text-xs', section.title ? 'text-foreground' : 'text-muted-foreground italic')}>
+                    {section.title || 'Untitled'}
+                </span>
+            </button>
+            {error && <AlertCircle className="h-3.5 w-3.5 shrink-0 text-destructive" aria-label="Has an error" />}
+        </div>
+    );
+}
+
+/** The expanded view's left pane: every block, for jumping to its card,
+ *  reordering (drag) and adding at a place (the + lines). */
+function ExpandedBlockNav({ sections, byKind, selectedId, errors, canEdit, canAdd, sensors, onDragEnd, onInsertAt, onJump }: {
+    sections: LocalSection[];
+    byKind: Map<string, ReportBlockKind>;
+    selectedId: string | null;
+    errors: Record<string, string>;
+    canEdit: boolean;
+    canAdd: boolean;
+    sensors: SensorDescriptor<SensorOptions>[];
+    onDragEnd: (e: DragEndEvent) => void;
+    onInsertAt: (at: number | null) => void;
+    onJump: (localId: string) => void;
+}) {
+    const onNavDragEnd = (e: DragEndEvent) => onDragEnd({
+        ...e,
+        active: { ...e.active, id: fromNav(e.active.id) },
+        over: e.over ? { ...e.over, id: fromNav(e.over.id) } : null,
+    });
+    return (
+        <nav aria-label="Blocks" data-testid="expanded-block-nav"
+            className="hidden lg:block sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto rounded-lg border border-border bg-card/40 p-2">
+            <div className="mb-1 flex items-center justify-between px-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Blocks</span>
+                <Button type="button" size="icon" variant="ghost" className="h-6 w-6 text-muted-foreground hover:text-foreground"
+                    aria-label="Add block" title="Add block" disabled={!canAdd} onClick={() => onInsertAt(null)}>
+                    <Plus className="h-3.5 w-3.5" />
+                </Button>
+            </div>
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onNavDragEnd}>
+                <SortableContext items={sections.map(s => NAV + s.localId)} strategy={verticalListSortingStrategy}>
+                    {sections.map((s, i) => (
+                        <Fragment key={s.localId}>
+                            <InsertZone at={i} count={sections.length} onInsert={onInsertAt} canEdit={canAdd} />
+                            <NavRow section={s} block={byKind.get(s.block_type)} selected={s.localId === selectedId}
+                                error={errors[s.localId]} canEdit={canEdit} onJump={() => onJump(s.localId)} />
+                        </Fragment>
+                    ))}
+                    <InsertZone at={sections.length} count={sections.length} onInsert={onInsertAt} canEdit={canAdd} />
+                </SortableContext>
+            </DndContext>
+        </nav>
+    );
+}
+
 export interface ExpandedBlockViewProps {
     sections: LocalSection[];
     byKind: Map<string, ReportBlockKind>;
@@ -159,8 +241,22 @@ export function ExpandedBlockView({
         if (next.has(localId)) next.delete(localId); else next.add(localId);
         onCollapsedChange(next);
     };
-    const gridCols = !preview ? ''
-        : previewCollapsed ? 'lg:grid-cols-[minmax(0,1fr)_2.5rem]' : 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]';
+    // The block list (left), the cards, the preview (when there is one).
+    const gridCols = !preview ? 'lg:grid-cols-[14rem_minmax(0,1fr)]'
+        : previewCollapsed ? 'lg:grid-cols-[14rem_minmax(0,1fr)_2.5rem]' : 'lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)]';
+    // The left pane: open the card, select it, bring it into view.
+    const jumpTo = (localId: string) => {
+        if (collapsed.has(localId)) {
+            const next = new Set(collapsed);
+            next.delete(localId);
+            onCollapsedChange(next);
+        }
+        onSelect(localId);
+        requestAnimationFrame(() => {
+            scrollRef.current?.querySelector(`[data-expanded-block="${window.CSS.escape(localId)}"]`)
+                ?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        });
+    };
 
     const view = (
         <div ref={scrollRef} role="dialog" aria-modal="true" aria-label={title ?? 'All blocks'} data-testid="block-expanded-view"
@@ -193,6 +289,9 @@ export function ExpandedBlockView({
             </div>
 
             <div className={cn('grid w-full grid-cols-1 gap-4 px-4 py-4', gridCols)}>
+                <ExpandedBlockNav sections={sections} byKind={byKind} selectedId={selectedId} errors={errors}
+                    canEdit={canEdit} canAdd={canAdd} sensors={sensors} onDragEnd={onDragEnd} onInsertAt={onInsertAt}
+                    onJump={jumpTo} />
                 <div className="min-w-0">
                     {sections.length === 0 ? (
                         <div className="rounded-lg border border-dashed border-border py-16 text-center">

@@ -232,19 +232,34 @@ describe('BlockListEditor: expanded view', () => {
         expect(html).toContain('Back to the block list');
     });
 
+    // The cards only, without the left block list (which has its own rows, + lines and handles).
+    const cards = (html: string) => html.replace(/<nav aria-label="Blocks"[\s\S]*?<\/nav>/, '');
+    const nav = (html: string) => html.match(/<nav aria-label="Blocks"[\s\S]*?<\/nav>/)?.[0] ?? '';
+
     it('insert lines between the cards, above the first and below the last', () => {
-        const html = render();
+        const html = cards(render());
         expect([...html.matchAll(/data-insert-at="(\d+)"/g)].map(m => Number(m[1]))).toEqual([0, 1, 2, 3]);
         expect(render({ canEdit: false })).not.toContain('data-insert-at=');
     });
 
     it('card headers: duplicate / remove only with edit rights, drag handle, collapse toggle', () => {
-        const html = render();
+        const html = cards(render());
         expect(html.match(/aria-label="Remove block"/g)).toHaveLength(3);
         expect(html.match(/aria-label="Drag to reorder"/g)).toHaveLength(3);
         expect(html).toContain('aria-label="Collapse block"');
         expect(html).toContain('Collapse blocks');
         expect(render({ canEdit: false })).not.toContain('aria-label="Remove block"');
+    });
+
+    it('a block list on the left: every block in order, with drag handles, + lines and Add', () => {
+        const html = nav(render());
+        expect([...html.matchAll(/data-nav-block="([a-z0-9]+)"/g)].map(m => m[1])).toEqual(['t1', 'fd', 't2']);
+        expect(html.match(/aria-label="Drag to reorder"/g)).toHaveLength(3);
+        expect([...html.matchAll(/data-insert-at="(\d+)"/g)].map(m => Number(m[1]))).toEqual([0, 1, 2, 3]);
+        expect(html).toContain('aria-label="Add block"');
+        const readOnly = nav(render({ canEdit: false }));
+        expect(readOnly).toContain('data-nav-block="t1"');
+        expect(readOnly).not.toContain('data-insert-at=');
     });
 
     it('shows the caller actions and the preview', () => {
