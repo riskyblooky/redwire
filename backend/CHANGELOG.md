@@ -12,7 +12,7 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
-## [Unreleased]
+## [2.8.0] — 2026-12-22
 
 ### Added
 - **Report layouts are made of blocks.** Each part of a layout is now a block with its own settings: cover, contents, text, key facts, risk overview, findings summary, finding details, attack narrative, test cases, cleanup, scope and assets, severity definitions, team and document control. The finding blocks can be filtered by severity and status, so one report can show Critical and High findings in full and list the rest in a table.
