@@ -180,6 +180,10 @@ export interface ReportPreflight {
     excluded_by_status: PreflightStatusCount[];
     excluded_by_selection: number;
     excluded_by_layout: number;
+    /** A layout with no findings block names no finding but counts every one
+     *  picked (key facts, risk overview, counts variables): how many, by status. */
+    counted?: number;
+    counted_by_status?: PreflightStatusCount[];
     warnings: PreflightWarning[];
     /** The engagement has issued a report, so some finding numbers are permanent. */
     numbers_fixed?: boolean;

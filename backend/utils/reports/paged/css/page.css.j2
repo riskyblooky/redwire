@@ -20,6 +20,11 @@
 {% elif page.numbers %}  @bottom-right { content: 'Page ' counter(page); }
 {% endif %}
 }
+{% if page.letter %}/* A letter: the letterhead replaces the running head on its first page. */
+@page :first {
+  @top-left { content: none; } @top-center { content: none; } @top-right { content: none; }
+}
+{% endif %}
 /* Landscape pages for a block that asks for them: the running zones and
    page numbers come from the rule above. */
 @page rw-landscape {

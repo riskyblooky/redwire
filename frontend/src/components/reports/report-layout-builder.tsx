@@ -10,7 +10,7 @@ import { forwardRef, useMemo, useState, type ComponentProps, type ReactNode } fr
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, Import, LayoutTemplate, MessageSquare, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { Eye, FilePlus2, Import, LayoutTemplate, MessageSquare, Plus, Save, Trash2, Upload } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +45,8 @@ import type { OptionsContext } from '@/lib/report-blocks';
 import { BlockListEditor } from './block-list-editor';
 import { BlockPreviewPanel, previewRequestFor } from './block-preview-panel';
 import { itemKindForBlock, type ReportItemKind } from './report-item-picker';
+import { LayoutKindField } from './layout-kind-field';
+import { matchesEngagementType, startingTemplateFor, templatesForEngagement } from '@/lib/starting-layouts';
 import type { ReportLayoutEditorState } from './use-report-layout-editor';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
@@ -128,8 +130,17 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
 
     const { sections, selectedLayoutId, selectedBlockId } = editor;
     // Templates naming this engagement's type are offered first.
-    const isSuggested = (t: { engagement_types?: string[] | null }) =>
-        !!engagement?.engagement_type && !!t.engagement_types?.includes(engagement.engagement_type);
+    const isSuggested = (t: { engagement_types?: string[] | null }) => matchesEngagementType(t, engagement?.engagement_type);
+    // No layout yet: the starting layout for this engagement's type, preselected.
+    const noLayouts = !editor.layoutsQuery.isLoading && !editor.layoutsQuery.isError && editor.layouts.length === 0
+        && !selectedLayoutId;
+    const suggestedStart = useMemo(() => startingTemplateFor(templates, engagement?.engagement_type), [templates, engagement?.engagement_type]);
+    const [startPick, setStartPick] = useState<string | null>(null);
+    const startTemplateId = startPick ?? suggestedStart?.id ?? '';
+    const sortedTemplates = useMemo(() => templatesForEngagement(templates, engagement?.engagement_type),
+        [templates, engagement?.engagement_type]);
+    // A layout with no findings block counts the findings picked (key facts, risk overview).
+    const countOnly = !sections.some(s => s.block_type === 'findings_summary' || s.block_type === 'finding_details');
     const selected = sections.find(s => s.localId === selectedBlockId) ?? null;
     const builderPending = editor.layoutsQuery.isLoading || (editor.layouts.length > 0 && !selectedLayoutId);
 
@@ -181,7 +192,7 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
     );
 
     const renderExtras = (s: LocalSection) => {
-        const kind = itemKindForBlock(s.block_type);
+        const kind = itemKindForBlock(s.block_type, countOnly);
         return (
             <>
                 {kind && renderItemPicker(kind)}
@@ -286,11 +297,45 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
                         error={registryError} onRetry={() => { void refetchRegistry(); }} />
                 )}
 
+                {noLayouts && canEdit && (
+                    <div className="rounded-lg border border-dashed border-slate-700 bg-slate-950/30 p-4 space-y-3">
+                        <div>
+                            <p className="text-sm font-medium text-white">This engagement has no report layout yet</p>
+                            <p className="text-xs text-slate-400 mt-0.5">
+                                {suggestedStart
+                                    ? <>Start from the layout for {engagement?.engagement_type} engagements, or pick another.</>
+                                    : <>Start from a layout template, or create an empty layout.</>}
+                            </p>
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            <Select value={startTemplateId} onValueChange={setStartPick}>
+                                <SelectTrigger aria-label="Starting layout" className="bg-slate-950/50 border-slate-800 text-white h-9 min-w-[260px] flex-1">
+                                    <SelectValue placeholder="Pick a template" />
+                                </SelectTrigger>
+                                <SelectContent className="bg-slate-900 border-slate-800 text-white">
+                                    {sortedTemplates.map(t => (
+                                        <SelectItem key={t.id} value={t.id} className="focus:bg-primary/20 focus:text-primary">
+                                            {t.name}{isSuggested(t) ? ` · for ${engagement?.engagement_type}` : ''}{t.settings?.kind === 'letter' ? ' · letter' : ''}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Button size="sm" className="bg-primary hover:bg-primary/90 text-white gap-1.5 h-9"
+                                disabled={!startTemplateId} onClick={() => { void editor.importTemplate(startTemplateId); }}>
+                                <FilePlus2 className="h-3.5 w-3.5" /> Create layout
+                            </Button>
+                        </div>
+                    </div>
+                )}
+
                 {selectedLayoutId && (
-                    <div className="space-y-1.5">
-                        <Label htmlFor="layout-name" className="text-xs text-slate-400 uppercase tracking-wide">Layout Name</Label>
-                        <Input id="layout-name" value={editor.layoutName} onChange={e => editor.setLayoutName(e.target.value)}
-                            className="bg-slate-950/50 border-slate-800 text-white h-9" disabled={!canEdit} />
+                    <div className="flex items-end gap-3 flex-wrap">
+                        <div className="space-y-1.5 flex-1 min-w-[200px]">
+                            <Label htmlFor="layout-name" className="text-xs text-slate-400 uppercase tracking-wide">Layout Name</Label>
+                            <Input id="layout-name" value={editor.layoutName} onChange={e => editor.setLayoutName(e.target.value)}
+                                className="bg-slate-950/50 border-slate-800 text-white h-9" disabled={!canEdit} />
+                        </div>
+                        <LayoutKindField value={editor.layoutKind} onChange={editor.setLayoutKind} disabled={!canEdit} />
                     </div>
                 )}
 
@@ -365,7 +410,7 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
                     <div className="space-y-2 max-h-[300px] overflow-y-auto py-2">
                         {templates.length === 0 ? (
                             <p className="text-sm text-slate-500 text-center py-8">No templates available. Create one on the Templates page.</p>
-                        ) : [...templates].sort((a, b) => Number(isSuggested(b)) - Number(isSuggested(a))).map(t => {
+                        ) : sortedTemplates.map(t => {
                             const suggested = isSuggested(t);
                             return (
                                 <div key={t.id}

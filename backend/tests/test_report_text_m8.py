@@ -210,7 +210,9 @@ def test_a_previewed_block_sees_what_the_whole_layout_holds():
     assert f"[F01](rw:finding/{findings[0].id})" in doc.blocks[0].content
     assert doc.blocks[0].content.endswith(" 2 findings.")
     alone = _doc([text], findings)
-    assert "\\[finding not in this report\\]" in alone.blocks[0].content and alone.blocks[0].content.endswith(" 0 findings.")
+    # Alone, the layout has no finding block: no finding is in it (mentions
+    # say so), but counts are of every finding picked (M9's counting rule).
+    assert "\\[finding not in this report\\]" in alone.blocks[0].content and alone.blocks[0].content.endswith(" 3 findings.")
 
 
 def test_a_frozen_number_is_what_a_mention_prints():

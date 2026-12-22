@@ -19,9 +19,12 @@ export interface ReportPickItem {
 
 export type ReportItemKind = 'findings' | 'testcases' | 'cleanup';
 
-/** The records a block lists, for its item picker (null: none). */
-export function itemKindForBlock(blockType: string): ReportItemKind | null {
+/** The records a block lists, for its item picker (null: none). In a layout
+ *  with no findings block (`countOnly`) key facts and the risk overview count
+ *  the findings picked, so they get the findings picker. */
+export function itemKindForBlock(blockType: string, countOnly = false): ReportItemKind | null {
     if (blockType === 'findings_summary' || blockType === 'finding_details') return 'findings';
+    if (countOnly && (blockType === 'key_facts' || blockType === 'risk_overview')) return 'findings';
     if (blockType === 'test_cases') return 'testcases';
     if (blockType === 'cleanup') return 'cleanup';
     return null;

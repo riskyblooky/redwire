@@ -56,6 +56,8 @@ def stylesheet(view: dict) -> str:
         'cover_height_mm': _COVER_HEIGHT_MM[size],
         'logo_height_mm': round(25.4 * int(theme['logo_scale']) / 100),
         'header_logo': bool(view.get('header_logo')),
+        # A letter's first page carries the letterhead, not the running head.
+        'letter': bool(view.get('letter')),
         # In the 26 mm top margin, under the banner: 7 mm at 100 %.
         'header_logo_mm': round(min(10.0, max(4.0, 7.0 * int(theme['logo_scale']) / 100)), 1),
     }

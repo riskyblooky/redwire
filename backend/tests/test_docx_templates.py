@@ -111,7 +111,11 @@ def test_layout_decides_which_lists_are_filled():
     from utils.reports.word.context import serialize_report
     doc = build_report_document(_engagement(), [_section(SectionType.TEXT, "Intro")], [_finding("F")], [_tc("T")])
     ctx = serialize_report(doc)
-    assert ctx["findings"] == [] and ctx["testcases"] == [] and ctx["counts"]["findings"] == 0
+    assert ctx["findings"] == [] and ctx["testcases"] == []
+    # No finding block: no finding is listed, but the counts are of every
+    # finding picked (count-only); test cases no block needs aren't counted.
+    assert ctx["counts"]["findings"] == 1 and ctx["counts"]["count_only"] is True
+    assert ctx["counts"]["testcases"]["total"] == 0
 
 
 def test_control_characters_are_stripped():

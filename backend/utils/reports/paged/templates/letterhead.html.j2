@@ -1,0 +1,17 @@
+{#- A letter's letterhead (layout setting kind: letter), in place of a cover:
+    the logo and a brand rule, then the date and reference on the right, and
+    who it is for and what it is about. Plain text from the cover data; the
+    banner and marks are the document's as usual. -#}
+<header class="rw-letterhead">
+<table class="rw-lh-top"><tr>
+<td class="rw-lh-brand">{% if v.cover.logo %}<img class="rw-lh-logo" src="rw-asset:logo" alt="">{% endif %}</td>
+<td class="rw-lh-meta">
+<p class="rw-lh-date">{{ v.cover.date }}</p>
+{%- if v.cover.reference %}<p><span class="rw-lh-label">Reference</span> {{ v.cover.reference }}{% if v.cover.version %} · {{ "v" if v.cover.version[:1].isdigit() else "" }}{{ v.cover.version }}{% endif %}</p>
+{%- elif v.cover.version %}<p><span class="rw-lh-label">Version</span> {{ v.cover.version }}</p>{% endif %}
+</td>
+</tr></table>
+<div class="rw-lh-rule"></div>
+{% if v.cover.client %}<p class="rw-lh-to"><span class="rw-lh-label">To</span> {{ v.cover.client }}</p>{% endif %}
+{% if v.cover.engagement %}<p class="rw-lh-re"><span class="rw-lh-label">Re</span> {{ v.cover.engagement }}</p>{% endif %}
+</header>

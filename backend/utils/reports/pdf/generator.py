@@ -155,7 +155,10 @@ class PDFReportGenerator(MarkingMixin, StylesMixin, CoverMixin, OverviewMixin, F
         has_findings = self.doc.includes('FINDINGS')
 
         # Risk-overview dashboard (charts) — mirrors the interactive report
-        if has_findings and self.doc.shows('risk_overview') and _t(self.theme, 'show_risk_overview') is not False:
+        # A layout with no findings block still gets the overview from
+        # counts alone (doc.count_only: numbers, no titles or assets).
+        if ((has_findings or self.doc.count_only) and self.doc.shows('risk_overview')
+                and _t(self.theme, 'show_risk_overview') is not False):
             self._render_overview(elements)
 
         # Full-engagement attack graph (when small enough to read on a static page)

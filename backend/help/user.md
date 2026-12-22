@@ -582,9 +582,47 @@ silently.
 items are in a report only when its layout has a block for them, and a
 finding only when a findings summary or finding details block lets it in
 (its severity and status filters). A finding no block admits is in no count,
-chart or attack graph either. A layout with only text blocks (a cover letter,
-say) carries no finding, asset or attack graph in any format. A test case
-lists only the findings that are in the report.
+chart or attack graph either. A test case lists only the findings that are in
+the report.
+
+**Layouts without a finding block count, but never list.** A layout with no
+findings summary and no finding details block (an attestation letter, say)
+still has numbers: its key facts, risk overview and `counts.*` variables count
+every finding picked for the report (all of them unless you picked some; never
+Withdrawn ones). Only numbers are printed: no finding title, asset, evidence or
+attack graph appears in any format, a mention of a finding prints *[finding
+not in this report]*, and issuing such a report gives no finding a permanent
+number. The pre-flight check says how many findings will be counted. Once a
+layout has a finding block, counts follow that block's filters instead.
+
+**Starting layouts.** Templates › Report Layouts comes with seven layouts
+(**System** badge) to start from:
+
+| Layout | For | What it holds |
+|--------|-----|---------------|
+| External penetration test | External pentests | Cover, contents, executive summary, key facts, risk overview, findings summary, scope and method (library methodology), systems in scope, finding details (low and info compact), severity definitions, document control |
+| Internal penetration test | Internal pentests | The external layout plus the attack narrative after the findings summary and a test case appendix |
+| Web application test | Web application tests | Cover, contents, summary, risk overview, findings summary, scope, method, finding details (description, impact, steps, "How to fix", references), severity definitions |
+| Red team | Red team and purple team | Cover, contents, executive summary, key facts on attacks, attack narrative, findings, test cases, cleanup, document control |
+| Retest letter | — | A letter: opening, a table of findings with their status after the retest, sign-off |
+| Executive brief | — | Cover, the answer in one paragraph, key facts, risk overview, Critical and High findings only, next steps |
+| Attestation letter | — | A letter that confirms testing took place: counts by severity and fixed, no finding detail |
+
+Their text uses variables and `[PLACEHOLDER: …]` guidance to replace. Edit
+them as you like: RedWire never deletes or rewrites a block you changed; after
+an upgrade it only adds a new block it ships that the layout doesn't have yet.
+
+**A new engagement's layout.** When an engagement has no report layout, the
+Report Builder offers the template whose *Starting layout for* names the
+engagement's type, preselected (your own before a built-in one); **Create
+layout** makes the layout from it. A template can name a **Theme**: a layout
+made from it picks that theme in the generator.
+
+**Letters.** A layout's **Kind** (beside its name, and in the template
+editor) is *Report* or *Letter*. In the new PDF a letter has no cover and no
+contents; its first page carries a letterhead with your logo, the date, the
+reference and version, and who it is to (the client) and about (the
+engagement). Other formats print a letter's blocks as for a report.
 
 **What the client reads:**
 

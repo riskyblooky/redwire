@@ -49,6 +49,8 @@ const CEIL=(function(){
  const tids=new Set(T.map(t=>t.id));
  T.forEach(t=>{ t.finds=(t.finds||[]).filter(x=>fids.has(x)); if(t.parent&&!tids.has(t.parent)) t.parent=null; });
  const C=(R.cleanup||[]).filter(c=>ok(c)||(hid.cleanup++,false));
+ // a layout with no findings block carries counts only: rows above the ceiling go too
+ if(Array.isArray(R.tally)) R.tally=R.tally.filter(x=>ok(x)||(hid.findings+=x.n,false));
  C.forEach(c=>{ c.findings=(c.findings||[]).filter(x=>fids.has(x)); });
  R.pages=(R.pages||[]).map(pg=>ok(pg)?pg:(hid.sections++,null));
  if(R.summary&&!ok(R.summary)){ R.summary=null; hid.sections++; }
@@ -65,7 +67,7 @@ const CEIL=(function(){
    R.tcStats={...R.tcStats,total:T.length,executed:cnt(t=>t.ex),passed:cnt(t=>t.st==='pass'),failed:cnt(t=>t.st==='fail'),
      detected:cnt(t=>t.dout==='detected'),partial:cnt(t=>t.dout==='partial'),missed:cnt(t=>t.dout==='missed')}; }
  // banner: the highest level still shown, never below the engagement default
- const lvls=[M.floor].concat(F.map(f=>f.lv),F.flatMap(f=>f.ev.map(e=>e.lv)),T.map(t=>t.lv),C.map(c=>c.lv),
+ const lvls=[M.floor].concat(F.map(f=>f.lv),(R.tally||[]).map(x=>x.lv),F.flatMap(f=>f.ev.map(e=>e.lv)),T.map(t=>t.lv),C.map(c=>c.lv),
    R.pages.filter(Boolean).map(x=>x.lv),R.summary?[R.summary.lv]:[]).filter(Boolean);
  const issued=M.banner;
  const best=lvls.reduce((a,b)=>rk(b)>rk(a)?b:a,lvls[0]), entry=L.find(l=>l[0]===best);
@@ -347,6 +349,27 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
  $('#metagrid').innerHTML=(META.fields||[]).map(f=>`<div><div class="k">${esc(f[0])}</div><div class="v">${safeColor(f[2])?`<span class="mlegend"><span class="lv" style="background:${f[2]};color:${safeColor(MK.fg)||'#fff'}">${esc(f[1])}</span></span>`:esc(f[1])}</div></div>`).join('');
  const sum=R.summary; const os=$('#ov-summary');
  if(sum){ os.innerHTML=`<h3 style="font-size:15px;margin-bottom:6px">${pm(sum)}${esc(sum.title)}</h3>${sum.html}`; } else os.remove();
+ // no findings block, but the layout asks for the overview: it is drawn from
+ // counts alone (R.tally: severity and status of every finding picked, never
+ // a finding), without the asset, top-risk and status charts
+ if(!HAS.has('findings')&&Array.isArray(R.tally)&&TH.overview!==false){
+   const n=R.tally.reduce((a,x)=>a+x.n,0), c={critical:0,high:0,medium:0,low:0,info:0};
+   R.tally.forEach(x=>{ if(x.sev in c) c[x.sev]+=x.n; });
+   const fixedN=R.tally.filter(x=>x.st==='remediated').reduce((a,x)=>a+x.n,0), top=SEV_ORDER.find(k=>c[k]), rw=$('.risk-word');
+   ['#ov-charts','#toprisk-card'].forEach(s=>{ const el=$(s); if(el) el.remove(); });
+   $('#ov-sub').textContent=`${plural(n,'finding')} counted in this report.`;
+   if(top){ rw.textContent=top.toUpperCase(); rw.style.color=`var(--sev-${top})`; $('#riskcard').style.setProperty('--rc',`var(--sev-${top})`);
+     $('.risk-cap').textContent=`Highest severity among ${plural(n,'finding')}`; }
+   else { rw.textContent='No findings'; rw.style.color='var(--ok)'; $('.risk-cap').textContent='Nothing was reported in this engagement.'; }
+   $('#riskscore').innerHTML='';
+   $('#sevbar').setAttribute('role','img'); $('#sevbar').setAttribute('aria-label','Severity mix: '+SEV_ORDER.filter(k=>c[k]).map(k=>c[k]+' '+k).join(', '));
+   $('#sevbar').innerHTML=SEV_ORDER.filter(k=>c[k]).map(k=>`<span style="width:${c[k]/n*100}%;background:var(--sev-${k})" title="${c[k]} ${k}"></span>`).join('');
+   $('#sevlegend').innerHTML=SEV_ORDER.filter(k=>c[k]).map(k=>`<span class="sl"><i style="background:var(--sev-${k})"></i>${cap1(k)} <b>${c[k]}</b></span>`).join('');
+   const ts=R.tcStats, metrics=[['Findings',n,'var(--ink)']].concat(ts?[['Tests executed',ts.executed,'var(--ent-testcase)']]:[]).concat([['Remediated',fixedN,'var(--ok)']]);
+   $('#risk-metrics').innerHTML=metrics.map(([l,v,col])=>`<div><div class="rm-n" style="color:${col}">${v}</div><div class="rm-l">${l}</div></div>`).join('');
+   $('#tiles').innerHTML=Object.entries(c).map(([k,v])=>`<div class="tile" style="--sev:var(--sev-${k});cursor:default"><div class="n tnum">${v}</div><div class="l">${cap1(k)}</div></div>`).join('');
+   return;
+ }
  // no findings in the layout, or the theme turns the risk overview off:
  // the engagement facts and summary only, without the charts
  if(!HAS.has('findings')||TH.overview===false){

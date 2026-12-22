@@ -209,11 +209,16 @@ async def report_preflight(
     skip_sev = {str(x).upper() for x in body.exclude_severities}
     included, by_selection, by_layout = [], 0, 0
     excluded_counts: dict = {}
+    # No findings block: the report names no finding, but counts every one
+    # picked (utils/reports/blocks/filters.py, count_only).
+    counted_counts: dict = {}
     for f in findings:
         if f.status in statuses.excluded:
             excluded_counts[f.status] = excluded_counts.get(f.status, 0) + 1
         elif _v(f.severity).upper() in skip_sev or (chosen is not None and str(f.id) not in chosen):
             by_selection += 1
+        elif not has_findings:
+            counted_counts[f.status] = counted_counts.get(f.status, 0) + 1
         elif not admits_any(finding_filters, _v(f.severity).upper(), finding_status_group(f.status, statuses)):
             by_layout += 1
         else:
@@ -296,7 +301,8 @@ async def report_preflight(
     return ReportPreflight(
         has_findings_section=has_findings, included=len(included),
         included_by_status=_counts(included_counts), excluded_by_status=_counts(excluded_counts),
-        excluded_by_selection=by_selection, excluded_by_layout=by_layout, warnings=warnings,
+        excluded_by_selection=by_selection, excluded_by_layout=by_layout,
+        counted=sum(counted_counts.values()), counted_by_status=_counts(counted_counts), warnings=warnings,
         numbers_fixed=engagement.last_report_number is not None,
         numbers_permanent=len(included) - len(new_numbers), numbers_new=len(new_numbers),
         numbers_new_first=finding_ref(new_numbers[0], width) if new_numbers else None,

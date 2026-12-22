@@ -209,6 +209,9 @@ def key_figures(ctx: Mapping[str, Any]) -> list[dict]:
     today's ``pdf/overview.py`` shows them: overall rating (worst severity,
     with the highest numeric score), findings, assets, test cases, fixed.
     Empty list when the report has no findings (no overview is drawn)."""
+    counts = ctx.get("counts") or {}
+    if counts.get("count_only"):
+        return _count_only_figures(counts)
     findings = list(ctx.get("findings") or [])
     if not findings:
         return []
@@ -235,6 +238,26 @@ def key_figures(ctx: Mapping[str, Any]) -> list[dict]:
         {"key": "findings", "value": str(len(findings)), "label": "Findings"},
         {"key": "assets", "value": str(len(assets)), "label": "Assets affected"},
         {"key": "testcases", "value": str(tc_total), "label": "Test cases"},
+        {"key": "fixed", "value": str(fixed), "label": "Fixed"},
+    ]
+
+
+def _count_only_figures(counts: Mapping[str, Any]) -> list[dict]:
+    """The figures from counts alone (a layout with no findings block:
+    numbers of the findings picked, never the findings): no score and no
+    assets, which would need the findings themselves."""
+    total = int(counts.get("findings") or 0)
+    if not total:
+        return []
+    sev = counts.get("severity") or {}
+    worst = next((s for s in SEVERITY_ORDER if sev.get(s)), "INFO")
+    tcs = counts.get("testcases") or {}
+    fixed = int((counts.get("status_group") or {}).get("remediated") or 0)
+    return [
+        {"key": "rating", "value": _label(worst), "label": "Overall risk",
+         "note": f"{total} finding{'s' if total != 1 else ''} rated", "severity": worst},
+        {"key": "findings", "value": str(total), "label": "Findings"},
+        {"key": "testcases", "value": str(int(tcs.get("total") or 0)), "label": "Test cases"},
         {"key": "fixed", "value": str(fixed), "label": "Fixed"},
     ]
 

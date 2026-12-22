@@ -48,6 +48,12 @@ class SeedLedger:
     def should_create(self, key: str) -> bool:
         return not self._bootstrap and key not in self._seen
 
+    def has(self, key: str) -> bool:
+        """Whether the key was ever recorded (whatever kind of install:
+        for seeders that decide for themselves what to do with a key not
+        seen before, like the starting layouts' blocks)."""
+        return key in self._seen
+
     def mark(self, key: str) -> None:
         self._seen.add(key)
 

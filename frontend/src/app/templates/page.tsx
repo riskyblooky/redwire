@@ -559,6 +559,7 @@ function Templates() {
                                                             <span className="flex items-center gap-2">
                                                                 {template.name}
                                                                 {template.is_system && <Badge variant="outline" className="text-[10px]" title="Comes with RedWire: can be edited, not deleted">System</Badge>}
+                                                                {template.settings?.kind === 'letter' && <Badge variant="outline" className="text-[10px]" title="Prints as a letter: a letterhead instead of a cover, no contents">Letter</Badge>}
                                                             </span>
                                                             {!!template.engagement_types?.length && (
                                                                 <span className="block text-[11px] font-normal text-slate-500 truncate">For {template.engagement_types.join(', ')}</span>

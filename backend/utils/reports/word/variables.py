@@ -204,7 +204,8 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("cleanup[].mark_level", "text", "Classification level abbreviation ('' when none).", "U"),
 
     # ── counts (summary tables) ─────────────────────────────────────────────
-    ("counts.findings", "number", "Number of findings in the report.", 6),
+    ("counts.findings", "number", "Number of findings in the report (in a layout with no findings block, of every finding picked for it).", 6),
+    ("counts.count_only", "bool", "True when the layout has no findings block: the counts are of every finding picked for the report, and the findings list is empty.", False),
     ("counts.severity", "dict", "Findings per severity.", {"CRITICAL": 1, "HIGH": 2, "MEDIUM": 0, "LOW": 3, "INFO": 0}),
     ("counts.severity_rows", "list", "One row per severity, most severe first (zero rows included).", None),
     ("counts.severity_rows[].severity", "text", "Severity key.", "HIGH"),

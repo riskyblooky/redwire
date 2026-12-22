@@ -13,12 +13,13 @@
 <style>{{ css }}</style>
 <style>{{ v.css.rules }}</style>
 </head>
-<body class="rw-doc" data-hl="{{ v.zones.hl }}" data-hc="{{ v.zones.hc }}" data-hr="{{ v.zones.hr }}" data-fl="{{ v.zones.fl }}" data-fc="{{ v.zones.fc }}" data-fr="{{ v.zones.fr }}">
+<body class="rw-doc{{ ' rw-letter' if v.letter else '' }}" data-hl="{{ v.zones.hl }}" data-hc="{{ v.zones.hc }}" data-hr="{{ v.zones.hr }}" data-fl="{{ v.zones.fl }}" data-fc="{{ v.zones.fc }}" data-fr="{{ v.zones.fr }}">
 {% if v.banner %}{% set chip = ' rw-banner-chip' if v.banner.tlp else '' %}
 <div class="rw-banner rw-banner-top{{ chip }}"><span class="rw-banner-text">{{ v.banner.text }}</span></div>
 <div class="rw-banner rw-banner-bottom{{ chip }}"><span class="rw-banner-text">{{ v.banner.text }}</span></div>
 {% endif %}
 {% if v.header_logo %}<div class="rw-run-head"><img class="rw-run-logo" src="rw-asset:logo" alt="">{% if v.zones.hl %}<span class="rw-run-text">{{ v.zones.hl }}</span>{% endif %}</div>{% endif %}
+{% if v.letterhead %}{% include 'letterhead.html.j2' %}{% endif %}
 {% for b in v.blocks %}{% include 'blocks/' ~ b.kind ~ '.html.j2' %}{% endfor %}
 </body>
 </html>

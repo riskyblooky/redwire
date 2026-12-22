@@ -15,6 +15,13 @@ decision about *content* from it:
   finding details block prints, so a format that lays findings out its own
   way (Word, Markdown, HTML, the Classic PDF, the spreadsheet) can't print
   more than the layout asks for;
+- what is counted: a layout with no finding block at all (a letter, a
+  brief made of text and key facts) holds no finding, but its counts
+  (key facts, the risk overview's figures, ``counts.*`` variables) are of
+  every finding picked for the report: ``ReportDocument.counted`` carries
+  severity and status only, never a title, asset or evidence. With a
+  finding block, counts follow the union of its filters as before
+  (``count_only``, ``blocks/filters.py``);
 - order: findings most-severe first, then by score (highest first, unscored
   last), then oldest first, then id, so a finding's F-number is the same
   every time the report is generated; test cases as a parent → child tree;
@@ -322,6 +329,23 @@ class FindingItem:
     custom_field_keys: list[str] = field(default_factory=list)
 
 
+# Blocks that print counts of the findings (in a count-only layout, of
+# ``ReportDocument.counted``).
+COUNT_BLOCKS = ('key_facts', 'risk_overview')
+
+
+@dataclass(frozen=True)
+class CountedFinding:
+    """What a count knows of a finding: its severity and status, nothing
+    that names or describes it. ``level`` is its effective classification
+    (the banner covers what was counted)."""
+    severity: str             # CRITICAL ... INFO
+    status: str               # the status key
+    status_group: str         # open | progress | remediated | accepted
+    status_label: str         # what the client reads
+    level: Optional[str] = None
+
+
 @dataclass
 class LinkedFinding:
     ref: Optional[str]        # always set: only findings in this report are linked
@@ -447,6 +471,12 @@ class ReportDocument:
     # The block preview: the record kinds (FINDINGS, TESTCASES…) the whole
     # layout has, for counts; None: those of ``sections``.
     record_kinds: Any = None
+    # What counts count (key facts, the risk overview, counts.* variables):
+    # the findings in the document, or, in a layout with no finding block
+    # (``count_only``), every finding picked for the report, as severity and
+    # status only (blocks/filters.py). None: derived from ``findings``.
+    counted: Optional[list] = None
+    count_only: bool = False
 
     def shows(self, part: str) -> bool:
         """Whether the layout has a block of this structural kind (cover,
@@ -567,9 +597,21 @@ class ReportDocument:
     def testcase(self, tc_id) -> Optional[TestcaseItem]:
         return self._testcases_by_id.get(tc_id)
 
+    @property
+    def tally(self) -> list:
+        """The findings counts are of (``CountedFinding``): ``counted``
+        when set, else the findings the document holds."""
+        if self.counted is not None:
+            return self.counted
+        return [counted_of(f) for f in self.findings]
+
     def __post_init__(self):
         self._findings_by_id = {f.id: f for f in self.findings}
         self._testcases_by_id = {t.id: t for t in self.testcases}
+
+
+def counted_of(f: 'FindingItem') -> CountedFinding:
+    return CountedFinding(f.severity, f.status, f.status_group, f.status_label, f.mark.level)
 
 
 _FINDING_FIELDS = [
@@ -691,6 +733,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     (``ReportDocument.resolve_variables``)."""
     from utils.reports import xrefs as _xrefs
     from utils.reports import blocks as _blocks
+    from utils.reports.blocks import filters as _filters
     from utils.reports.blocks.filters import admits_any
 
     engine = MarkingEngine(marking_profile, engagement) if marking_profile else None
@@ -705,7 +748,18 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     ctx_specs = block_specs if context_sections is None else _blocks.specs(context_sections)
     need = _blocks.needs(ctx_specs)
     finding_filters = _blocks.finding_block_options(ctx_specs)
-    if not finding_filters:
+    count_only = _filters.count_only(finding_filters)
+    counted = None
+    if count_only:
+        # No finding block: nothing about a finding is printed, but counts
+        # are of every finding picked for the report (the route's
+        # selection: excluded statuses already gone). Severity and status
+        # only; the finding rows go no further than this.
+        counted = [CountedFinding(
+            severity=_v(f.severity).upper(), status=_v(getattr(f, 'status', None)),
+            status_group=finding_status_group(getattr(f, 'status', None), finding_statuses),
+            status_label=finding_status_label(getattr(f, 'status', None), finding_statuses),
+            level=mk.of(f).level) for f in (findings or [])]
         findings = []
     else:
         findings = [f for f in (findings or [])
@@ -845,14 +899,21 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             levels += [e.mark.level for e in f.evidence]
         levels += [t.mark.level for t in t_items]
         levels += [c.mark.level for c in c_items]
+        # What a count-only layout prints counts of: a figure about a
+        # finding is marked no lower than the finding (the safe side). Only
+        # when the layout prints a count (key facts, the risk overview, a
+        # ``counts.`` variable in a block): a text-only layout's banner
+        # stays the engagement default (marking gate R7).
+        if counted and any(b.kind in COUNT_BLOCKS or 'counts.' in (b.content or '') for b in b_items):
+            levels += [c.level for c in counted]
         top = engine.highest(levels)
         b = engine.banner(top) if top else None
         if b:
             banner = Banner(top, *b)
 
     counts = {s: 0 for s in SEVERITY_ORDER}
-    for f in f_items:
-        counts[f.severity] = counts.get(f.severity, 0) + 1
+    for c in (counted if count_only else [counted_of(f) for f in f_items]):
+        counts[c.severity] = counts.get(c.severity, 0) + 1
 
     title = (getattr(theme, 'cover_title', None) if theme else None) or default_title
     doc = ReportDocument(
@@ -868,6 +929,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         version=' '.join(str(getattr(theme, 'report_version', None) or '').split()) if theme else '',
         theme=theme, client_row=client, raw_title=title, targets=targets,
         record_kinds=(None if context_sections is None
-                      else {_LEGACY_KIND[sp.kind] for sp in ctx_specs if sp.kind in _LEGACY_KIND}))
+                      else {_LEGACY_KIND[sp.kind] for sp in ctx_specs if sp.kind in _LEGACY_KIND}),
+        counted=counted, count_only=count_only)
     doc.resolve_variables()
     return doc

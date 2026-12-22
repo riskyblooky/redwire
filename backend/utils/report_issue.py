@@ -36,7 +36,9 @@ async def report_finding_numbers(db: AsyncSession, engagement: Engagement, confi
     /reports/generate chooses them: the engagement's findings minus excluded
     statuses and severities, the picked ones if a selection is given, and
     for a rendered format only those some finding block of the layout admits
-    (none when it has no finding block: the disclosure rule)."""
+    (the disclosure rule). A layout with no finding block (a letter, a
+    count-only brief) prints counts of the findings but no finding and no
+    number, so issuing it fixes none: ``{}``."""
     from models.report_layout import ReportSection
     from utils.reports import blocks
     from utils.reports.blocks.filters import admits_any
@@ -51,7 +53,7 @@ async def report_finding_numbers(db: AsyncSession, engagement: Engagement, confi
             .order_by(ReportSection.sort_order)
         )).scalars().all()
         filters = blocks.finding_block_options(blocks.specs(rows))
-        if not filters:
+        if blocks.filters.count_only(filters):
             return {}
     q = select(Finding).where(Finding.engagement_id == engagement.id)
     if config.exclude_severities:

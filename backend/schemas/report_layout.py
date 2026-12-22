@@ -86,8 +86,12 @@ class ReportSectionResponse(read_fields(ReportSectionBase)):
 
 
 class LayoutSettings(BaseModel):
-    """Layout-wide choices (9.1). ``kind`` letter is for the starting
-    layouts (M9); today it is stored and returned only."""
+    """Layout-wide choices (9.1). ``kind`` letter: the new PDF engine
+    prints a letterhead on the first page instead of a cover, and no
+    contents (the letters among the starting layouts, M9). The other
+    formats print a letter's blocks as they print any layout's.
+    ``default_theme_id``: the theme the Reporting tab picks for a layout
+    made from this template."""
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["report", "letter"] = "report"

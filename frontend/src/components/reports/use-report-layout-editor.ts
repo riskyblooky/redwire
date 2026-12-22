@@ -15,7 +15,7 @@ import {
 import { useSaveLayoutAsTemplate, useUpdateReportLayoutTemplate } from '@/lib/hooks/use-report-layout-templates';
 import { useInvalidateBlockPreviews } from '@/lib/hooks/use-report-blocks';
 import { getErrorMessage } from '@/components/ui/confirm-dialog';
-import type { ReportLayout } from '@/lib/types';
+import type { LayoutSettings, ReportLayout } from '@/lib/types';
 import {
     adoptSavedSectionIds, sectionFromServer, sectionSnapshot, toSectionPayload, type LocalSection,
 } from '@/lib/report-sections';
@@ -29,9 +29,11 @@ function snapshotsOf(sections: LocalSection[]): Map<string, string> {
     return new Map(sections.filter(s => s.id).map(s => [s.id!, sectionSnapshot(s)]));
 }
 
-export function useReportLayoutEditor(engagementId: string, { confirm, focusSectionId }: {
+export function useReportLayoutEditor(engagementId: string, { confirm, focusSectionId, onImported }: {
     confirm: Confirm;
     focusSectionId?: string | null;
+    /** A layout was made from a template (the generator picks the template's theme). */
+    onImported?: (layout: ReportLayout) => void;
 }) {
     const layoutsQuery = useReportLayouts(engagementId);
     const layouts = useMemo(() => layoutsQuery.data ?? [], [layoutsQuery.data]);
@@ -45,6 +47,8 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
 
     const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(null);
     const [layoutName, setLayoutNameState] = useState('');
+    // Layout-wide settings (kind: report or letter, ...), saved with the layout.
+    const [layoutSettings, setLayoutSettingsState] = useState<LayoutSettings | null>(null);
     // updated_at of the layout as loaded: sent with Save so a stale copy
     // can't overwrite co-editors (the backend answers 409).
     const [layoutVersion, setLayoutVersion] = useState<string | null>(null);
@@ -63,6 +67,7 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
         setSelectedLayoutId(layout.id);
         setLayoutVersion(layout.updated_at);
         setLayoutNameState(layout.name);
+        setLayoutSettingsState(layout.settings ?? null);
         setSectionsState(next);
         setSaved(snapshotsOf(next));
         const keep = keepSelection ? next.find(s => s.id === keepSelection) : undefined;
@@ -75,6 +80,7 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
         setSelectedLayoutId(null);
         setLayoutVersion(null);
         setLayoutNameState('');
+        setLayoutSettingsState(null);
         setSectionsState([]);
         setSaved(new Map());
         setSelectedBlockId(null);
@@ -113,6 +119,12 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
     }, []);
 
     const setLayoutName = (name: string) => { setLayoutNameState(name); setIsDirty(true); };
+    /** Report or letter (a letter: letterhead, no cover or contents, in the new PDF). */
+    const layoutKind: 'report' | 'letter' = layoutSettings?.kind === 'letter' ? 'letter' : 'report';
+    const setLayoutKind = (kind: 'report' | 'letter') => {
+        setLayoutSettingsState(prev => ({ ...(prev ?? {}), kind }));
+        setIsDirty(true);
+    };
 
     /** Saves the layout; resolves true only when it was saved. */
     const save = async (): Promise<boolean> => {
@@ -126,11 +138,14 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
             if (selectedLayoutId) {
                 result = await updateLayout.mutateAsync({
                     engagementId, layoutId: selectedLayoutId, name: layoutName, sections: payload,
+                    // Sent only when set, so a layout without settings stays without.
+                    ...(layoutSettings ? { settings: layoutSettings } : {}),
                     expected_updated_at: layoutVersion ?? undefined,
                 });
                 toast.success('Layout saved');
             } else {
-                result = await createLayout.mutateAsync({ engagementId, name: layoutName, sections: payload });
+                result = await createLayout.mutateAsync({ engagementId, name: layoutName, sections: payload,
+                    ...(layoutSettings ? { settings: layoutSettings } : {}) });
                 setSelectedLayoutId(result.id);
                 toast.success('Layout created');
             }
@@ -201,6 +216,7 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
             const imported = await importFromTemplate.mutateAsync({ engagementId, templateId });
             applyLayout(imported);
             toast.success('Layout imported from template');
+            onImported?.(imported);
             return true;
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to import template'));
@@ -263,7 +279,7 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
 
     return {
         layoutsQuery, layouts,
-        selectedLayoutId, layoutName, setLayoutName, sections, setSections,
+        selectedLayoutId, layoutName, setLayoutName, layoutKind, setLayoutKind, sections, setSections,
         selectedBlockId, setSelectedBlockId, isDirty, errors,
         loadLayout, save, deleteLayout, importTemplate, createNew, saveAsTemplate, openSection, isSaved, savedLinked,
         surfaceRefs,

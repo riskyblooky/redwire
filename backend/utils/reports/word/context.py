@@ -164,17 +164,25 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
         'page_break_before': bool(s.page_break_before),
     } for s in doc.sections]
 
-    # Counts over what this report contains.
+    # Counts over what this report contains: its findings, or, in a layout
+    # with no finding block (count-only), every finding picked for the
+    # report, as severity and status only (content.CountedFinding).
+    count_only = bool(getattr(doc, 'count_only', False))
+    if count_only:
+        tally = [(c.severity, clean(c.status), clean(c.status_label), clean(c.status_group))
+                 for c in (doc.counted or [])]
+    else:
+        tally = [(f['severity'], f['status'], f['status_label'], f['status_group']) for f in findings]
     sev_counts = {s: 0 for s in SEVERITY_ORDER}
     status_counts: dict[str, int] = {}
     status_label_counts: dict[str, list] = {}   # client label → [first status key, count]
     group_counts = {g: 0 for g in _STATUS_GROUPS}
-    for f in findings:
-        sev_counts[f['severity']] = sev_counts.get(f['severity'], 0) + 1
-        status_counts[f['status']] = status_counts.get(f['status'], 0) + 1
-        row = status_label_counts.setdefault(f['status_label'], [f['status'], 0])
+    for sev, st, st_label, grp in tally:
+        sev_counts[sev] = sev_counts.get(sev, 0) + 1
+        status_counts[st] = status_counts.get(st, 0) + 1
+        row = status_label_counts.setdefault(st_label, [st, 0])
         row[1] += 1
-        group_counts[f['status_group']] = group_counts.get(f['status_group'], 0) + 1
+        group_counts[grp] = group_counts.get(grp, 0) + 1
     tc_status = [t['status'] for t in testcases]
     tc_out = [t['detection_outcome'] for t in testcases]
     executed = sum(1 for t in t_items if getattr(t.src, 'is_executed', None))
@@ -226,7 +234,10 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
         'testcases': testcases,
         'cleanup': cleanup,
         'counts': {
-            'findings': len(findings),
+            'findings': len(tally),
+            # Counts of findings the report doesn't hold (a layout with no
+            # finding block): print numbers, never look for the findings.
+            'count_only': count_only,
             'severity': sev_counts,
             'severity_rows': [{'severity': s, 'label': s.title(), 'count': sev_counts[s],
                                'color': sev_color(s)} for s in SEVERITY_ORDER],

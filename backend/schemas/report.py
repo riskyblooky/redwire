@@ -139,6 +139,11 @@ class ReportPreflight(ResponseModel):
     excluded_by_status: List[PreflightStatusCount]
     excluded_by_selection: int
     excluded_by_layout: int
+    # A layout with no findings block holds no finding, but its counts (key
+    # facts, risk overview, counts.* variables) are of every finding picked:
+    # how many those are, by status (numbers only reach the report).
+    counted: int = 0
+    counted_by_status: List[PreflightStatusCount] = []
     warnings: List[PreflightWarning]
     # Finding numbers: whether this engagement has issued a report (so some
     # numbers are permanent); of the included findings, how many have a

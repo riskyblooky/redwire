@@ -443,6 +443,18 @@ class HTMLReportGenerator:
                 'toc': toc, 'pages': pages, 'summary': summary,
                 'findings': findings, 'testcases': testcases, 'assets': assets,
                 'cleanup': cleanup, 'chain': chain}
+        if doc.count_only and theme['overview']:
+            # A layout with no findings block: the overview is drawn from
+            # counts of every finding picked for the report. Severity,
+            # status group and level only (the "at or below" view drops a
+            # row above its ceiling as it drops a finding), never a finding.
+            rows: dict = {}
+            for c in doc.tally:
+                key = (c.severity.lower(), c.status_group, c.level)
+                rows[key] = rows.get(key, 0) + 1
+            data['tally'] = [{'sev': sev, 'st': st, 'lv': lv, 'n': n}
+                             for (sev, st, lv), n in sorted(rows.items(), key=lambda kv: (
+                                 _SEV_KEYS.index(kv[0][0]) if kv[0][0] in _SEV_KEYS else 9, kv[0][1], kv[0][2] or ''))]
         if cv_nodes:
             data['chainVault'] = [
                 {'id': v['id'], 'label': v['label'], 'itype': v['itype']} for v in cv_nodes

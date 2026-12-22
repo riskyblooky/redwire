@@ -36,6 +36,25 @@
 /* image: the photo is behind everything; no brand bar over a picture. */
 .rw-cover-image .rw-cover-bar { display: none; }
 
+/* ── letter (layout setting kind: letter) ──────────────────────────── */
+/* A letterhead on the first page instead of a cover; quieter headings. */
+.rw-letterhead { margin: 0 0 calc(9mm * var(--rw-space)); break-inside: avoid; }
+.rw-lh-top { width: 100%; border-collapse: collapse; }
+.rw-lh-top td { vertical-align: bottom; padding: 0; }
+.rw-lh-logo { display: block; height: 14mm; width: auto; max-width: 70mm; }
+.rw-lh-meta { text-align: right; color: var(--rw-mute); font-size: 0.92em; }
+.rw-doc .rw-lh-meta p { margin: 0 0 0.8mm; }
+.rw-doc .rw-lh-date { color: var(--rw-ink); font-weight: 600; }
+.rw-lh-rule { height: 1.2mm; background: var(--rw-brand); margin: 4mm 0 6mm; }
+.rw-lh-label { display: inline-block; min-width: 18mm; color: var(--rw-mute); font-size: 0.85em;
+  text-transform: uppercase; letter-spacing: 0.06em; }
+.rw-lh-meta .rw-lh-label { min-width: 0; margin-right: 1.5mm; }
+.rw-doc .rw-lh-to, .rw-doc .rw-lh-re { margin: 0 0 1.5mm; color: var(--rw-ink); }
+.rw-letter .rw-block { margin-top: calc(6mm * var(--rw-space)); }
+.rw-letter .rw-letterhead + .rw-block { margin-top: 0; }
+.rw-doc.rw-letter .rw-chapter { font-size: 14pt; margin: 0 0 calc(3mm * var(--rw-space)); }
+.rw-letter .rw-chapter::before { display: none; }
+
 /* ── chapters and contents ─────────────────────────────────────────── */
 /* A short brand bar above every chapter title carries the brand colour. */
 .rw-doc .rw-chapter { font-size: 22pt; font-weight: 600; margin: 0 0 calc(6mm * var(--rw-space));

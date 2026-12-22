@@ -8,8 +8,9 @@
  * from the block's schema). No preview here: a preview needs an
  * engagement's data.
  *
- * Top card: name, description, and the engagement types the template is the
- * starting layout for. System templates (seeded) carry a badge and can't be
+ * Top card: name, description, kind (report or letter), the theme a layout
+ * made from it is generated with, and the engagement types the template is
+ * the starting layout for. System templates (seeded) carry a badge and can't be
  * deleted. Route `[id]=new` creates a new template. Saves redirect to
  * `/templates?tab=report-layouts`.
  */
@@ -36,6 +37,10 @@ import { useReportBlocks } from '@/lib/hooks/use-report-blocks';
 import { useCustomFieldDefs } from '@/lib/hooks/use-custom-fields';
 import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
+import { useReportThemes } from '@/lib/hooks/use-report-themes';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { LayoutKindField } from '@/components/reports/layout-kind-field';
+import type { LayoutSettings } from '@/lib/types';
 import { toast } from 'sonner';
 import { getErrorMessage, useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { useNavigationGuard } from '@/lib/hooks/use-navigation-guard';
@@ -65,6 +70,7 @@ export default function ReportLayoutTemplateEditPage() {
     const { data: engagementTypes = [] } = useEngagementTypes();
     const { data: customFieldDefs = [] } = useCustomFieldDefs('finding');
     const { data: markingProfiles = [] } = useMarkingProfiles();
+    const { data: themes = [] } = useReportThemes();
     // A template has no engagement: its markings use the default profile's levels.
     const markingProfile = markingProfiles.find(p => p.is_default && p.levels.length > 0);
     const ctx: OptionsContext = useMemo(() => ({
@@ -74,6 +80,8 @@ export default function ReportLayoutTemplateEditPage() {
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [types, setTypes] = useState<string[]>([]);
+    // Layout-wide settings: kind (report / letter) and the default theme.
+    const [settings, setSettings] = useState<LayoutSettings | null>(null);
     const [sections, setSectionsState] = useState<LocalSection[]>([]);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [errors, setErrors] = useState<Record<string, string>>({});
@@ -84,6 +92,7 @@ export default function ReportLayoutTemplateEditPage() {
             setName(existingTemplate.name);
             setDescription(existingTemplate.description || '');
             setTypes(existingTemplate.engagement_types ?? []);
+            setSettings(existingTemplate.settings ?? null);
             setSectionsState([...existingTemplate.sections].sort((a, b) => a.sort_order - b.sort_order).map(sectionFromServer));
             setLoaded(true);
         }
@@ -93,7 +102,8 @@ export default function ReportLayoutTemplateEditPage() {
 
     // What Save sends; also the leave-page guard's dirty snapshot.
     const sectionPayload = toTemplateSectionPayload(sections);
-    const isDirty = useSnapshotDirty({ name, description, types, sections: sectionPayload }, isNew || loaded);
+    const isDirty = useSnapshotDirty({ name, description, types, settings, sections: sectionPayload }, isNew || loaded);
+    const setSetting = (patch: LayoutSettings) => setSettings(prev => ({ ...(prev ?? {}), ...patch }));
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const { navigateWithGuard } = useNavigationGuard(isDirty, confirm);
     const { duplicate, isPending: duplicating } = useTemplateDuplicate();
@@ -118,6 +128,7 @@ export default function ReportLayoutTemplateEditPage() {
             if (isNew) {
                 await createTemplate.mutateAsync({
                     name, description: description || undefined, engagement_types: types, sections: sectionPayload,
+                    ...(settings ? { settings } : {}),
                 });
                 toast.success('Template created');
             } else {
@@ -125,6 +136,7 @@ export default function ReportLayoutTemplateEditPage() {
                     id: templateId, name,
                     description,  // '' clears (the backend skips null)
                     engagement_types: types, sections: sectionPayload,
+                    ...(settings ? { settings } : {}),
                 });
                 toast.success('Template updated');
             }
@@ -237,6 +249,28 @@ export default function ReportLayoutTemplateEditPage() {
                                     placeholder="Brief description of this template" className="bg-slate-950/50 border-slate-800 text-white" />
                             </div>
                         </div>
+                        <div className="flex items-end gap-4 flex-wrap">
+                            <LayoutKindField value={settings?.kind === 'letter' ? 'letter' : 'report'} onChange={kind => setSetting({ kind })} />
+                            <div className="space-y-1.5">
+                                <Label htmlFor="tpl-theme" className="text-xs text-slate-400 uppercase tracking-wide">Theme</Label>
+                                <Select value={settings?.default_theme_id || '_none'}
+                                    onValueChange={v => setSetting({ default_theme_id: v === '_none' ? null : v })}>
+                                    <SelectTrigger id="tpl-theme" className="bg-slate-950/50 border-slate-800 text-white h-9 w-[240px]"
+                                        title="The theme the Reporting tab picks for a layout made from this template">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent className="bg-slate-900 border-slate-800 text-white">
+                                        <SelectItem value="_none" className="focus:bg-primary/20 focus:text-primary">The default theme</SelectItem>
+                                        {themes.map(t => (
+                                            <SelectItem key={t.id} value={t.id} className="focus:bg-primary/20 focus:text-primary">{t.name}</SelectItem>
+                                        ))}
+                                        {settings?.default_theme_id && !themes.some(t => t.id === settings.default_theme_id) && (
+                                            <SelectItem value={settings.default_theme_id} className="focus:bg-primary/20 focus:text-primary">A deleted theme (the default is used)</SelectItem>
+                                        )}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
                         <div className="space-y-1.5">
                             <Label className="text-xs text-slate-400 uppercase tracking-wide">Starting layout for</Label>
                             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Engagement types">
@@ -254,7 +288,7 @@ export default function ReportLayoutTemplateEditPage() {
                                 {typeNames.length === 0 && <span className="text-xs text-muted-foreground">No engagement types are set up.</span>}
                             </div>
                             <p className="text-xs text-slate-500">
-                                Engagements of these types are offered this template first when they import a layout. None: any engagement.
+                                An engagement of these types with no layout yet is offered this template, preselected; the Import Template list shows it first. None: no engagement type.
                             </p>
                         </div>
                     </CardContent>

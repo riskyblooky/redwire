@@ -150,7 +150,14 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     // ── The open layout (the builder edits it; the generator reads it) ──
     const searchParams = useSearchParams();
     const { confirm, ConfirmDialog } = useConfirmDialog();
-    const layoutEditor = useReportLayoutEditor(engagementId, { confirm, focusSectionId: searchParams?.get('sectionId') || null });
+    const layoutEditor = useReportLayoutEditor(engagementId, {
+        confirm, focusSectionId: searchParams?.get('sectionId') || null,
+        // A layout made from a template that names a theme: generate with it.
+        onImported: (layout) => {
+            const themeId = layout.settings?.default_theme_id;
+            if (themeId && themes.some(t => t.id === themeId)) setSelectedThemeId(themeId);
+        },
+    });
     const { selectedLayoutId, layoutName, sections, isDirty, layouts } = layoutEditor;
 
     // ── Temporary item selection (not saved in layout) ──
@@ -933,6 +940,7 @@ function PreflightCard({ data, loading, failed, isDirty, engagementId, onOpenSec
                         {isDirty && (
                             <p className="text-amber-400/80">Checks the saved layout. Save your changes to check them too.</p>
                         )}
+                        {data.has_findings_section ? (
                         <div className="space-y-1.5">
                             <p className="text-slate-300">
                                 <span className="font-semibold text-white">{data.included}</span> {pluralize(data.included, 'finding')} will be included
@@ -945,6 +953,23 @@ function PreflightCard({ data, loading, failed, isDirty, engagementId, onOpenSec
                                 </ul>
                             )}
                         </div>
+                        ) : (
+                        <div className="space-y-1.5">
+                            <p className="text-slate-300">
+                                <span className="font-semibold text-white">{data.counted ?? 0}</span> {pluralize(data.counted ?? 0, 'finding')} will be counted
+                            </p>
+                            {!!data.counted_by_status?.length && (
+                                <ul className="space-y-0.5 text-slate-400">
+                                    {data.counted_by_status.map(x => (
+                                        <li key={x.status} className="flex justify-between gap-2"><span>{x.label}</span><span className="tabular-nums">{x.count}</span></li>
+                                    ))}
+                                </ul>
+                            )}
+                            <p className="text-slate-400">
+                                This layout has no Findings summary or Finding details block: key facts, the risk overview and counts in text give numbers only. No finding title, asset or evidence is printed, and issuing it fixes no finding numbers.
+                            </p>
+                        </div>
+                        )}
                         {data.numbers_fixed && data.included > 0 && (
                             <p className="text-slate-400" title="A finding keeps the number from the first issued report that held it. Findings are still listed most severe first, so numbers can read out of order.">
                                 <span className="font-semibold text-slate-200">{data.numbers_permanent ?? 0}</span> {pluralize(data.numbers_permanent ?? 0, 'finding')} {(data.numbers_permanent ?? 0) === 1 ? 'has a' : 'have'} permanent {pluralize(data.numbers_permanent ?? 0, 'number')}
@@ -954,9 +979,6 @@ function PreflightCard({ data, loading, failed, isDirty, engagementId, onOpenSec
                                 </>)}
                                 .
                             </p>
-                        )}
-                        {!data.has_findings_section && (
-                            <p className="text-amber-400/80">This layout has no Findings summary or Finding details block, so the report holds no findings, risk overview or attack graph.</p>
                         )}
                         {leftOut > 0 && (
                             <div className="space-y-1.5">

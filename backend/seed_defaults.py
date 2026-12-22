@@ -11,6 +11,7 @@ operator running `docker compose -f docker-compose.dev.yml up` for the first tim
   - one default report theme
   - one default report layout template
   - the report content library's system items
+  - the seven starting layouts (system layout templates, repaired in place)
   - finding templates + testcase templates
 
 The function `seed_all_defaults()` is invoked from main.py's lifespan
@@ -563,6 +564,17 @@ async def seed_report_content_items() -> int:
         return added
 
 
+async def seed_starting_layouts() -> str:
+    """The seven starting layouts (utils/reports/starting_layouts.py):
+    created when missing, repaired otherwise. After the content library,
+    whose items they link."""
+    from utils.reports.starting_layouts import ensure_starting_layouts
+    async with AsyncSessionLocal() as db:
+        result = await ensure_starting_layouts(db)
+        await db.commit()
+        return result.summary()
+
+
 # ── Finding + testcase templates ────────────────────────────────────
 
 async def _admin_id(db) -> str | None:
@@ -660,6 +672,7 @@ async def seed_all_defaults():
     await _run("report theme", seed_default_report_theme, lambda ok: ok and "+1 (RedWire Default)")
     await _run("report layout", seed_default_report_layout, lambda ok: ok and f"+1 ({_DEFAULT_LAYOUT_NAME})")
     await _run("report content library", seed_report_content_items, lambda n: n and f"+{n}")
+    await _run("starting layouts", seed_starting_layouts, lambda msg: msg)
     await _run("finding templates", seed_finding_templates, lambda n: n and f"+{n}")
     await _run("testcase templates", seed_testcase_templates, lambda n: n and f"+{n}")
     await _run("system widgets", seed_system_widgets, lambda n: n and f"+{n}")

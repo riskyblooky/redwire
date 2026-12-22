@@ -1,7 +1,9 @@
 """Up to four headline figures, each computed from what the report includes
 or typed in. Counts cover only the findings the layout's finding blocks
 admit and the test cases a test cases block brings in (the disclosure rule):
-a key fact never counts what the report leaves out."""
+a key fact never counts what the report leaves out. In a layout with no
+finding block at all, finding counts are of every finding picked for the
+report (``blocks/filters.py``): numbers only."""
 from __future__ import annotations
 
 from typing import Literal, Optional

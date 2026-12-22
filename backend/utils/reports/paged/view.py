@@ -410,6 +410,11 @@ class BlockView:
         return items[: self.limit] if self.limit else items
 
 
+# Blocks a letter leaves out: its letterhead takes the cover's place, and a
+# letter has no contents.
+LETTER_SKIPS = ('cover', 'contents')
+
+
 def build_view(job: dict, assets: dict, dropped: Optional[dict] = None, *,
                probe: Optional[Callable] = None, burn: Optional[Callable] = None) -> dict:
     """The template context. ``assets`` are the checked files (key → path);
@@ -420,10 +425,13 @@ def build_view(job: dict, assets: dict, dropped: Optional[dict] = None, *,
 
     v = BlockView(job, assets, probe=probe, burn=burn)
     ctx, paged = v.ctx, v.paged
+    # A letter (layout setting kind: letter) has a letterhead on its first
+    # page instead of a cover, and no contents: those blocks don't print.
+    letter = (paged.get('layout') or {}).get('kind') == 'letter'
     out: list = []
     for b in paged['blocks']:
         block = _blocks.get(b['kind'])
-        if block is None:
+        if block is None or (letter and b['kind'] in LETTER_SKIPS):
             continue
         built = block.build(v, b)
         if built:
@@ -452,7 +460,9 @@ def build_view(job: dict, assets: dict, dropped: Optional[dict] = None, *,
     return {
         'lang': paged.get('lang', 'en'), 'meta': paged['meta'], 'banner': paged.get('banner'),
         'draft': bool(job.get('draft')), 'zones': theme['zones'], 'theme': theme, 'cover': cover,
-        'header_logo': 'logo' in assets,
+        'header_logo': 'logo' in assets, 'letter': letter,
+        # Not in a block preview (one block, not the letter's first page).
+        'letterhead': letter and not v.limit,
         'structural_mark': v.structural, 'per_row': v.per_row,
         'contents': v.contents, 'blocks': out, 'css': css,
         'figures': v.figures.n, 'stamped': v.figures.stamped,

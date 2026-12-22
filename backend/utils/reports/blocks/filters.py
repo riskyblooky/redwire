@@ -8,6 +8,16 @@ format. ``content.build_report_document`` applies the union before anything
 else; the paged view then applies each block's own filter to choose what
 that block prints.
 
+Counting (user decision 2026-12-22): a layout with **no** finding block at
+all (a letter, an executive brief made of text and key facts) is
+*count-only*. It holds no finding (no title, asset, evidence, mention
+target, attack narrative or issued number), but the count-only parts
+(``key_facts``, the ``risk_overview`` figures and the ``counts.*``
+variables) count every finding picked for the report: the generate
+request's selection, excluded statuses (Withdrawn) already gone. Only
+severity and status reach them (``content.CountedFinding``). A layout with
+a finding block keeps counting the union of its filters.
+
 Plain functions over plain data (no pydantic, no ORM): the paged render
 process imports this too.
 """
@@ -37,3 +47,10 @@ def admits(options: Optional[dict], severity: str, status_group: str) -> bool:
 def admits_any(finding_block_options: Iterable[Optional[dict]], severity: str, status_group: str) -> bool:
     """The union: admitted by at least one finding block."""
     return any(admits(o, severity, status_group) for o in finding_block_options)
+
+
+def count_only(finding_block_options) -> bool:
+    """Whether a layout (its finding blocks' options) is count-only: no
+    finding block at all, so counts are of the whole selection and nothing
+    else about a finding is printed."""
+    return not list(finding_block_options or [])

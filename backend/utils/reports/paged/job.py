@@ -305,7 +305,10 @@ def build_job(gen, directory: str) -> dict:
             'figures': {eid: {'key': {str(k).lower(): v for k, v in ev_keys.items()}.get(eid), 'label': label}
                         for eid, label in (doc.targets.figures.items() if doc.targets else ())},
         },
-        'layout': {'number_headings': bool((doc.layout_settings or {}).get('number_headings'))},
+        'layout': {'number_headings': bool((doc.layout_settings or {}).get('number_headings')),
+                   # A letter (settings.kind): no cover, no contents, a
+                   # letterhead on the first page (view.build_view).
+                   'kind': 'letter' if (doc.layout_settings or {}).get('kind') == 'letter' else 'report'},
         'limit_items': getattr(gen, 'limit_items', None),
         'theme': {
             'page_size': 'a4' if str(_t(theme, 'page_size') or '').lower() == 'a4' else 'letter',

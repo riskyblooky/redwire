@@ -175,14 +175,25 @@ class OverviewMixin:
     def _render_overview(self, elements):
         """A risk-overview dashboard page: rating + severity donut + key-metric
         tiles + exposure-by-asset — mirroring the interactive report overview."""
-        if not self.findings:
-            return
+        count_only = self.doc.count_only
+        if count_only:
+            # No findings block: the overview of counts alone (every finding
+            # picked for the report), with no score, assets or exposure.
+            tally = self.doc.tally
+            if not tally:
+                return
+            total = len(tally)
+            rating = next(s for s in _SEV_ORDER if any(c.severity == s for c in tally))
+            numeric = []
+        else:
+            if not self.findings:
+                return
+            total = len(self.findings)
+            rating = self.doc.findings[0].severity
+            # Only numeric models carry a real score; categorical ones store a
+            # nominal sort key that must not be shown as e.g. "CVSS up to 9.5".
+            numeric = [f for f in self.findings if _score_info(f)['score']]
         counts = {k: v for k, v in self.doc.severity_counts.items() if v}
-        total = len(self.findings)
-        rating = self.doc.findings[0].severity
-        # Only numeric models carry a real score; categorical ones store a
-        # nominal sort key that must not be shown as e.g. "CVSS up to 9.5".
-        numeric = [f for f in self.findings if _score_info(f)['score']]
         score = float(max(f.cvss_score for f in numeric)) if numeric else 0.0
         muted = _t(self.theme, 'muted_text_color')
         body = _t(self.theme, 'body_text_color')
@@ -193,7 +204,7 @@ class OverviewMixin:
         rating_p = Paragraph(rating, ParagraphStyle(name='_rating', parent=self.styles['Normal'],
             fontSize=26, fontName=_bold_font(self._theme_font()), textColor=colors.HexColor(self._sev_hex(rating)), leading=27))
         score_line = (f'{_escape_xml(_score_label(numeric))} up to <b>{score:.1f}</b>'
-                      if numeric else f'{len(self.findings)} findings rated')
+                      if numeric else f'{total} findings rated')
         score_p = Paragraph(score_line, ParagraphStyle(name='_rscore',
             parent=self.styles['Normal'], fontSize=10, textColor=colors.HexColor(body), leading=13))
         cap_p = Paragraph('Overall risk posture', ParagraphStyle(name='_rcap', parent=self.styles['Normal'],
@@ -208,10 +219,10 @@ class OverviewMixin:
             for a in (f.assets or []):
                 d = agg.setdefault(a.name, {})
                 d[sev] = d.get(sev, 0) + 1
-        fixed = sum(1 for f in self.doc.findings if f.status_group == 'remediated')
+        fixed = sum(1 for c in self.doc.tally if c.status_group == 'remediated')
         tiles = self._metric_tiles([
             ('FINDINGS', total, body),
-            ('ASSETS', len(agg), '#3B82F6'),
+            *([] if count_only else [('ASSETS', len(agg), '#3B82F6')]),
             ('TEST CASES', len(self.testcases), '#059669'),
             ('FIXED', fixed, '#16A34A'),
         ])
