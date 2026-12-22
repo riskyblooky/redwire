@@ -27,6 +27,7 @@ export interface PickerTemplate {
     // Finding templates
     impact?: string | null;
     mitigations?: string | null;
+    fix_verification?: string | null;
     references?: string | null;
     // Finding template defaults (null: keep the form's own).
     default_severity?: string | null;

@@ -76,6 +76,7 @@ class FindingBase(BaseModel):
     technical_details: Optional[str] = Field(None, max_length=LONG_TEXT)
     steps_to_reproduce: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
+    fix_verification: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     cvss_score: Optional[float] = Field(None, ge=0.0, le=10.0)
     cvss_vector: Optional[str] = Field(None, max_length=CVSS_VECTOR)
@@ -113,6 +114,7 @@ class FindingUpdate(BaseModel):
     technical_details: Optional[str] = Field(None, max_length=LONG_TEXT)
     steps_to_reproduce: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
+    fix_verification: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     cvss_score: Optional[float] = Field(None, ge=0.0, le=10.0)
     cvss_vector: Optional[str] = Field(None, max_length=CVSS_VECTOR)
@@ -132,7 +134,8 @@ class FindingUpdate(BaseModel):
 
 # The long-form report sections: the list leaves them out (the detail GET
 # has them), which is most of a finding's bytes.
-FINDING_LIST_OMITS = ("impact", "technical_details", "steps_to_reproduce", "mitigations", "references")
+FINDING_LIST_OMITS = ("impact", "technical_details", "steps_to_reproduce", "mitigations", "fix_verification",
+                      "references")
 
 
 class FindingListItemResponse(read_fields(FindingBase, exclude=FINDING_LIST_OMITS, name="FindingListRead"),
@@ -190,6 +193,7 @@ class FindingResponse(FindingListItemResponse):
     technical_details: Optional[str] = None
     steps_to_reproduce: Optional[str] = None
     mitigations: Optional[str] = None
+    fix_verification: Optional[str] = None
     references: Optional[str] = None
 
 
@@ -200,6 +204,7 @@ class FindingTemplateBase(BaseModel):
     description: str = Field(..., min_length=1, max_length=LONG_TEXT)
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
+    fix_verification: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     # Internal-only operator notes (markdown). Shown to operators in the
     # picker and on findings made from the template (read live); never
@@ -226,6 +231,7 @@ class FindingTemplateUpdate(BaseModel):
     description: Optional[str] = Field(None, min_length=1, max_length=LONG_TEXT)
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
+    fix_verification: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     internal_notes: Optional[str] = Field(None, max_length=DESCRIPTION)
     attack_technique_ids: Optional[list[IdStr]] = Field(None, max_length=ID_LIST)

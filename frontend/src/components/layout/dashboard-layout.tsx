@@ -53,6 +53,7 @@ import { NOTIFICATION_PREFERENCES_HREF } from '@/components/notifications/notifi
 import { useQueryClient } from '@tanstack/react-query';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ReportJobsWatcher } from '@/components/reports/report-jobs-watcher';
 import { Spinner } from '@/components/ui/spinner';
 import { track } from '@/lib/usage-features';
 import { TruncatedText } from '@/components/ui/record-label';
@@ -254,6 +255,12 @@ function DashboardShell({ children }: DashboardLayoutProps) {
         resourceId: user?.id || '',
         enabled: !!user?.id,
         onMessage: (data) => {
+            // A report job of yours moved on: refresh the job list now
+            // (ReportJobsWatcher announces the finished ones).
+            if (data.type === 'report_job_updated') {
+                queryClient.invalidateQueries({ queryKey: ['report-jobs'] });
+                return;
+            }
             if (data.type === 'notification') {
                 // Refresh notification queries (list + unread count badge)
                 queryClient.invalidateQueries({ queryKey: ['notifications'] });
@@ -744,6 +751,7 @@ function DashboardShell({ children }: DashboardLayoutProps) {
             )}
 
             <ConfirmDialog />
+            <ReportJobsWatcher enabled={!!user?.id} />
         </div>
     );
 }

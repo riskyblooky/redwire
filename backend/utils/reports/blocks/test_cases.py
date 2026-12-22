@@ -1,6 +1,13 @@
 """The test plan: a summary line and table, then one entry per test case in
-tree order. Including this block is what brings test cases into a report."""
+tree order, with the evidence attached to it (screenshots as numbered
+figures, files by name) under it or in an appendix. Including this block is
+what brings test cases into a report; its ``evidence`` choice decides
+whether they carry evidence in any format (``content.py``: some test cases
+block printing it is enough). Evidence prints only when it is marked for
+reports, with its own mark, else the test case's."""
 from __future__ import annotations
+
+from typing import Literal
 
 from pydantic import Field
 
@@ -17,9 +24,13 @@ template = 'testcases'
 class Options(CommonOptions):
     show_table: bool = Field(True, description='The summary line and table.')
     show_details: bool = Field(True, description='One entry per test case with its fields.')
+    evidence: Literal['inline', 'appendix', 'none'] = Field(
+        'inline', description='Evidence attached to each test case: under it, in an appendix after the test cases, '
+                              'or not at all. Without the entries it goes in the appendix.')
 
 
 def build(v, b):
+    from utils.reports.blocks.finding_details import _evidence
     from utils.reports.content import testcase_summary_line
     from utils.reports.paged.view import _TC_STATUS_CLASS, strips
     opts = b.get('options') or {}
@@ -32,6 +43,9 @@ def build(v, b):
     rows, details = [], []
     show_det = bool(ctx['counts']['shows_detection'])
     shown = v.limited(items) if opts.get('show_details', True) else []
+    evidence_mode = opts.get('evidence') or 'inline'
+    if evidence_mode == 'inline' and not shown:
+        evidence_mode = 'appendix'
     anchors = {t['ref']: v.anchor_for(f"tc-{t['ref']}") for t in shown}
     for t in items:
         tm = v.mark_of(t)
@@ -62,12 +76,19 @@ def build(v, b):
             'fields': [{'label': fld['label'].upper(), 'html': v.rich(fld['text'], tm)}
                        for fld in t['fields'] if (fld.get('text') or '').strip()],
             'above': above, 'below': below,
+            'evidence': _evidence(v, t) if evidence_mode == 'inline' else [],
         })
+    appendix = []
+    if evidence_mode == 'appendix':
+        for t in v.limited(items):
+            ev = _evidence(v, t)
+            if ev:
+                appendix.append({'number': t['number'], 'title': t['title'], 'mark': v.mark_of(t), 'evidence': ev})
     summary = testcase_summary_line(ctx['counts']['testcases'])
     if show_det:
         c = ctx['counts']['testcases']
         summary += f" · {c['detected']} detected · {c['partial']} partially detected · {c['missed']} not detected"
     block.update(rows=rows if opts.get('show_table', True) else [], has_items=bool(items), details=details,
-                 table_mark=tmark, above=top, below=bottom, show_detection=show_det,
+                 table_mark=tmark, above=top, below=bottom, show_detection=show_det, appendix=appendix,
                  summary=summary if rows else '', show_table=bool(opts.get('show_table', True)))
     return block

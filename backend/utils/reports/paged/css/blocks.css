@@ -200,3 +200,6 @@
 .rw-heat-chip { display: inline-block; width: 3mm; height: 3mm; border-radius: 0.5mm; margin: 0 1mm 0 3mm;
   vertical-align: -0.4mm; }
 .rw-heat-key .rw-heat-chip:first-child { margin-left: 0; }
+/* Fixes that break the attack paths: the headline, then each path a fix breaks. */
+.rw-doc .rw-fix-head { font-size: 11pt; font-weight: 600; color: var(--rw-ink); margin: 0 0 2mm; }
+.rw-doc .rw-fix-path { font-family: var(--rw-font-mono); font-size: 0.85em; overflow-wrap: break-word; }

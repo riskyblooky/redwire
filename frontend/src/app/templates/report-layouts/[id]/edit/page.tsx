@@ -39,7 +39,7 @@ import { useEngagementTypes } from '@/lib/hooks/use-engagement-types';
 import { useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { useReportThemes } from '@/lib/hooks/use-report-themes';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { LayoutKindField } from '@/components/reports/layout-kind-field';
+import { LayoutCoverFields, LayoutKindField } from '@/components/reports/layout-kind-field';
 import type { LayoutSettings } from '@/lib/types';
 import { toast } from 'sonner';
 import { getErrorMessage, useConfirmDialog } from '@/components/ui/confirm-dialog';
@@ -251,6 +251,10 @@ export default function ReportLayoutTemplateEditPage() {
                         </div>
                         <div className="flex items-end gap-4 flex-wrap">
                             <LayoutKindField value={settings?.kind === 'letter' ? 'letter' : 'report'} onChange={kind => setSetting({ kind })} />
+                            {settings?.kind !== 'letter' && (
+                                <LayoutCoverFields title={settings?.cover_title ?? ''} subtitle={settings?.cover_subtitle ?? ''}
+                                    onChange={setSetting} />
+                            )}
                             <div className="space-y-1.5">
                                 <Label htmlFor="tpl-theme" className="text-xs text-slate-400 uppercase tracking-wide">Theme</Label>
                                 <Select value={settings?.default_theme_id || '_none'}

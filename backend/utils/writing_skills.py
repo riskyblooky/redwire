@@ -52,6 +52,7 @@ _REVIEW_FIELD_PURPOSE: dict[str, dict[str, str]] = {
         "steps_to_reproduce": "a numbered procedure, starting position included, that a second operator can repeat without asking questions",
         "technical_details": "why the weakness exists (root cause) and the request, response or configuration detail that supports it",
         "mitigations": "the change that removes this particular weakness",
+        "fix_verification": "how the client checks the fix worked: the request, command or setting to read back, and what it must now show",
         "references": "links to outside material such as advisories and write-ups",
     },
     "testcase": {

@@ -29,6 +29,7 @@ class TemplateVariablesResolve(BaseModel):
     description: Optional[str] = Field(None, max_length=LONG_TEXT)
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
+    fix_verification: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=LONG_TEXT)
     steps: Optional[str] = Field(None, max_length=LONG_TEXT)
     expected_result: Optional[str] = Field(None, max_length=LONG_TEXT)

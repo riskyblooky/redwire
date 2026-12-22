@@ -15,6 +15,8 @@ class FindingTemplate(Base, AuditMixin):
     description = Column(Text, nullable=False)
     impact = Column(Text)
     mitigations = Column(Text)
+    # Pre-fills Finding.fix_verification (how to confirm the fix).
+    fix_verification = Column(Text, nullable=True)
     references = Column(Text)
     # Internal-only operator notes (markdown): gotchas, what evidence to
     # capture, how to verify. Never copied onto a finding and never in report

@@ -68,7 +68,7 @@ async def assert_finding_verifiable(db: AsyncSession, finding) -> None:
 # status/markings are left out: the edit form resends them on every save.
 REVIEWED_FIELDS = frozenset({
     "title", "category", "description", "severity", "impact", "technical_details",
-    "steps_to_reproduce", "mitigations", "references", "cvss_score", "cvss_vector",
+    "steps_to_reproduce", "mitigations", "fix_verification", "references", "cvss_score", "cvss_vector",
     "score_model", "score_inputs",
 })
 

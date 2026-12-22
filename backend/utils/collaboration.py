@@ -310,7 +310,7 @@ async def notify_mentions(
 # Fields where we only note "updated" rather than dumping full old/new text
 _LONG_TEXT_FIELDS = {
     "description", "content", "scope", "objectives", "notes",
-    "impact", "technical_details", "steps_to_reproduce", "mitigations",
+    "impact", "technical_details", "steps_to_reproduce", "mitigations", "fix_verification",
     "references", "steps", "expected_result", "actual_result",
 }
 

@@ -1,14 +1,9 @@
 {%- from 'macros/block.html.j2' import cls, title -%}
 {%- from 'macros/marks.html.j2' import pm, strips -%}
+{%- from 'macros/evidence.html.j2' import evidence_item -%}
 {#- Findings in detail. Without a title of its own the block continues the
     summary before it ("Detailed Findings" opens the first finding). Each
     finding starts a page unless the layout is flow or it is compact. -#}
-{% macro evidence_item(e) -%}
-{% if e.kind == 'image' %}<figure class="rw-figure" id="{{ e.id }}">{{ strips(e.above) }}<div class="rw-figure-frame"><span class="rw-stamp-box"><img class="rw-figure-img" src="{{ e.src }}" alt="{{ e.alt }}">{% for s in e.stamps %}<span class="rw-stamp {{ s.cls }} {{ s.cls_pos }}"{% if s.style %} style="{{ s.style }}"{% endif %}>{{ s.token }}</span>{% endfor %}</span></div>{{ strips(e.below) }}<figcaption class="rw-caption">{% if e.caption_mark %}{{ pm(e.mark) }}{% endif %}<span class="rw-figno">Figure {{ e.number }}.</span> {{ e.caption }}</figcaption></figure>
-{% elif e.kind == 'missing' %}<p class="rw-attachment">{{ pm(e.mark) }}Image not available: {{ e.description or e.filename }}</p>
-{% else %}<p class="rw-attachment">{{ pm(e.mark) }}Attachment: {% if e.show_filename %}{{ e.filename }}{% if e.description and e.description != e.filename %} ({{ e.description }}){% endif %}{% else %}{{ e.description or 'file' }}{% endif %}</p>
-{% endif %}
-{%- endmacro %}
 <section class="rw-block rw-block-details{{ cls(b) }}{{ '' if b.show_title else ' rw-cont' }}" id="{{ b.id }}">
 {{ title(b) }}
 {% if not b.findings %}<p class="rw-empty">{{ b.empty }}</p>

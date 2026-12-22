@@ -70,6 +70,16 @@ def _fields(item, spec: list[tuple[str, str]]) -> tuple[dict, list]:
     return by_key, ordered
 
 
+def _evidence(e, images: dict) -> dict:
+    """One evidence item (a finding's or a test case's)."""
+    return {
+        'caption': clean(e.description or e.filename), 'description': clean(e.description),
+        'filename': clean(e.filename), 'mark': clean(e.mark.token),
+        'mark_color': _mark_color(e.mark), 'is_image': e.is_image,
+        'image': image_ref(images.get(e.id)) if e.is_image else None,
+    }
+
+
 def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', client=None,
                      finding_statuses=None, evidence_image_keys: Optional[dict] = None) -> dict:
     """The plain template context for ``doc``.
@@ -120,12 +130,7 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'custom_fields': [{'key': clean(key), 'label': clean(label), 'value': clean(value)}
                               for (label, value), key in zip(f.custom_fields, f.custom_field_keys
                                                              or [''] * len(f.custom_fields))],
-            'evidence': [{
-                'caption': clean(e.description or e.filename), 'description': clean(e.description),
-                'filename': clean(e.filename), 'mark': clean(e.mark.token),
-                'mark_color': _mark_color(e.mark), 'is_image': e.is_image,
-                'image': image_ref(images.get(e.id)) if e.is_image else None,
-            } for e in f.evidence],
+            'evidence': [_evidence(e, images) for e in f.evidence],
             'mark': clean(f.mark.token), 'mark_color': _mark_color(f.mark), 'mark_level': clean(f.mark.level),
         })
 
@@ -142,6 +147,7 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
                          for lf in t.findings],
             'finding_refs': ', '.join(lf.ref for lf in t.findings if lf.ref),
             **by_key, 'fields': ordered,
+            'evidence': [_evidence(e, images) for e in getattr(t, 'evidence', None) or []],
             'mark': clean(t.mark.token), 'mark_color': _mark_color(t.mark), 'mark_level': clean(t.mark.level),
         })
 

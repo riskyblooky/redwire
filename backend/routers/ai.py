@@ -593,7 +593,7 @@ _EXAMPLE_FIELD_COLUMNS: dict[str, dict[str, str]] = {
     "finding": {
         "title": "title", "description": "description", "impact": "impact",
         "steps_to_reproduce": "steps_to_reproduce", "technical_details": "technical_details",
-        "mitigations": "mitigations", "references": "references",
+        "mitigations": "mitigations", "fix_verification": "fix_verification", "references": "references",
     },
     "testcase": {
         "title": "title", "description": "description", "steps": "steps",

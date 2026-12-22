@@ -33,7 +33,8 @@ logger = logging.getLogger(__name__)
 # The finding fields a report prints (content.py _FINDING_FIELDS).
 FINDING_TEXT_FIELDS = [
     ('description', 'Description'), ('impact', 'Impact'), ('steps_to_reproduce', 'Steps to Reproduce'),
-    ('technical_details', 'Technical Details'), ('mitigations', 'Remediation'), ('references', 'References'),
+    ('technical_details', 'Technical Details'), ('mitigations', 'Remediation'),
+    ('fix_verification', 'How to confirm the fix'), ('references', 'References'),
 ]
 
 # Storage lookups per pre-flight run (HEAD requests); past it, files aren't checked.

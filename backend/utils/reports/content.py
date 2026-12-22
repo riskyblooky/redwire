@@ -380,6 +380,10 @@ class TestcaseItem:
     # before the time was kept).
     detection_key: str = ''
     executed_at: Any = None
+    # Evidence attached to the test case that the report prints (included in
+    # reports, and a test cases block prints evidence). Its mark is its own,
+    # else the test case's.
+    evidence: list = field(default_factory=list)
 
     @property
     def status_label(self) -> str:
@@ -540,7 +544,8 @@ class ReportDocument:
         note('the cover title', None, r)
         self.title = r.text or self.raw_title
         values['report.title'] = self.title or None
-        raw_sub = str(getattr(self.theme, 'cover_subtitle', None) or '') if self.theme is not None else ''
+        raw_sub = (layout_cover_text(self.layout_settings, 'cover_subtitle')
+                   or (str(getattr(self.theme, 'cover_subtitle', None) or '') if self.theme is not None else ''))
         r = _vars.resolve(raw_sub, values, rich=False)
         note('the cover subtitle', None, r)
         self.subtitle = r.text or ''
@@ -622,6 +627,18 @@ class ReportDocument:
         self._testcases_by_id = {t.id: t for t in self.testcases}
 
 
+# Longest cover title / subtitle a layout may set (schemas/report_layout.py,
+# as the theme's).
+COVER_TEXT_MAX = 500
+
+
+def layout_cover_text(settings, key: str) -> str:
+    """A layout's ``cover_title`` / ``cover_subtitle`` setting, one line,
+    '' when unset (the theme's then applies)."""
+    value = (settings or {}).get(key) if isinstance(settings, dict) else None
+    return ' '.join(str(value).split())[:COVER_TEXT_MAX] if isinstance(value, str) else ''
+
+
 def counted_of(f: 'FindingItem') -> CountedFinding:
     return CountedFinding(f.severity, f.status, f.status_group, f.status_label, f.mark.level, id=f.id)
 
@@ -632,6 +649,7 @@ _FINDING_FIELDS = [
     ('steps_to_reproduce', 'Steps to Reproduce'),
     ('technical_details', 'Technical Details'),
     ('mitigations', 'Recommendations'),
+    ('fix_verification', 'How to confirm the fix'),
     ('references', 'References'),
 ]
 _TESTCASE_FIELDS = [
@@ -722,6 +740,43 @@ def finding_content_plan(block_specs) -> dict:
             'evidence': any((o.get('evidence') or 'inline') != 'none' for o in details)}
 
 
+def testcase_evidence_wanted(block_specs) -> bool:
+    """Whether some test cases block prints evidence (its ``evidence``
+    option is not ``none``). Without one, a test case carries no evidence
+    in any format."""
+    return any((sp.options.get('evidence') or 'inline') != 'none'
+               for sp in block_specs if sp.kind == 'test_cases')
+
+
+def _evidence_rows(owner, loaded: Optional[dict]):
+    """An owner's evidence rows: from ``loaded`` (owner id → rows, loaded
+    for the report by ``block_inputs``) when given, else the owner's own
+    ``evidence`` when it was loaded with it (a relationship left unloaded
+    raises on access: no evidence)."""
+    if loaded is not None:
+        return list(loaded.get(getattr(owner, 'id', None)) or [])
+    try:
+        return list(getattr(owner, 'evidence', None) or [])
+    except Exception:  # silent: an unloaded async relationship raises on access (MissingGreenlet etc.): no evidence
+        return []
+
+
+def _evidence_items(rows, mk, owner_mark) -> list:
+    """The rows included in reports, as ``EvidenceItem``: each with its own
+    mark, else its owner's."""
+    out = []
+    for e in rows:
+        if not getattr(e, 'include_in_report', False):
+            continue
+        out.append(EvidenceItem(
+            src=e, id=e.id, storage_key=getattr(e, 'filename', None),
+            mime=(getattr(e, 'mime_type', None) or '').lower(),
+            description=getattr(e, 'description', None) or '',
+            filename=getattr(e, 'original_filename', None) or '',
+            mark=mk.of(e) if getattr(e, 'classification_level', None) else owner_mark))
+    return out
+
+
 def build_report_document(engagement, sections, findings, testcases, cleanup_artifacts=None,
                           theme=None, marking_profile=None, finding_custom_fields=None,
                           default_title='Red Team Assessment Report',
@@ -798,16 +853,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         cf_rows = [(lbl, val, d.field_key) for d, (lbl, val) in
                    ((d, (d.label, _format_report_cf_value(d.field_type, cf.get(d.field_key)))) for d in cf_defs)
                    if val is not None]
-        evidence = []
-        for e in (getattr(f, 'evidence', None) or []) if plan['evidence'] else []:
-            if not getattr(e, 'include_in_report', False):
-                continue
-            emark = mk.of(e) if getattr(e, 'classification_level', None) else fmark
-            evidence.append(EvidenceItem(
-                src=e, id=e.id, storage_key=getattr(e, 'filename', None),
-                mime=(getattr(e, 'mime_type', None) or '').lower(),
-                description=getattr(e, 'description', None) or '',
-                filename=getattr(e, 'original_filename', None) or '', mark=emark))
+        evidence = _evidence_items(getattr(f, 'evidence', None) or [], mk, fmark) if plan['evidence'] else []
         f_items.append(FindingItem(
             src=f, id=f.id, ref=refs[f.id], title=f.title or 'Untitled',
             severity=_v(f.severity).upper(), status=_v(getattr(f, 'status', None)),
@@ -821,14 +867,6 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             custom_field_keys=[k for _l, _v2, k in cf_rows],
             evidence=evidence, mark=fmark))
     f_ref = {f.id: f.ref for f in f_items}
-    targets = _xrefs.Targets.of(f_items)
-
-    def _current(fields):
-        for fld in fields:
-            fld.markdown = _xrefs.normalise(fld.markdown, targets)
-        return fields
-    for f in f_items:
-        _current(f.fields)
 
     # Test cases as a tree: siblings by (category, title), depth-first.
     testcases = list(testcases or [])
@@ -849,6 +887,27 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     _walk(None, '', 0)
     t_ref = {t.id: f'T{i}' for i, (t, _n, _d) in enumerate(walk, 1)}
 
+    # Test case evidence (a test cases block prints it): loaded for the
+    # report by block_inputs (``extras['testcase_evidence']``), else the
+    # rows' own relationship when it came loaded.
+    t_marks = {t.id: mk.of(t) for t, _n, _d in walk}
+    t_evidence: dict = {}
+    if testcase_evidence_wanted(ctx_specs):
+        loaded = (extras or {}).get('testcase_evidence')
+        for t, _n, _d in walk:
+            t_evidence[t.id] = _evidence_items(_evidence_rows(t, loaded), mk, t_marks[t.id])
+
+    # What mentions can point at: the findings, and the evidence the report
+    # prints as images (findings' and test cases').
+    targets = _xrefs.Targets.of(f_items, [(t_ref[tid], ev) for tid, ev in t_evidence.items()])
+
+    def _current(fields):
+        for fld in fields:
+            fld.markdown = _xrefs.normalise(fld.markdown, targets)
+        return fields
+    for f in f_items:
+        _current(f.fields)
+
     from utils.status_roles import DEFAULT_DETECTION_RESULTS, DETECTION_DEFAULT_KEY
     dr = detection_results or DEFAULT_DETECTION_RESULTS
     t_items = []
@@ -864,7 +923,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             # the title of a finding the layout or the selection left out.
             findings=[LinkedFinding(f_ref[x.id], x.title or 'Untitled', _v(x.severity).upper())
                       for x in (getattr(t, 'findings', None) or []) if x.id in f_ref],
-            mark=mk.of(t),
+            mark=t_marks[t.id], evidence=t_evidence.get(t.id, []),
             detection=dr.label(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY),
             detection_outcome=dr.outcome(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY),
             detection_key=str(getattr(t, 'detection_result', None) or DETECTION_DEFAULT_KEY),
@@ -912,6 +971,7 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
             levels.append(f.mark.level)
             levels += [e.mark.level for e in f.evidence]
         levels += [t.mark.level for t in t_items]
+        levels += [e.mark.level for t in t_items for e in t.evidence]
         levels += [c.mark.level for c in c_items]
         # What a count-only layout prints counts of: a figure about a
         # finding is marked no lower than the finding (the safe side). Only
@@ -935,7 +995,11 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
     for c in (counted if count_only else [counted_of(f) for f in f_items]):
         counts[c.severity] = counts.get(c.severity, 0) + 1
 
-    title = (getattr(theme, 'cover_title', None) if theme else None) or default_title
+    # The layout's own cover title (settings.cover_title) wins over the
+    # theme's, so an executive brief reads "Executive brief" whatever theme
+    # prints it; variables are filled in either way (resolve_variables).
+    title = (layout_cover_text(layout_settings, 'cover_title')
+             or (getattr(theme, 'cover_title', None) if theme else None) or default_title)
     doc = ReportDocument(
         engagement=engagement, title=title, client=getattr(engagement, 'client_name', None) or '',
         engagement_name=getattr(engagement, 'name', None) or '', generated_on=utcnow().date(),

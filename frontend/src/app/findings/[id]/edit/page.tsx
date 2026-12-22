@@ -149,6 +149,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
         technical_details: '',
         steps_to_reproduce: '',
         mitigations: '',
+        fix_verification: '',
         references: '',
         cvss_score: 5.0,
         cvss_vector: '',
@@ -235,6 +236,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
             technical_details: finding.technical_details || '',
             steps_to_reproduce: finding.steps_to_reproduce || '',
             mitigations: finding.mitigations || '',
+            fix_verification: finding.fix_verification || '',
             references: finding.references || '',
             cvss_score: finding.cvss_score || 0,
             cvss_vector: finding.cvss_vector || '',
@@ -337,7 +339,8 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
             // be saved into the finding (they'd reach the report).
             let text: TemplateTextFields = {
                 title: template.title, description: template.description, impact: template.impact,
-                mitigations: template.mitigations, references: template.references,
+                mitigations: template.mitigations, fix_verification: template.fix_verification,
+                references: template.references,
             };
             const engagementId = formData.engagement_id || finding?.engagement_id;
             if (Object.values(text).some(hasTemplateTokens)) {
@@ -361,6 +364,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                 description: text.description ?? template.description,
                 impact: text.impact || '',
                 mitigations: text.mitigations || '',
+                fix_verification: text.fix_verification || prev.fix_verification,
                 references: text.references || prev.references,
                 attack_technique_ids: (template.attack_technique_ids?.length ?? 0) > 0
                     ? template.attack_technique_ids
@@ -426,6 +430,7 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
             technical_details: formData.technical_details || null,
             steps_to_reproduce: formData.steps_to_reproduce || null,
             mitigations: formData.mitigations || null,
+            fix_verification: formData.fix_verification || null,
             references: formData.references || null,
             cvss_score: isNaN(score) ? 0 : score,
             cvss_vector: formData.cvss_vector || null,
@@ -633,6 +638,10 @@ export default function EditFindingPage({ params }: { params: Promise<{ id: stri
                                             <div className="space-y-4">
                                                 <Label className="text-slate-300 uppercase text-[10px]">Mitigations</Label>
                                                 <AnnotationSurface collaborative value={formData.mitigations} onChange={(val, m) => handleChange('mitigations', val, m)} canEdit ref={(h) => { surfaceRefs.current['mitigations'] = h; }} resourceType="finding" resourceId={id} field="mitigations" minHeight="250px" fieldContext={{ resourceType: 'finding', fieldName: 'Mitigations', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'mitigations', resourceId: id } }} engagementId={formData.engagement_id} />
+                                            </div>
+                                            <div className="space-y-4">
+                                                <Label className="text-slate-300 uppercase text-[10px]">How to confirm the fix</Label>
+                                                <AnnotationSurface collaborative value={formData.fix_verification} onChange={(val, m) => handleChange('fix_verification', val, m)} canEdit ref={(h) => { surfaceRefs.current['fix_verification'] = h; }} resourceType="finding" resourceId={id} field="fix_verification" minHeight="150px" placeholder="The check that shows the issue is gone, e.g. rerun the request and expect a 403…" fieldContext={{ resourceType: 'finding', fieldName: 'How to confirm the fix', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'fix_verification', resourceId: id } }} engagementId={formData.engagement_id} />
                                             </div>
                                             <div className="space-y-4">
                                                 <Label className="text-slate-300 uppercase text-[10px]">References</Label>

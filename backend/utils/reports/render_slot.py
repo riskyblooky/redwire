@@ -23,11 +23,17 @@ gets ``SlotBusy`` (the route answers 503 with ``Retry-After``).
 The light formats (Markdown, interactive HTML, ReportLab PDF, xlsx) keep the
 per-worker ``_RENDER_SLOTS`` semaphore in ``routers/reports.py`` and don't
 take this slot.
+
+A render job (``utils/reports/jobs.py``) takes the slot itself around each
+file it builds, whatever the format; the generation code it calls asks for
+the slot again, and gets it at once: the slot is re-entrant within the task
+holding it (a context variable), never across tasks.
 """
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import logging
 import os
 import secrets
@@ -52,6 +58,12 @@ QUEUE_WAIT_S = _env_int('PDF_RENDER_QUEUE_WAIT_S', 120)
 # The slot outlives the longest render (the paged engine's timeout, or
 # Word's), so it expires by itself if a worker dies holding it.
 SLOT_TTL_S = max(_env_int('PDF_RENDER_TIMEOUT_S', 300), _env_int('DOCX_RENDER_TIMEOUT_S', 120)) + 30
+
+# The task holding the slot: a nested ``render_slot()`` in that same task (a
+# render job calling the generate path) passes straight through. A task it
+# starts inherits the value but is another task, so it still waits.
+_HELD: contextvars.ContextVar[Optional[asyncio.Task]] = contextvars.ContextVar('report_render_slot_held',
+                                                                                default=None)
 
 _RELEASE_LUA = """
 if redis.call('get', KEYS[1]) == ARGV[1] then
@@ -161,6 +173,9 @@ async def _client():
 async def render_slot(wait_s: Optional[float] = None):
     """Hold the cluster-wide render slot for the body of the ``async with``.
     Raises ``SlotBusy`` when it can't be had within ``wait_s``."""
+    if _HELD.get() is not None and _HELD.get() is asyncio.current_task():
+        yield
+        return
     wait = QUEUE_WAIT_S if wait_s is None else wait_s
     r = await _client()
     token = None
@@ -175,11 +190,17 @@ async def render_slot(wait_s: Optional[float] = None):
                 token = None
         if token is None:
             async with _file_slot(wait):
-                yield
+                held = _HELD.set(asyncio.current_task())
+                try:
+                    yield
+                finally:
+                    _HELD.reset(held)
             return
+        held = _HELD.set(asyncio.current_task())
         try:
             yield
         finally:
+            _HELD.reset(held)
             await _release_redis(r, token)
     finally:
         if r is not None:

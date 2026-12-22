@@ -21,7 +21,7 @@ import {
 import {
     FileText, Download, AlertTriangle, CheckCircle, LayoutTemplate, Palette, Package, Network,
     Eye, EyeOff, Paperclip, X, Archive, ShieldAlert, FileType2, Lock, Stamp,
-    FileSpreadsheet, Hash, Cpu,
+    FileSpreadsheet, Hash, Cpu, Layers,
 } from 'lucide-react';
 import { cn, pluralize, formatBytes } from '@/lib/utils';
 import { useGenerateReport, useReportPreflight, useSaveReportToEngagement, type GenerateReportResult, type PdfEngine, type ReportFormat, type ReportPreflight } from '@/lib/hooks/use-reports';
@@ -53,6 +53,18 @@ import type { ReportConfiguration } from '@/lib/hooks/use-reports';
 import { ReportLayoutBuilder } from '@/components/reports/report-layout-builder';
 import { ReportItemPicker } from '@/components/reports/report-item-picker';
 import { useReportLayoutEditor } from '@/components/reports/use-report-layout-editor';
+import { ReportBundlePicker, ReportJobPanel, type MissingLayout } from '@/components/reports/report-job-panel';
+import {
+    downloadReportJobFile, fetchReportJobFile, useCreateReportJob, useDeleteReportJob, useReportJobs,
+    type ReportJobFile, type ReportJobRequest,
+} from '@/lib/hooks/use-report-jobs';
+import {
+    BUNDLE_EXTRAS, DEFAULT_BUNDLE_CHOICES, buildBundle, effectiveExtras, isActive, isJobFormat,
+    releaseForeground, showInForeground, type BundleChoices, type BundleExtraKey,
+} from '@/lib/report-jobs';
+import { useReportLayoutTemplates } from '@/lib/hooks/use-report-layout-templates';
+import { useImportLayoutFromTemplate } from '@/lib/hooks/use-report-layouts';
+import { isAxiosError } from 'axios';
 
 const AttackGraph = dynamic(
     () => import('@/components/engagements/attack-graph').then(m => ({ default: m.AttackGraph })),
@@ -100,6 +112,35 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         : null;
     const generateReport = useGenerateReport();
     const saveToEngagement = useSaveReportToEngagement();
+
+    // ── Render jobs: Generate queues a job (built in the background, one
+    // render at a time across the server); the JSON exports stay synchronous.
+    const createJob = useCreateReportJob();
+    const deleteJob = useDeleteReportJob();
+    const { data: myJobs } = useReportJobs(canGenerateReport);
+    const [jobId, setJobId] = useState<string | null>(null);
+    // The job's request, when it was started here (its settings are saved
+    // with the previewed file), and whether to open the preview when done.
+    const jobConfigs = useRef(new Map<string, ReportConfiguration>());
+    const previewWhenDone = useRef<string | null>(null);
+    const job = useMemo(() => {
+        const mine = (myJobs ?? []).filter(j => j.engagement_id === engagementId);
+        return (jobId ? mine.find(j => j.id === jobId) : mine[0]) ?? null;
+    }, [myJobs, jobId, engagementId]);
+    const jobActive = !!job && isActive(job);
+    // "Several files": the full report plus an executive brief, the findings
+    // spreadsheet and an attestation letter, from one click.
+    const canSaveEvidence = usePermission(engagementId, 'evidence_create');
+    const [several, setSeveral] = useState(false);
+    const [bundleChoices, setBundleChoices] = useState<BundleChoices>(DEFAULT_BUNDLE_CHOICES);
+    const [bundleZip, setBundleZip] = useState(true);
+    const [bundleSave, setBundleSave] = useState(false);
+    const [bundlePin, setBundlePin] = useState(false);
+    const [creatingLayout, setCreatingLayout] = useState<BundleExtraKey | null>(null);
+    const { data: layoutTemplates = [] } = useReportLayoutTemplates();
+    const importLayout = useImportLayoutFromTemplate();
+    // The format the open preview shows (the format select may have moved on).
+    const [previewFormat, setPreviewFormat] = useState<ReportFormat>('pdf');
 
     // ── Report preview state ──
     const [previewOpen, setPreviewOpen] = useState(false);
@@ -159,6 +200,25 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         },
     });
     const { selectedLayoutId, layoutName, sections, isDirty, layouts } = layoutEditor;
+    const templateNames = useMemo(() => Object.fromEntries(layoutTemplates.filter(t => t.slug).map(t => [t.slug!, t.name])),
+        [layoutTemplates]);
+    const bundleExtras = useMemo(() => effectiveExtras(bundleChoices, layouts, templateNames, selectedLayoutId),
+        [bundleChoices, layouts, templateNames, selectedLayoutId]);
+    const missingLayouts: MissingLayout[] = BUNDLE_EXTRAS.filter(e => e.slug && !bundleExtras[e.key].layoutId)
+        .map(e => ({ key: e.key, templateId: layoutTemplates.find(t => t.slug === e.slug)?.id ?? null }));
+    const bundleCount = 1 + BUNDLE_EXTRAS.filter(e => bundleExtras[e.key].on && bundleExtras[e.key].layoutId).length;
+    const handleCreateBundleLayout = async (key: BundleExtraKey, templateId: string) => {
+        setCreatingLayout(key);
+        try {
+            const made = await importLayout.mutateAsync({ engagementId, templateId });
+            setBundleChoices(c => ({ ...c, [key]: { ...c[key], layoutId: made.id } }));
+            toast.success(`Layout “${made.name}” created from the starting layout`);
+        } catch (err) {
+            toast.error(getErrorMessage(err, 'Could not create the layout'));
+        } finally {
+            setCreatingLayout(null);
+        }
+    };
 
     // ── Temporary item selection (not saved in layout) ──
     const { data: allFindings = [] } = useFindings({ engagement_id: engagementId });
@@ -200,26 +260,59 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             });
             if (!save || !(await layoutEditor.save())) return;
         }
+        const config: ReportConfiguration = {
+            engagement_id: engagementId,
+            layout_id: selectedLayoutId,
+            report_format: format,
+            exclude_severities: [],
+            theme_id: selectedThemeId || undefined,
+            marking_profile_id: selectedMarkingProfileId || undefined,
+            include_evidence: (format === 'json_zip' || format === 'json_layout_zip') ? includeEvidence : undefined,
+            finding_ids: selectedFindingIds ? Array.from(selectedFindingIds) : undefined,
+            testcase_ids: selectedTestcaseIds ? Array.from(selectedTestcaseIds) : undefined,
+            cleanup_ids: selectedCleanupIds ? Array.from(selectedCleanupIds) : undefined,
+            docx_template_id: format === 'docx' && docxTemplateId !== DOCX_DEFAULT ? docxTemplateId : undefined,
+            reference: referenceValue.trim() || undefined,
+            version: versionValue.trim() || undefined,
+            draft,
+            pdf_password: format === 'pdf' && pdfPassword ? pdfPassword : undefined,
+            pdf_engine: format === 'pdf' && pdfEngine ? pdfEngine : undefined,
+        };
+        if (!isJobFormat(format)) return generateNow(config);
+        const request: ReportJobRequest = { ...config };
+        if (several) {
+            const { items, skipped } = buildBundle({ layoutId: selectedLayoutId, format, extras: bundleExtras });
+            request.bundle = items;
+            request.zip = bundleZip && items.length > 1;
+            request.save_to_engagement = canSaveEvidence && bundleSave;
+            request.pin = request.save_to_engagement && bundlePin;
+            // The password protects the PDF files among them.
+            if (pdfPassword && items.some(i => (i.report_format ?? format) === 'pdf')) request.pdf_password = pdfPassword;
+            if (skipped.length) toast.warning(`Left out: ${skipped.join(', ')} (no layout in this engagement)`);
+        }
         setIsGenerating(true);
         try {
-            const config: ReportConfiguration = {
-                engagement_id: engagementId,
-                layout_id: selectedLayoutId,
-                report_format: format,
-                exclude_severities: [],
-                theme_id: selectedThemeId || undefined,
-                marking_profile_id: selectedMarkingProfileId || undefined,
-                include_evidence: (format === 'json_zip' || format === 'json_layout_zip') ? includeEvidence : undefined,
-                finding_ids: selectedFindingIds ? Array.from(selectedFindingIds) : undefined,
-                testcase_ids: selectedTestcaseIds ? Array.from(selectedTestcaseIds) : undefined,
-                cleanup_ids: selectedCleanupIds ? Array.from(selectedCleanupIds) : undefined,
-                docx_template_id: format === 'docx' && docxTemplateId !== DOCX_DEFAULT ? docxTemplateId : undefined,
-                reference: referenceValue.trim() || undefined,
-                version: versionValue.trim() || undefined,
-                draft,
-                pdf_password: format === 'pdf' && pdfPassword ? pdfPassword : undefined,
-                pdf_engine: format === 'pdf' && pdfEngine ? pdfEngine : undefined,
-            };
+            const created = await createJob.mutateAsync(request);
+            jobConfigs.current.set(created.id, config);
+            previewWhenDone.current = several ? null : created.id;
+            setJobId(created.id);
+        } catch (error) {
+            // Jobs need Redis: without it, one file is still made the old way.
+            if (!several && isAxiosError(error) && error.response?.status === 503) {
+                setIsGenerating(false);
+                return generateNow(config);
+            }
+            toast.error(apiErrorMessage(error, 'Could not start the report job'));
+        } finally {
+            setIsGenerating(false);
+        }
+    };
+
+    /** The synchronous path (POST /reports/generate): the JSON exports, and
+     *  any report when jobs are unavailable. */
+    const generateNow = async (config: ReportConfiguration) => {
+        setIsGenerating(true);
+        try {
             const result = await generateReport.mutateAsync(config);
             setPreviewConfig(config);
             setSavedPreview(false);
@@ -232,13 +325,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
             }
             if (result.reportWarning) toast.warning(result.reportWarning);
 
-            // Store result and open preview
-            setPreviewResult(result);
-            // Create blob URL for iframe/preview
-            cleanupPreview();
-            const url = window.URL.createObjectURL(result.blob);
-            setPreviewBlobUrl(url);
-            setPreviewOpen(true);
+            openPreview(result, config.report_format);
         } catch (error) {
             const fallback = 'Failed to generate report. Please check if findings exist.';
             let msg = fallback;
@@ -257,6 +344,60 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         } finally {
             setIsGenerating(false);
         }
+    };
+
+    const openPreview = (result: GenerateReportResult, fmt: ReportFormat) => {
+        setPreviewFormat(fmt);
+        setPreviewResult(result);
+        cleanupPreview();
+        setPreviewBlobUrl(window.URL.createObjectURL(result.blob));
+        setPreviewOpen(true);
+    };
+
+    /** A job's file in the preview dialog (Download and Save work as for any
+     *  generated report; Save records the job's settings when it was started here). */
+    const previewJobFile = async (file: ReportJobFile, jobIdOf: string) => {
+        try {
+            const blob = await fetchReportJobFile(file);
+            setPreviewConfig(jobConfigs.current.get(jobIdOf) ?? null);
+            setSavedPreview(!!file.saved_report_id);
+            openPreview({ blob, filename: file.filename, mimeType: file.media_type,
+                markingWarnings: file.marking_warnings, reportWarning: file.warning ?? undefined },
+                (file.report_format ?? 'pdf'));
+        } catch (err) {
+            toast.error(getErrorMessage(err, 'Could not fetch the report'));
+        }
+    };
+
+    // The job this tab shows is announced here (not by the app-wide watcher).
+    useEffect(() => {
+        if (!job) return;
+        showInForeground(job.id);
+        return () => releaseForeground(job.id);
+    }, [job]);
+
+    // A one-file job started here: open the preview when it is ready.
+    useEffect(() => {
+        if (!job || previewWhenDone.current !== job.id || isActive(job)) return;
+        previewWhenDone.current = null;
+        if (job.state === 'failed') { toast.error(job.error ?? 'The report could not be built'); return; }
+        if (job.state !== 'done') return;
+        setLastGenerated(formatTime(new Date()));
+        const file = job.files.find(f => f.kind === 'report');
+        if (!file) return;
+        if (file.marking_warnings > 0) {
+            toast.warning(`${file.marking_warnings} ${pluralize(file.marking_warnings, 'portion')} ${file.marking_warnings === 1 ? 'is' : 'are'} using the inherited default classification`, {
+                description: 'Marking profile enforcement is set to WARN. Mark them explicitly to silence this.',
+            });
+        }
+        if (file.warning) toast.warning(file.warning);
+        void previewJobFile(file, job.id);
+        // previewJobFile reads refs and setters only.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [job]);
+
+    const handleDownloadJobFile = (file: ReportJobFile) => {
+        downloadReportJobFile(file).catch(err => toast.error(getErrorMessage(err, 'Download failed')));
     };
 
     const handlePreviewDownload = () => {
@@ -673,6 +814,35 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             </div>
                         )}
 
+                        {/* One click, several files (render jobs) */}
+                        {isJobFormat(format) && selectedLayoutId && (
+                            <div className="space-y-3">
+                                <label className="flex items-center justify-between gap-3 text-sm text-slate-300">
+                                    <span>
+                                        <span className="font-medium">Several files</span>
+                                        <span className="block text-xs text-slate-500">The full report plus an executive brief, the findings spreadsheet and an attestation letter, in one go.</span>
+                                    </span>
+                                    <Switch checked={several} onCheckedChange={setSeveral} aria-label="Several files" />
+                                </label>
+                                {several && (
+                                    <ReportBundlePicker
+                                        format={format}
+                                        layouts={layouts}
+                                        choices={bundleChoices}
+                                        effective={bundleExtras}
+                                        onChange={(key, change) => setBundleChoices(c => ({ ...c, [key]: { ...c[key], ...change } }))}
+                                        onCreate={handleCreateBundleLayout}
+                                        creating={creatingLayout}
+                                        zip={bundleZip} onZip={setBundleZip}
+                                        save={bundleSave} onSave={setBundleSave}
+                                        pin={bundlePin} onPin={setBundlePin}
+                                        canSave={canSaveEvidence}
+                                        missing={missingLayouts}
+                                    />
+                                )}
+                            </div>
+                        )}
+
                         <div className="flex items-center justify-between pt-4 border-t border-slate-800/50">
                             <div className="text-xs text-slate-500">
                                 {lastGenerated && (
@@ -684,20 +854,36 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             </div>
                             <Button
                                 onClick={handleGenerateReport}
-                                disabled={isGenerating || !canGenerateReport || !selectedLayoutId || (format === 'pdf' && !!pdfPasswordError)}
+                                disabled={isGenerating || jobActive || !canGenerateReport || !selectedLayoutId || (format === 'pdf' && !!pdfPasswordError)}
                                 {...(format === 'pdf' ? track('report.generate.pdf') : format === 'html' ? track('report.generate.html') : format === 'markdown' ? track('report.generate.markdown') : format === 'docx' ? track('report.generate.docx') : format === 'xlsx' ? track('report.generate.xlsx') : format === 'json_zip' || format === 'json_layout_zip' ? track('report.generate.json') : {})}
                                 className={cn(
                                     'bg-primary hover:bg-primary/90 text-white min-w-[160px] h-11 rounded-lg transition-all duration-300 shadow-lg shadow-primary/20',
                                     (!canGenerateReport || !selectedLayoutId) && 'opacity-50 cursor-not-allowed',
                                 )}
                             >
-                                {isGenerating ? (
+                                {isGenerating || jobActive ? (
                                     <><Spinner className="mr-2" /> Generating…</>
+                                ) : several && isJobFormat(format) ? (
+                                    <><Layers className="h-4 w-4 mr-2" /> Generate {bundleCount} files</>
                                 ) : (
                                     <><Eye className="h-4 w-4 mr-2" /> Generate &amp; Preview</>
                                 )}
                             </Button>
                         </div>
+
+                        {job && (
+                            <ReportJobPanel
+                                job={job}
+                                busy={deleteJob.isPending}
+                                onCancel={() => deleteJob.mutate(job.id, { onError: (e) => toast.error(getErrorMessage(e, 'Could not cancel the job')) })}
+                                onClear={() => deleteJob.mutate(job.id, {
+                                    onSuccess: () => setJobId(null),
+                                    onError: (e) => toast.error(getErrorMessage(e, 'Could not delete the files')),
+                                })}
+                                onDownload={handleDownloadJobFile}
+                                onPreview={job.items.length === 1 ? (file) => previewJobFile(file, job.id) : undefined}
+                            />
+                        )}
                     </CardContent>
                 </Card>
 
@@ -737,14 +923,14 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     </Badge>
                                     <Badge variant="outline" className={cn(
                                         'text-[10px]',
-                                        format === 'pdf' ? 'border-red-500/30 text-red-400' :
-                                        format === 'markdown' ? 'border-blue-500/30 text-blue-400' :
-                                        format === 'html' ? 'border-emerald-500/30 text-emerald-400' :
-                                        format === 'docx' ? 'border-sky-500/30 text-sky-400' :
-                                        format === 'xlsx' ? 'border-lime-500/30 text-lime-400' :
+                                        previewFormat === 'pdf' ? 'border-red-500/30 text-red-400' :
+                                        previewFormat === 'markdown' ? 'border-blue-500/30 text-blue-400' :
+                                        previewFormat === 'html' ? 'border-emerald-500/30 text-emerald-400' :
+                                        previewFormat === 'docx' ? 'border-sky-500/30 text-sky-400' :
+                                        previewFormat === 'xlsx' ? 'border-lime-500/30 text-lime-400' :
                                         'border-amber-500/30 text-amber-400'
                                     )}>
-                                        {format === 'pdf' ? 'PDF' : format === 'markdown' ? 'Markdown' : format === 'html' ? 'HTML' : format === 'docx' ? 'Word' : format === 'xlsx' ? 'Spreadsheet' : format === 'json_layout_zip' ? 'JSON+Layout ZIP' : 'JSON ZIP'}
+                                        {previewFormat === 'pdf' ? 'PDF' : previewFormat === 'markdown' ? 'Markdown' : previewFormat === 'html' ? 'HTML' : previewFormat === 'docx' ? 'Word' : previewFormat === 'xlsx' ? 'Spreadsheet' : previewFormat === 'json_layout_zip' ? 'JSON+Layout ZIP' : 'JSON ZIP'}
                                     </Badge>
                                     {lastGenerated && (
                                         <span className="text-[10px] text-slate-500 flex items-center gap-1">
@@ -775,7 +961,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
 
                     {/* Preview Area */}
                     <div className="flex-1 min-h-0 rounded-lg border border-slate-800 bg-slate-950/50 overflow-hidden">
-                        {(format === 'pdf' || format === 'html') && previewBlobUrl ? (
+                        {(previewFormat === 'pdf' || previewFormat === 'html') && previewBlobUrl ? (
                             <iframe
                                 src={previewBlobUrl}
                                 className="w-full h-full min-h-[60vh]"
@@ -786,11 +972,11 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                 // from an allowlist server-side, and the file carries its own CSP
                                 // that pins its one script by hash and blocks every network load,
                                 // so authored content can neither run nor phone home here.
-                                sandbox={format === 'html' ? 'allow-scripts' : undefined}
+                                sandbox={previewFormat === 'html' ? 'allow-scripts' : undefined}
                             />
-                        ) : format === 'markdown' && previewResult ? (
+                        ) : previewFormat === 'markdown' && previewResult ? (
                             <MarkdownReportPreview blob={previewResult.blob} />
-                        ) : format === 'docx' && previewResult ? (
+                        ) : previewFormat === 'docx' && previewResult ? (
                             <div className="flex items-center justify-center h-full min-h-[300px]">
                                 <div className="text-center space-y-4">
                                     <div className="p-4 rounded-2xl bg-sky-500/10 border border-sky-500/20 inline-block">
@@ -808,7 +994,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     </div>
                                 </div>
                             </div>
-                        ) : format === 'xlsx' && previewResult ? (
+                        ) : previewFormat === 'xlsx' && previewResult ? (
                             <div className="flex items-center justify-center h-full min-h-[300px]">
                                 <div className="text-center space-y-4">
                                     <div className="p-4 rounded-2xl bg-lime-500/10 border border-lime-500/20 inline-block">
@@ -825,7 +1011,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     </div>
                                 </div>
                             </div>
-                        ) : (format === 'json_zip' || format === 'json_layout_zip') && previewResult ? (
+                        ) : (previewFormat === 'json_zip' || previewFormat === 'json_layout_zip') && previewResult ? (
                             <div className="flex items-center justify-center h-full min-h-[300px]">
                                 <div className="text-center space-y-4">
                                     <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 inline-block">

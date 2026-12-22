@@ -60,7 +60,9 @@ export type LiveMessage =
     | (LiveNudge<'graph_layout_deleted'> & { layout_id: string; was_active: boolean })
     | (LiveNudge<'graph_layout_pinned'> & { pinned_by: string })
     | (LiveNudge<'graph_layout_unpinned'> & { unpinned_by: string })
-    | LiveNudge<'graph_attacker_changed' | 'chain_links_changed' | 'infra_updated' | 'intel_updated'>;
+    | LiveNudge<'graph_attacker_changed' | 'chain_links_changed' | 'infra_updated' | 'intel_updated'>
+    /** A render job of yours moved on (user channel; utils/reports/jobs.py). */
+    | (LiveNudge<'report_job_updated'> & { job_id: string; state: string; engagement_id: string });
 
 /** The `type` of every LiveMessage. */
 export type LiveMessageType = LiveMessage['type'];

@@ -65,8 +65,8 @@ def test_finding_details_schema_is_the_designs():
     sev = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"]
     d = blocks.get("finding_details").defaults()
     assert d["severities"] == sev and d["status_groups"] == ["open", "progress", "remediated", "accepted"]
-    assert d["fields"] == ["description", "impact", "mitigations", "steps_to_reproduce", "technical_details",
-                           "references"]
+    assert d["fields"] == ["description", "impact", "mitigations", "fix_verification", "steps_to_reproduce",
+                           "technical_details", "references"]
     assert (d["layout"], d["compact_from"], d["evidence"]) == ("page_each", "LOW", "inline")
     assert (d["show_assets"], d["show_vector"], d["attack_path"], d["field_labels"]) == (True, True, False, {})
     for key in ("severities", "status_groups", "fields", "field_labels", "layout", "compact_from", "evidence",

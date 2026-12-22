@@ -1,0 +1,28 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
+{#- Fixes that break the attack paths: the headline, one row per finding
+    to fix with the paths it breaks (a table marked like the others: its
+    highest row mark), then the chain with those findings highlighted.
+    Findings the report does not hold are never named (blocks/fix_priorities.py). -#}
+<section class="rw-block rw-block-fixes{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if b.empty %}<p class="rw-empty">{{ b.empty }}</p>
+{% else %}
+<p class="rw-fix-head">{{ b.head }}</p>
+{% if b.note %}<p class="rw-summary-line">{{ b.note }}</p>{% endif %}
+{% if b.rows %}{{ strips(b.above) }}
+<table class="rw-table rw-fixes">
+<thead><tr>{% if v.per_row %}<th class="rw-pm-cell">MARK</th>{% endif %}<th>REF</th><th>FINDING</th><th>SEVERITY</th><th class="rw-num">PATHS</th></tr></thead>
+<tbody>
+{% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{% if r.href %}<a href="{{ r.href }}">{{ r.ref }}</a>{% else %}{{ r.ref }}{% endif %}</td>
+<td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}{% if b.show_paths and r.paths %}
+{% for p in r.paths %}<p class="rw-tl-meta rw-fix-path">{{ p }}</p>{% endfor %}{% if r.more %}<p class="rw-tl-meta">and {{ r.more }} more</p>{% endif %}{% endif %}</td>
+<td><span class="rw-sev rw-sev-{{ r.severity }}">{{ r.severity_label|upper }}</span></td><td class="rw-num">{{ r.count }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}
+{% endif %}
+{% if b.svg %}<div class="rw-chart rw-path">{{ b.svg }}</div>{% endif %}
+{% endif %}
+</section>

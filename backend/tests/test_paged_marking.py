@@ -242,8 +242,9 @@ def _sc_rollup():
 
 
 def _sc_inventory(per_row=False):
-    """The golden IC engagement with evidence (an image and an attachment),
-    table strips at the top left and the caption anchor."""
+    """The golden IC engagement with evidence (an image and an attachment)
+    on a finding and on a test case, table strips at the top left and the
+    caption anchor."""
     kw = golden_report("ic")
     # A copy: GOLDEN_PROFILES are shared module-level objects.
     kw["marking_profile"] = SimpleNamespace(**{**vars(kw["marking_profile"]), "table_mark_anchors": ["TOP_LEFT"],
@@ -252,7 +253,14 @@ def _sc_inventory(per_row=False):
         _evidence(mime_type="image/png", filename="k1", original_filename="q.png", description="Injected query"),
         _evidence(description="Server log", original_filename="log.pdf", classification_level="C"),
     ]
-    kw["storage"] = _Storage({"k1": _png()})
+    # Test case evidence: an image inheriting the test case's mark and an
+    # attachment with its own (blocks/test_cases.py, evidence inline).
+    kw["testcases"][2].evidence = [
+        _evidence(mime_type="image/png", filename="k2", original_filename="tgs.png", description="Roasted ticket"),
+        _evidence(description="Hash dump", original_filename="hashes.txt", classification_level="S",
+                  classification_suffix="//TCE"),
+    ]
+    kw["storage"] = _Storage({"k1": _png(), "k2": _png(color=(40, 160, 90))})
     return kw
 
 

@@ -32,7 +32,8 @@ from utils import template_variables as tv
 
 router = APIRouter(tags=["template-variables"])
 
-_TEXT_FIELDS = ("title", "description", "impact", "mitigations", "references", "steps", "expected_result")
+_TEXT_FIELDS = ("title", "description", "impact", "mitigations", "fix_verification", "references", "steps",
+                "expected_result")
 # What the resolved text may grow to: the finding / test case create limits,
 # so escaping never pushes a field past what the create accepts.
 _MAX_LENS = {k: LONG_TEXT for k in _TEXT_FIELDS} | {"title": TITLE, "references": DESCRIPTION}

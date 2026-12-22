@@ -114,6 +114,8 @@ NO_MODEL = {
     "RecoveryCodesRegenerateRequest": "password + TOTP check",
     "ReportEngineSettingUpdate": "site setting (a fixed choice)",
     "ReportConfiguration": "report request, not persisted",
+    "ReportJobRequest": "render job request (a report request plus a bundle), kept in Redis, not a table",
+    "ReportJobItem": "one file of a render job bundle, kept in Redis, not a table",
     "ReportPreflightRequest": "report pre-flight request, not persisted",
     "BlockPreviewRequest": "block preview request, not persisted (the block is BlockPreviewBlock)",
     "LayoutSettings": "layout settings JSON (report_layouts.settings)",

@@ -285,7 +285,7 @@ async def test_findings_spreadsheet(client, db_session, make_user, authenticate_
     assert crit[8] == "'-2+3" and crit[9] == "'@SUM(A1)"
     assert all(ws.cell(row=i, column=2).data_type == "s" for i in range(2, 5))
     assert rows[3][7] == "bold x (http://e)"  # markdown as plain text
-    assert rows[3][11].date().isoformat() == "2026-01-01"
+    assert rows[3][12].date().isoformat() == "2026-01-01"
 
     # The selection applies.
     from models.finding import Finding
@@ -311,8 +311,8 @@ def test_spreadsheet_banner_and_classification_when_marked():
                               marking_profile=_profile())
     ws = load_workbook(io.BytesIO(gen.generate())).active
     assert ws.cell(row=1, column=1).value == "SECRET"
-    assert ws.cell(row=2, column=13).value == "Classification"
-    assert ws.cell(row=3, column=13).value == "(S)"
+    assert ws.cell(row=2, column=14).value == "Classification"
+    assert ws.cell(row=3, column=14).value == "(S)"
     assert ws.freeze_panes == "B3"
 
 

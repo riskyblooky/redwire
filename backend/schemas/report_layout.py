@@ -91,12 +91,16 @@ class LayoutSettings(BaseModel):
     contents (the letters among the starting layouts, M9). The other
     formats print a letter's blocks as they print any layout's.
     ``default_theme_id``: the theme the Reporting tab picks for a layout
-    made from this template."""
+    made from this template. ``cover_title`` / ``cover_subtitle``: the
+    cover's title and subtitle for this layout, over the theme's (report
+    variables allowed); empty: the theme's."""
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["report", "letter"] = "report"
     number_headings: bool = False
     default_theme_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    cover_title: Optional[str] = Field(None, max_length=TITLE)
+    cover_subtitle: Optional[str] = Field(None, max_length=TITLE)
 
 
 # ── Report Layout schemas (engagement-scoped) ──

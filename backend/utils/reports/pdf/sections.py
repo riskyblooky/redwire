@@ -154,6 +154,9 @@ class SectionsMixin:
                 elements, header, det_rows,
                 [(fld.label.upper(), fld.markdown) for fld in item.fields],
                 item.mark, indent, f'tc{t.id}')
+            # Its evidence (a test cases block prints it), as under a finding.
+            if item.evidence:
+                self._render_evidence(elements, item)
             elements.append(Spacer(1, 10))
         elements.append(Spacer(1, 10))
 

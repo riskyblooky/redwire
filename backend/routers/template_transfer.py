@@ -80,7 +80,8 @@ _MAX_JSON_DEPTH = 2 * MAX_RUNBOOK_DEPTH + 8
 # operator notes) travel too: the file is for the team, not a client; the
 # key is left out when empty, so such a document still imports into an
 # instance that predates it (the format refuses unknown keys).
-FINDING_FIELDS = ("title", "category", "description", "impact", "mitigations", "references", "internal_notes",
+FINDING_FIELDS = ("title", "category", "description", "impact", "mitigations", "fix_verification", "references",
+                  "internal_notes",
                   "attack_technique_ids",
                   "default_severity", "default_cvss_score", "default_cvss_vector", "default_score_model",
                   "default_score_inputs")

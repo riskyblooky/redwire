@@ -49,7 +49,8 @@ def _full_doc():
     f2 = _finding("Weak TLS", "LOW")
     parent = _tc("Phish", description="d", steps="s", expected_result="e", actual_result="a", notes="n",
                  is_executed=True, is_successful=True, assets=[SimpleNamespace(name="mail")],
-                 findings=[f1], detection_result="detected")
+                 findings=[f1], detection_result="detected",
+                 evidence=[_evidence(description="Lure sent", original_filename="lure.eml")])
     child = _tc("Payload", parent_id=parent.id)
     cleanup = SimpleNamespace(id=str(uuid.uuid4()), title="Implant", artifact_type="BINARY", status="CLEANED",
                               location="C:\\x", description="d", cleanup_notes="n",

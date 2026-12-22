@@ -607,14 +607,19 @@ def graph_svg(nodes: list[dict], edges: list[dict], *, tokens: Optional[Mapping[
     for n in nodes:
         colour = pal.sev(n.get("sev")) if n["type"] == "finding" else ENTITY_COLOURS.get(n["type"], ENTITY_COLOURS["cleanup"])
         x, y = n["x"], n["y"]
+        # A highlighted node (a finding to fix, blocks/fix_priorities.py):
+        # a heavier outline and "FIX" in its top line.
+        hl = bool(n.get("hl"))
         out.append(f'<rect x="{_n(x)}" y="{_n(y)}" width="{_n(NW)}" height="{_n(NH)}" rx="4" '
-                   f'fill="#ffffff" stroke="{colour}" stroke-width="1.1"/>')
+                   f'fill="#ffffff" stroke="{colour}" stroke-width="{"2.6" if hl else "1.1"}"/>')
         out.append(f'<rect x="{_n(x)}" y="{_n(y)}" width="3.2" height="{_n(NH)}" fill="{colour}"/>')
         out.append(f'<circle cx="{_n(x + 12)}" cy="{_n(y + 10)}" r="3" fill="{colour}"/>')
         did = n.get("did") or ""
         top = did
         if n["type"] == "testcase" and n.get("status"):
             top = f"{did} · {n['status']}" if did else n["status"]
+        if hl:
+            top = f"{top} · FIX" if top else "FIX"
         if top:
             out.append(_text(x + 20, y + 12.5, _clip(top, 30), size=6.3, fill=pal["rw-mute"], weight=600))
         out.append(_text(x + 8, y + NH - 6, _clip(n.get("label"), lim), size=7.4, fill=pal["rw-body"]))

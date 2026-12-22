@@ -78,15 +78,21 @@ class Targets:
         self.figures = {str(k).lower(): v for k, v in (figures or {}).items()}
 
     @classmethod
-    def of(cls, finding_items) -> 'Targets':
+    def of(cls, finding_items, testcase_evidence=()) -> 'Targets':
         """From the content model's findings (``FindingItem``): every finding
-        in the document, and its evidence that the report prints as an image."""
+        in the document, and its evidence that the report prints as an image;
+        plus ``testcase_evidence``, (test case ref, its ``EvidenceItem``s)
+        pairs, the test cases' evidence the report prints."""
         findings, figures = {}, {}
         for f in finding_items:
             findings[f.id] = f.ref
             for e in f.evidence:
                 if e.is_image:
                     figures[e.id] = figure_label(e.description or e.filename, f.ref)
+        for ref, items in testcase_evidence or ():
+            for e in items:
+                if e.is_image:
+                    figures.setdefault(e.id, figure_label(e.description or e.filename, ref))
         return cls(findings, figures)
 
     def label(self, kind: str, target_id: str) -> Optional[str]:

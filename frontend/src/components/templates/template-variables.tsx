@@ -106,7 +106,7 @@ export function HighlightedTemplateText({ text, known }: { text: string; known: 
 }
 
 const FIELD_LABELS: Record<FieldKey, string> = {
-    title: 'Title', description: 'Description', impact: 'Impact', mitigations: 'Mitigations',
+    title: 'Title', description: 'Description', impact: 'Impact', mitigations: 'Mitigations', fix_verification: 'How to confirm the fix',
     references: 'References', steps: 'Steps', expected_result: 'Expected result',
 };
 

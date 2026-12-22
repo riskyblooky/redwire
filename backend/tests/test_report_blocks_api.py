@@ -77,7 +77,8 @@ async def test_layout_with_blocks_round_trips(client, db_session, make_user, aut
     r = await _create(client, eng.id, _blocks_payload(), settings={"number_headings": True})
     assert r.status_code == 201, r.text
     body = r.json()
-    assert body["settings"] == {"kind": "report", "number_headings": True, "default_theme_id": None}
+    assert body["settings"] == {"kind": "report", "number_headings": True, "default_theme_id": None,
+                                "cover_title": None, "cover_subtitle": None}
     secs = body["sections"]
     assert [s["block_type"] for s in secs] == ["cover", "text", "findings_summary", "finding_details", "key_facts"]
     assert [s["section_type"] for s in secs] == [None, "text", "findings", "findings", None]

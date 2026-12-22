@@ -30,6 +30,7 @@ export const TEMPLATE_FIELD_LABELS: Record<string, string> = {
     description: 'Description',
     impact: 'Impact',
     mitigations: 'Mitigations',
+    fix_verification: 'How to confirm the fix',
     references: 'References',
     steps: 'Steps',
     expected_result: 'Expected result',

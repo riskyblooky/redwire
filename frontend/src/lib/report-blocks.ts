@@ -30,7 +30,7 @@ const GROUPS: { label: string; kinds: string[] }[] = [
     { label: 'Front matter', kinds: ['cover', 'contents', 'key_facts', 'risk_overview'] },
     { label: 'Text', kinds: ['text', 'severity_definitions'] },
     { label: 'Findings', kinds: ['findings_summary', 'finding_details', 'retest_results'] },
-    { label: 'Attack and detection', kinds: ['attack_narrative', 'detection_results', 'attack_coverage'] },
+    { label: 'Attack and detection', kinds: ['attack_narrative', 'fix_priorities', 'detection_results', 'attack_coverage'] },
     { label: 'Engagement records', kinds: ['test_cases', 'cleanup', 'scope_assets', 'team', 'document_control'] },
 ];
 
@@ -207,6 +207,7 @@ const KEY_LABELS: Record<string, string> = {
     show_notes: 'Notes', style: 'Style', sources: 'Techniques from', show_names: 'Technique names',
     show_refs: 'Findings and test cases', all_tactics: 'Every tactic', baseline: 'Compare with',
     show_new: 'New findings', only_in_document: 'Only findings in this report',
+    show_paths: 'Paths each fix breaks', paths_each: 'Paths listed per fix', show_graph: 'Attack graph with the fixes',
 };
 
 function sentenceCase(s: string): string {
@@ -227,7 +228,8 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     status_groups: { open: 'Open', progress: 'In progress', remediated: 'Remediated', accepted: 'Accepted' },
     fields: {
         description: 'Description', impact: 'Impact', steps_to_reproduce: 'Steps to reproduce',
-        technical_details: 'Technical details', mitigations: 'Remediation', references: 'References',
+        technical_details: 'Technical details', mitigations: 'Remediation', fix_verification: 'How to confirm the fix',
+        references: 'References',
     },
     layout: { page_each: 'Each finding on a new page', flow: 'One after another' },
     compact_from: { null: 'None', MEDIUM: 'Medium and below', LOW: 'Low and below', INFO: 'Info only' },

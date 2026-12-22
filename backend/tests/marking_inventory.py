@@ -44,6 +44,8 @@ def _labels(doc) -> list[tuple[str, str]]:
     out += [(_sq(f.title).lower(), f"finding:{f.ref}") for f in doc.findings]
     out += [(_sq(e.description).lower(), f"evidence:{e.description}") for f in doc.findings for e in f.evidence]
     out += [(_sq(t.title).lower(), f"testcase:{t.title}") for t in doc.testcases]
+    out += [(_sq(e.description).lower(), f"evidence:{e.description}") for t in doc.testcases
+            for e in getattr(t, "evidence", [])]
     out += [(_sq(c.title).lower(), f"cleanup:{c.title}") for c in doc.cleanup]
     return sorted(out, key=lambda p: len(p[0]), reverse=True)
 
@@ -118,6 +120,8 @@ def expected_marks(doc) -> Counter:
         want[(f"testcase:{t.title}", _sq(t.mark.token))] = 1
         if tops:                                   # its detail block, marked as a table
             want[(f"strip:testcase:{t.title}", _sq(t.mark.token))] = 1
+        for e in getattr(t, "evidence", []):       # its evidence, as a finding's
+            want[(f"evidence:{e.description}", _sq(e.mark.token))] = 1
     for c in doc.cleanup:
         want[(f"cleanup:{c.title}", _sq(c.mark.token))] = 1
         if tops:

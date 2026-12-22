@@ -104,6 +104,7 @@ export default function FindingTemplateEditPage() {
     const [description, setDescription] = useState('');
     const [impact, setImpact] = useState('');
     const [mitigations, setMitigations] = useState('');
+    const [fixVerification, setFixVerification] = useState('');
     const [references, setReferences] = useState('');
     const [internalNotes, setInternalNotes] = useState('');
     const [attackTechniqueIds, setAttackTechniqueIds] = useState<string[]>([]);
@@ -113,17 +114,17 @@ export default function FindingTemplateEditPage() {
     // Insert variable puts {{ … }} into the field last focused.
     const variables = useVariableInsertion('description');
     const draftTarget = (field: string, label: string): AiDraftTarget => {
-        const recordContext: Record<string, string> = { Title: title, Category: category, Description: description, Impact: impact, Mitigations: mitigations, References: references };
+        const recordContext: Record<string, string> = { Title: title, Category: category, Description: description, Impact: impact, Mitigations: mitigations, 'How to confirm the fix': fixVerification, References: references };
         delete recordContext[label];
         return { resourceType: 'finding_template', field, resourceId: templateId, recordContext };
     };
     const { confirm, ConfirmDialog } = useConfirmDialog();
     const [initialSnapshot, setInitialSnapshot] = useState(() => JSON.stringify({
-        title: '', category: '', description: '', impact: '', mitigations: '', references: '', internalNotes: '',
+        title: '', category: '', description: '', impact: '', mitigations: '', fixVerification: '', references: '', internalNotes: '',
         attackTechniqueIds: [] as string[], defaults: EMPTY_TEMPLATE_DEFAULTS,
     }));
 
-    const currentSnapshot = JSON.stringify({ title, category, description, impact, mitigations, references, internalNotes, attackTechniqueIds, defaults });
+    const currentSnapshot = JSON.stringify({ title, category, description, impact, mitigations, fixVerification, references, internalNotes, attackTechniqueIds, defaults });
     // Refetches (focus, invalidation) reseed only while nothing is edited.
     useFormFromQuery(template, (template) => {
         setTitle(template.title);
@@ -131,6 +132,7 @@ export default function FindingTemplateEditPage() {
         setDescription(template.description || '');
         setImpact(template.impact || '');
         setMitigations(template.mitigations || '');
+        setFixVerification(template.fix_verification || '');
         setReferences(template.references || '');
         setInternalNotes(template.internal_notes || '');
         setAttackTechniqueIds(template.attack_technique_ids || []);
@@ -141,6 +143,7 @@ export default function FindingTemplateEditPage() {
             description: template.description || '',
             impact: template.impact || '',
             mitigations: template.mitigations || '',
+            fixVerification: template.fix_verification || '',
             references: template.references || '',
             internalNotes: template.internal_notes || '',
             attackTechniqueIds: template.attack_technique_ids || [],
@@ -194,6 +197,7 @@ export default function FindingTemplateEditPage() {
             description: description.trim(),
             impact: impact.trim() || null,
             mitigations: mitigations.trim() || null,
+            fix_verification: fixVerification.trim() || null,
             references: references.trim() || null,
             internal_notes: internalNotes.trim() || null,
             attack_technique_ids: attackTechniqueIds,
@@ -310,7 +314,7 @@ export default function FindingTemplateEditPage() {
                 <EditLockBanner otherEditors={otherEditors} className="" />
                 <ReviewerFeedbackBanner status={template?.status} note={template?.review_note} />
                 <TemplateVariablesBar
-                    fields={{ title, description, impact, mitigations, references }}
+                    fields={{ title, description, impact, mitigations, fix_verification: fixVerification, references }}
                     onInsert={variables.insert}
                 />
                 {/* Form */}
@@ -387,6 +391,24 @@ export default function FindingTemplateEditPage() {
                                 placeholder="Recommended remediation steps…"
                                 minHeight="150px"
                                 fieldContext={{ resourceType: 'finding template', fieldName: 'Mitigations', draft: draftTarget('mitigations', 'Mitigations') }}
+                            />
+                        </CardContent>
+                    </Card>
+
+                    <Card className="border-slate-800 bg-slate-900/50">
+                        <CardContent className="p-6 space-y-2">
+                            <Label>How to confirm the fix</Label>
+                            <p className="text-xs text-slate-500">
+                                The check that shows the issue is gone — copied into a finding when this template is applied and printed under the recommendations in reports.
+                            </p>
+                            <MarkdownEditor
+                                imageScope="library"
+                                value={fixVerification}
+                                onChange={setFixVerification}
+                                {...variables.editorProps('fix_verification')}
+                                placeholder="e.g. Rerun the request; expect a 403…"
+                                minHeight="120px"
+                                fieldContext={{ resourceType: 'finding template', fieldName: 'How to confirm the fix', draft: draftTarget('fix_verification', 'How to confirm the fix') }}
                             />
                         </CardContent>
                     </Card>

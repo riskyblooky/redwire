@@ -193,16 +193,18 @@ def build_job(gen, directory: str) -> dict:
 
     # Evidence images: keys are ours (ev-1, ev-2 ...), never database ids.
     # Only findings the layout's blocks admit are in doc.findings, carrying
-    # evidence only when a finding details block prints it.
+    # evidence only when a finding details block prints it; test cases carry
+    # theirs only when a test cases block prints it.
     ev_items, ev_keys = [], {}
     limit = getattr(gen, 'limit_items', None)
-    if doc.findings:
-        for f in _findings_with_evidence_shown(doc, limit):
-            for e in f.evidence:
-                if e.is_image and e.storage_key and e.id not in ev_keys:
-                    key = f'ev-{len(ev_keys) + 1}'
-                    ev_keys[e.id] = key
-                    ev_items.append((key, e.storage_key))
+    owners = (_findings_with_evidence_shown(doc, limit) if doc.findings else []) + \
+        (doc.testcases[:limit] if limit else list(doc.testcases))
+    for owner in owners:
+        for e in owner.evidence:
+            if e.is_image and e.storage_key and e.id not in ev_keys:
+                key = f'ev-{len(ev_keys) + 1}'
+                ev_keys[e.id] = key
+                ev_items.append((key, e.storage_key))
     ctx = serialize_report(doc, theme=theme, layout_name=getattr(gen, 'layout_name', '') or '',
                            finding_statuses=gen.finding_statuses, evidence_image_keys=ev_keys)
     md_items, md_map = [], {}

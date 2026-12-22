@@ -21,7 +21,7 @@ _VERSION_INSERT_MAX_RETRIES = 5
 FINDING_VERSIONED_FIELDS = [
     "title", "category", "description", "severity", "status",
     "cvss_score", "cvss_vector", "impact", "technical_details",
-    "steps_to_reproduce", "mitigations", "references",
+    "steps_to_reproduce", "mitigations", "fix_verification", "references",
     # The calculator state behind cvss_score / cvss_vector — versioned with
     # them so a restore can't leave the inputs disagreeing with the score.
     "score_model", "score_inputs",

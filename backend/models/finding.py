@@ -78,6 +78,9 @@ class Finding(Base, AuditMixin):
     technical_details = Column(Text)
     steps_to_reproduce = Column(Text)
     mitigations = Column(Text)
+    # How to confirm the fix worked (markdown): what the client runs or
+    # checks after remediating. Reports print it as "How to confirm the fix".
+    fix_verification = Column(Text, nullable=True)
     references = Column(Text)
 
     # Portion marking — null level means inherit (report default → engagement

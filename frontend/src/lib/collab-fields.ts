@@ -5,7 +5,7 @@
  * room per (record, field), so they sync with each other.
  */
 export const LIVE_FIELDS: Record<string, ReadonlySet<string>> = {
-    finding: new Set(['description', 'impact', 'steps_to_reproduce', 'technical_details', 'mitigations', 'references']),
+    finding: new Set(['description', 'impact', 'steps_to_reproduce', 'technical_details', 'mitigations', 'fix_verification', 'references']),
     testcase: new Set(['description', 'steps', 'expected_result', 'notes', 'actual_result']),
     asset: new Set(['description', 'notes']),
 };

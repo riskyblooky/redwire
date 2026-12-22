@@ -594,13 +594,14 @@
       "description",
       "impact",
       "mitigations",
+      "fix_verification",
       "steps_to_reproduce",
       "technical_details",
       "references"
      ],
      "description": "Fields, in the order they print. If you pick no custom fields, every custom field shown in reports prints after these.",
      "items": {
-      "pattern": "^(description|impact|steps_to_reproduce|technical_details|mitigations|references|cf:[a-z0-9_]{1,64})$",
+      "pattern": "^(description|impact|steps_to_reproduce|technical_details|mitigations|fix_verification|references|cf:[a-z0-9_]{1,64})$",
       "type": "string"
      },
      "maxItems": 40,
@@ -612,7 +613,7 @@
      "description": "Print a field under a different heading.",
      "maxProperties": 40,
      "patternProperties": {
-      "^(description|impact|steps_to_reproduce|technical_details|mitigations|references|cf:[a-z0-9_]{1,64})$": {
+      "^(description|impact|steps_to_reproduce|technical_details|mitigations|fix_verification|references|cf:[a-z0-9_]{1,64})$": {
        "maxLength": 80,
        "type": "string"
       }
@@ -703,6 +704,7 @@
     "description",
     "impact",
     "mitigations",
+    "fix_verification",
     "steps_to_reproduce",
     "technical_details",
     "references"
@@ -756,7 +758,7 @@
     },
     "baseline": {
      "default": "latest_issued",
-     "description": "The issued report to compare with: latest_issued (the most recent one that recorded its finding numbers), or the id of an issued report of this engagement.",
+     "description": "The issued report to compare with: latest_issued (the most recent issued report that numbered its findings and is not itself a retest), or the id of an issued report of this engagement.",
      "pattern": "^(latest_issued|[0-9a-fA-F-]{36})$",
      "title": "Baseline",
      "type": "string"
@@ -898,6 +900,78 @@
    "show_detection": true,
    "show_findings": true,
    "show_not_executed": false
+  }
+ },
+ {
+  "kind": "fix_priorities",
+  "label": "Fixes that break the attack paths",
+  "description": "The fewest findings whose fix breaks every attack path used, from the attack chain, with the paths each one breaks.",
+  "needs": [
+   "chain",
+   "findings"
+  ],
+  "formats": [
+   "pdf"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "show_paths": {
+     "default": true,
+     "description": "Under each finding, the attack paths its fix breaks.",
+     "title": "Show Paths",
+     "type": "boolean"
+    },
+    "paths_each": {
+     "default": 5,
+     "description": "At most this many paths listed under each finding.",
+     "maximum": 20,
+     "minimum": 1,
+     "title": "Paths Each",
+     "type": "integer"
+    },
+    "show_graph": {
+     "default": true,
+     "description": "The attack chain drawn with the findings to fix highlighted (when small enough to read on paper).",
+     "title": "Show Graph",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "show_paths": true,
+   "paths_each": 5,
+   "show_graph": true
   }
  },
  {
@@ -1162,6 +1236,17 @@
      "description": "One entry per test case with its fields.",
      "title": "Show Details",
      "type": "boolean"
+    },
+    "evidence": {
+     "default": "inline",
+     "description": "Evidence attached to each test case: under it, in an appendix after the test cases, or not at all. Without the entries it goes in the appendix.",
+     "enum": [
+      "inline",
+      "appendix",
+      "none"
+     ],
+     "title": "Evidence",
+     "type": "string"
     }
    },
    "title": "Options",
@@ -1173,7 +1258,8 @@
    "landscape": false,
    "hide_when_empty": false,
    "show_table": true,
-   "show_details": true
+   "show_details": true,
+   "evidence": "inline"
   }
  },
  {

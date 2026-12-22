@@ -697,7 +697,12 @@ async def _do_generate_report(
         engine = MarkingEngine(marking_profile, engagement)
         enforcement = getattr(marking_profile.enforcement, 'value', marking_profile.enforcement)
         if enforcement in ('WARN', 'BLOCK'):
-            blocking, warnings = lint_marking(engine, sections, findings, testcases, cleanup_artifacts)
+            tc_evidence = None
+            if testcases:
+                from utils.reports.block_inputs import _testcase_evidence
+                tc_evidence = await _testcase_evidence(db, config.engagement_id)
+            blocking, warnings = lint_marking(engine, sections, findings, testcases, cleanup_artifacts,
+                                              testcase_evidence=tc_evidence)
             if enforcement == 'BLOCK' and blocking:
                 logger.info(f"Report generation blocked by marking enforcement: {len(blocking)} unmarked portion(s)")
                 raise HTTPException(
@@ -1045,6 +1050,7 @@ async def _do_generate_report(
                     "technical_details": f.technical_details,
                     "steps_to_reproduce": f.steps_to_reproduce,
                     "mitigations": f.mitigations,
+                    "fix_verification": f.fix_verification,
                     "references": f.references,
                     "cvss_score": f.cvss_score,
                     "cvss_vector": f.cvss_vector,
@@ -1317,8 +1323,6 @@ async def save_report_to_engagement(
     evidence marked for the report is bundled into the JSON exports'
     attachments, and a report shouldn't ship inside the next one.
     """
-    from models.evidence import Evidence
-
     # 1. Verify engagement exists
     result = await db.execute(
         select(Engagement).where(Engagement.id == engagement_id)
@@ -1342,12 +1346,27 @@ async def save_report_to_engagement(
         file, MAX_EVIDENCE_BYTES,
         detail=f"Report exceeds the {MAX_EVIDENCE_BYTES}-byte size limit.",
     )
-    file_size = len(content)
     filename = sanitize_original_filename(filename, "report")
 
+    return await store_generated_report(db, engagement, content, filename, settings=settings,
+                                        label=label, pin=pin, user=current_user)
+
+
+async def store_generated_report(db: AsyncSession, engagement: Engagement, content: bytes, filename: str, *,
+                                 settings: Optional[str], label: Optional[str], pin: bool, user: User) -> dict:
+    """Store a generated report's bytes as an engagement attachment
+    (Evidence, ``include_in_report`` false) with its ``EngagementReport``
+    record (source GENERATED; format, layout / theme / template, settings,
+    the finding numbers it printed, SHA-256), pin it when asked, commit and
+    log it. ``filename`` is already sanitised; the caller checked
+    REPORT_GENERATE and EVIDENCE_CREATE. Shared by /save-to-engagement and
+    render jobs (``utils/reports/jobs.py``). Returns the SavedReport fields."""
+    from models.evidence import Evidence
+    engagement_id = engagement.id
+    file_size = len(content)
     report_fields = await _generated_report_fields(db, engagement, settings, filename)
 
-    # 4. Upload to the object store
+    # Upload to the object store
     # GHSA-h77m-pjqc-5cm3 follow-up: server-derived MIME, not the client's
     # Content-Type header (store_upload). Stored on the object and on the
     # Evidence row that the frontend reads for inline-preview decisions.
@@ -1360,7 +1379,7 @@ async def save_report_to_engagement(
             detail="Couldn't store the report file; the server log has the details.",
         )
 
-    # 5. Create Evidence record (standalone engagement attachment)
+    # Evidence record (standalone engagement attachment)
     new_evidence = Evidence(
         engagement_id=engagement_id,
         filename=stored.key,
@@ -1370,7 +1389,7 @@ async def save_report_to_engagement(
         mime_type=stored.content_type,
         description=f"Generated report: {filename}",
         include_in_report=False,
-        created_by=current_user.id,
+        created_by=user.id,
     )
     db.add(new_evidence)
     await db.flush()
@@ -1378,7 +1397,7 @@ async def save_report_to_engagement(
     from utils.engagement_reports import set_pinned
     report = EngagementReport(
         engagement_id=engagement_id, evidence_id=new_evidence.id, source=ReportSource.GENERATED,
-        label=(label or "").strip() or None, created_by=current_user.id, updated_by=current_user.id,
+        label=(label or "").strip() or None, created_by=user.id, updated_by=user.id,
         file_sha256=_sha(content), **report_fields,
     )
     db.add(report)
@@ -1393,13 +1412,13 @@ async def save_report_to_engagement(
                             detail="Another report was pinned at the same time; reload and try again.")
     await db.refresh(new_evidence)
 
-    # 6. Log activity
+    # Log activity
     from utils.collaboration import create_activity_log
 
     await create_activity_log(
         db,
         engagement_id=engagement_id,
-        user_id=current_user.id,
+        user_id=user.id,
         action="saved_report",
         resource_type="engagement_report",
         resource_id=report.id,

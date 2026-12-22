@@ -33,7 +33,8 @@ from models.permission import Permission
 from models.user import User
 
 COLLAB_FIELDS = {
-    "finding": {"description", "impact", "steps_to_reproduce", "technical_details", "mitigations", "references"},
+    "finding": {"description", "impact", "steps_to_reproduce", "technical_details", "mitigations", "fix_verification",
+                "references"},
     "testcase": {"description", "steps", "expected_result", "notes", "actual_result"},
     "asset": {"description", "notes"},
     "report_section": {"content"},
@@ -47,7 +48,8 @@ LIVE_SESSION_WINDOW = timedelta(minutes=10)
 
 _FIELD_LABELS = {
     "description": "Description", "impact": "Impact", "steps_to_reproduce": "Steps to Reproduce",
-    "technical_details": "Technical Details", "mitigations": "Mitigations", "references": "References",
+    "technical_details": "Technical Details", "mitigations": "Mitigations",
+    "fix_verification": "How to confirm the fix", "references": "References",
     "steps": "Steps", "expected_result": "Expected Result", "notes": "Notes",
     "actual_result": "Actual Result", "content": "Content",
 }

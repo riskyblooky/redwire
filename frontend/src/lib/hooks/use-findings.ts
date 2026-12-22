@@ -25,6 +25,8 @@ export interface Finding {
     technical_details: string | null;
     steps_to_reproduce: string | null;
     mitigations: string | null;
+    /** How to confirm the fix: the check that shows the issue is gone (markdown, printed in reports). */
+    fix_verification: string | null;
     references: string | null;
     cvss_score: number | null;
     cvss_vector: string | null;
@@ -80,6 +82,7 @@ export interface FindingCreate {
     technical_details?: string;
     steps_to_reproduce?: string;
     mitigations?: string;
+    fix_verification?: string;
     references?: string;
     cvss_score?: number;
     cvss_vector?: string;
@@ -98,7 +101,7 @@ export interface FindingCreate {
 // Optional text the edit form can clear: send null to clear (undefined
 // means "leave unchanged" — the backend updates only fields that are sent).
 type ClearableFindingField = 'category' | 'impact' | 'technical_details' | 'steps_to_reproduce'
-    | 'mitigations' | 'references' | 'cvss_vector' | 'cvss_score';
+    | 'mitigations' | 'fix_verification' | 'references' | 'cvss_vector' | 'cvss_score';
 
 export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFindingField | 'template_id' | 'intel_item_id'> {
     id: string;
@@ -109,6 +112,7 @@ export interface FindingUpdate extends Omit<Partial<FindingCreate>, ClearableFin
     technical_details?: string | null;
     steps_to_reproduce?: string | null;
     mitigations?: string | null;
+    fix_verification?: string | null;
     references?: string | null;
     cvss_vector?: string | null;
     asset_port_ids?: Record<string, string[]>;
@@ -143,7 +147,8 @@ export function useFindings(params?: { engagement_id?: string; severity?: string
 
 /** A row of ``GET /findings``: the long report sections are left out
  *  (backend FINDING_LIST_OMITS); fetch the finding (useFinding) for them. */
-export type FindingListItem = Omit<Finding, 'impact' | 'technical_details' | 'steps_to_reproduce' | 'mitigations' | 'references'>;
+export type FindingListItem = Omit<Finding, 'impact' | 'technical_details' | 'steps_to_reproduce' | 'mitigations'
+    | 'fix_verification' | 'references'>;
 
 /** Query parameters of ``GET /findings`` for one server page. */
 export interface FindingPageParams {

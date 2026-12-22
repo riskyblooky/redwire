@@ -125,6 +125,13 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
         setLayoutSettingsState(prev => ({ ...(prev ?? {}), kind }));
         setIsDirty(true);
     };
+    /** The layout's own cover title / subtitle (empty: the theme's). */
+    const coverTitle = layoutSettings?.cover_title ?? '';
+    const coverSubtitle = layoutSettings?.cover_subtitle ?? '';
+    const setCover = (patch: Pick<LayoutSettings, 'cover_title' | 'cover_subtitle'>) => {
+        setLayoutSettingsState(prev => ({ ...(prev ?? {}), ...patch }));
+        setIsDirty(true);
+    };
 
     /** Saves the layout; resolves true only when it was saved. */
     const save = async (): Promise<boolean> => {
@@ -279,7 +286,8 @@ export function useReportLayoutEditor(engagementId: string, { confirm, focusSect
 
     return {
         layoutsQuery, layouts,
-        selectedLayoutId, layoutName, setLayoutName, layoutKind, setLayoutKind, sections, setSections,
+        selectedLayoutId, layoutName, setLayoutName, layoutKind, setLayoutKind, coverTitle, coverSubtitle, setCover,
+        sections, setSections,
         selectedBlockId, setSelectedBlockId, isDirty, errors,
         loadLayout, save, deleteLayout, importTemplate, createNew, saveAsTemplate, openSection, isSaved, savedLinked,
         surfaceRefs,

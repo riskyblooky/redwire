@@ -63,6 +63,8 @@ class FindingTemplateTransfer(_Strict):
     description: str = Field(..., min_length=1, max_length=LONG_TEXT)
     impact: Optional[str] = Field(None, max_length=LONG_TEXT)
     mitigations: Optional[str] = Field(None, max_length=LONG_TEXT)
+    # How to confirm the fix (optional: older documents lack the key).
+    fix_verification: Optional[str] = Field(None, max_length=LONG_TEXT)
     references: Optional[str] = Field(None, max_length=DESCRIPTION)
     # Internal-only operator notes (optional: older documents lack the key).
     internal_notes: Optional[str] = Field(None, max_length=DESCRIPTION)
@@ -192,15 +194,17 @@ class TemplateExportRequest(_Strict):
 # ── Responses ─────────────────────────────────────────────────────────────
 
 class _OmitEmptyNotes(ResponseModel):
-    """Leaves ``internal_notes`` out of the document when empty: a version-1
-    reader that predates the key (it refuses unknown keys) still imports
-    a library without notes."""
+    """Leaves ``internal_notes`` and ``fix_verification`` out of the document
+    when empty: a version-1 reader that predates the key (it refuses unknown
+    keys) still imports a library without them."""
 
     @model_serializer(mode="wrap")
     def _omit_empty_notes(self, handler):
         out = handler(self)
-        if isinstance(out, dict) and not out.get("internal_notes"):
-            out.pop("internal_notes", None)
+        if isinstance(out, dict):
+            for key in ("internal_notes", "fix_verification"):
+                if not out.get(key):
+                    out.pop(key, None)
         return out
 
 
@@ -210,6 +214,7 @@ class FindingTemplateExportResponse(_OmitEmptyNotes):
     description: str
     impact: Optional[str] = None
     mitigations: Optional[str] = None
+    fix_verification: Optional[str] = None
     references: Optional[str] = None
     internal_notes: Optional[str] = None
     attack_technique_ids: list[str] = []

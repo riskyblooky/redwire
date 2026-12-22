@@ -303,6 +303,18 @@ def build(out: Path) -> None:
                 ['{{ t.number }}', '{% if t.mark %}{{ t.mark }} {% endif %}{{ t.title }}', '{{ t.status_label }}',
                  '{{ t.detection }}', "{{ t.finding_refs or '—' }}"],
                 'for t in testcases', widths=[0.6, 3.0, 1.0, 1.1, 0.8])
+    # Test case evidence (the test cases block's evidence option: empty
+    # lists when it is "none"), numbered per test case as finding evidence.
+    _tag(doc, '{%p for t in testcases if t.evidence %}')
+    _p(doc, '{% if t.mark %}{{ t.mark }} {% endif %}{{ t.number }} {{ t.title }}: evidence', 'Heading 3')
+    _tag(doc, '{%p for e in t.evidence %}')
+    _tag(doc, '{%p if e.image %}')
+    _p(doc, '{{ e.image }}', align=WD_ALIGN_PARAGRAPH.CENTER)
+    _tag(doc, '{%p endif %}')
+    _p(doc, 'Figure T{{ t.number }}.{{ loop.index }}: {{ e.caption }}{% if e.mark %} {{ e.mark }}{% endif %}'
+            '{% if not e.image %} (attached file {{ e.filename }}){% endif %}', 'Caption')
+    _tag(doc, '{%p endfor %}')
+    _tag(doc, '{%p endfor %}')
     _tag(doc, '{%p else %}')
     _p(doc, 'No test cases recorded.')
     _tag(doc, '{%p endif %}')

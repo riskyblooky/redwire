@@ -45,7 +45,7 @@ import type { OptionsContext } from '@/lib/report-blocks';
 import { BlockListEditor } from './block-list-editor';
 import { BlockPreviewPanel, previewRequestFor } from './block-preview-panel';
 import { itemKindForBlock, type ReportItemKind } from './report-item-picker';
-import { LayoutKindField } from './layout-kind-field';
+import { LayoutCoverFields, LayoutKindField } from './layout-kind-field';
 import { matchesEngagementType, startingTemplateFor, templatesForEngagement } from '@/lib/starting-layouts';
 import type { ReportLayoutEditorState } from './use-report-layout-editor';
 
@@ -336,6 +336,10 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
                                 className="bg-slate-950/50 border-slate-800 text-white h-9" disabled={!canEdit} />
                         </div>
                         <LayoutKindField value={editor.layoutKind} onChange={editor.setLayoutKind} disabled={!canEdit} />
+                        {editor.layoutKind === 'report' && (
+                            <LayoutCoverFields title={editor.coverTitle} subtitle={editor.coverSubtitle}
+                                onChange={editor.setCover} disabled={!canEdit} />
+                        )}
                     </div>
                 )}
 

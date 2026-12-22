@@ -6,8 +6,10 @@ issued reports (document_control), the ATT&CK technique ids of its findings
 and test cases (attack_coverage, detection_results, attack_narrative), its
 attack chain (attack_narrative's timeline), the issued reports a retest
 compares with and the state of their findings (retest_results), the
-layout's settings and the linked client (the ``client.*`` variables in
-report text).
+evidence attached to test cases (a test cases block printing evidence),
+the attack chain with its entry points and its findings' severity
+(fix_priorities), the layout's settings and the linked client (the
+``client.*`` variables in report text).
 
 Loaded only for the blocks the layout has, then passed to every generator
 as ``block_inputs`` (keyword arguments of ``build_report_document``).
@@ -83,6 +85,16 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
     if 'retest_results' in kinds:
         extras['retest'] = await _retest_inputs(db, engagement.id)
 
+    # Test case evidence, when a test cases block prints it: test case id →
+    # its evidence rows included in reports (the route loads test cases
+    # without their evidence). The content model applies the marks.
+    from utils.reports.content import testcase_evidence_wanted
+    if testcase_evidence_wanted(specs):
+        extras['testcase_evidence'] = await _testcase_evidence(db, engagement.id)
+
+    if 'fix_priorities' in kinds:
+        extras['attack_paths'] = await _attack_path_inputs(db, engagement.id)
+
     # The linked client, for the client.* variables in report text
     # (utils/reports/variables.py).
     client = None
@@ -92,6 +104,90 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
 
     return {'content_items': content_items, 'extras': extras,
             'layout_settings': dict(getattr(layout, 'settings', None) or {}), 'client': client}
+
+
+async def _testcase_evidence(db: AsyncSession, engagement_id: str) -> dict:
+    """{test case id: [Evidence]} for the engagement's test cases, evidence
+    marked for reports only, in upload order."""
+    from models.evidence import Evidence
+    from models.testcase import TestCase
+    rows = (await db.execute(
+        select(Evidence).join(TestCase, TestCase.id == Evidence.testcase_id)
+        .where(TestCase.engagement_id == engagement_id, Evidence.include_in_report.is_(True))
+        .order_by(Evidence.created_at, Evidence.id)
+    )).scalars().all()
+    out: dict = {}
+    for e in rows:
+        out.setdefault(e.testcase_id, []).append(e)
+    return out
+
+
+async def _attack_path_inputs(db: AsyncSession, engagement_id: str) -> dict:
+    """What ``fix_priorities`` works the attack paths out from
+    (``utils/reports/attack_paths.py``), plain data:
+
+    - ``edges``: the chain links whose two ends still exist in the
+      engagement, as (type, id) pairs;
+    - ``entries``: chain nodes an attacker node points at (the attack
+      graph's "attacks" edges into a test case or finding): where the
+      attack started;
+    - ``findings``: every finding on the chain, with its severity, number
+      of affected assets and whether its status is one reports leave out
+      (Withdrawn), for choosing between equally small sets of fixes. These
+      reach the block only as data to compute with: a finding the report
+      does not hold is never named (``blocks/fix_priorities.py``)."""
+    from models.associations import FindingAsset
+    from models.attacker_node import AttackerNode, AttackerNodeEdge
+    from models.chain_link import ChainLink
+    from models.finding import Finding
+    from models.testcase import TestCase
+    from models.vault import VaultItem
+    from sqlalchemy import func
+    from utils.status_roles import finding_statuses as _load_statuses
+
+    links = (await db.execute(
+        select(ChainLink.source_type, ChainLink.source_id, ChainLink.target_type, ChainLink.target_id)
+        .where(ChainLink.engagement_id == engagement_id).order_by(ChainLink.created_at, ChainLink.id)
+    )).all()
+    ids = {'finding': set(), 'testcase': set(), 'vault_item': set()}
+    for st, sid, tt, tid in links:
+        if st in ids:
+            ids[st].add(sid)
+        if tt in ids:
+            ids[tt].add(tid)
+    exist: dict = {}
+    for kind, model in (('finding', Finding), ('testcase', TestCase), ('vault_item', VaultItem)):
+        want = ids[kind]
+        exist[kind] = set((await db.execute(
+            select(model.id).where(model.id.in_(list(want)), model.engagement_id == engagement_id)
+        )).scalars().all()) if want else set()
+    edges = [{'s': [st, sid], 't': [tt, tid]} for st, sid, tt, tid in links
+             if sid in exist.get(st, ()) and tid in exist.get(tt, ()) and (st, sid) != (tt, tid)]
+
+    entries = []
+    for target in (await db.execute(
+            select(AttackerNodeEdge.target_node_id).join(AttackerNode, AttackerNode.id == AttackerNodeEdge.attacker_node_id)
+            .where(AttackerNode.engagement_id == engagement_id).order_by(AttackerNodeEdge.target_node_id)
+    )).scalars().all():
+        for kind in ('testcase', 'finding'):
+            prefix = f'{kind}-'
+            if str(target).startswith(prefix) and target[len(prefix):] in exist[kind]:
+                entries.append([kind, target[len(prefix):]])
+
+    findings: dict = {}
+    if exist['finding']:
+        statuses = await _load_statuses(db)
+        excluded = set(statuses.excluded or ())
+        n_assets = dict((await db.execute(
+            select(FindingAsset.finding_id, func.count()).where(FindingAsset.finding_id.in_(list(exist['finding'])))
+            .group_by(FindingAsset.finding_id))).all())
+        for fid, sev, status in (await db.execute(
+                select(Finding.id, Finding.severity, Finding.status).where(Finding.id.in_(list(exist['finding'])))
+        )).all():
+            findings[fid] = {'severity': str(getattr(sev, 'value', sev) or 'INFO').upper(),
+                             'assets': int(n_assets.get(fid, 0)),
+                             'excluded': str(getattr(status, 'value', status)) in excluded}
+    return {'edges': edges, 'entries': entries, 'findings': findings}
 
 
 async def _techniques(db: AsyncSession, engagement_id: str) -> dict:

@@ -242,6 +242,9 @@ TOOLS: list[ToolSpec] = [
                                      'impact': {'type': 'string', 'description': 'Business/technical impact (markdown)'},
                                      'mitigations': {'type': 'string',
                                                      'description': 'Recommended remediation (markdown)'},
+                                     'fix_verification': {'type': 'string',
+                                                          'description': 'How the client confirms the fix worked '
+                                                                         '(markdown)'},
                                      'category': {'type': 'string', 'description': 'Finding category'},
                                      'template_id': {'type': 'string',
                                                      'description': 'Optional: the finding template UUID the '
@@ -278,6 +281,8 @@ TOOLS: list[ToolSpec] = [
                                      'description': {'type': 'string', 'description': 'Updated description (markdown)'},
                                      'impact': {'type': 'string', 'description': 'Updated impact (markdown)'},
                                      'mitigations': {'type': 'string', 'description': 'Updated mitigations (markdown)'},
+                                     'fix_verification': {'type': 'string',
+                                                          'description': 'Updated how to confirm the fix (markdown)'},
                                      'score_model': {'type': 'string',
                                                      'description': "Optional scoring model id (e.g. 'cvss31', "
                                                                     "'usaf-rac'). Call list_scoring_models for the "
@@ -636,6 +641,8 @@ TOOLS: list[ToolSpec] = [
                                      'description': {'type': 'string', 'description': 'Description (markdown)'},
                                      'impact': {'type': 'string', 'description': 'Impact statement (markdown)'},
                                      'mitigations': {'type': 'string', 'description': 'Remediation steps (markdown)'},
+                                     'fix_verification': {'type': 'string',
+                                                          'description': 'How to confirm the fix (markdown)'},
                                      'category': {'type': 'string', 'description': 'Finding category'}},
                       'required': ['title', 'description']},
         method='POST',
@@ -650,6 +657,8 @@ TOOLS: list[ToolSpec] = [
                                      'description': {'type': 'string', 'description': 'Updated description (markdown)'},
                                      'impact': {'type': 'string', 'description': 'Updated impact (markdown)'},
                                      'mitigations': {'type': 'string', 'description': 'Updated mitigations (markdown)'},
+                                     'fix_verification': {'type': 'string',
+                                                          'description': 'Updated how to confirm the fix (markdown)'},
                                      'category': {'type': 'string', 'description': 'Updated category'}},
                       'required': ['template_id']},
         method='PUT',

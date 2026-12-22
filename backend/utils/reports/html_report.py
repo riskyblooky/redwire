@@ -241,10 +241,9 @@ class HTMLReportGenerator:
         c_items = doc.cleanup if 'CLEANUP_ARTIFACTS' in kinds else []
         show_files = _t(self.theme, 'show_evidence_filenames') is not False
 
-        findings = []
-        for f in f_items:
+        def evidence(items):
             ev = []
-            for e in f.evidence:
+            for e in items:
                 # 'cap' is raw text: the template escapes it (escaping here as
                 # well showed "&amp;" in captions).
                 item = {'cap': e.description or e.filename, **_mk(e.mark)}
@@ -262,6 +261,11 @@ class HTMLReportGenerator:
                     # or is over the size budget) is listed by name.
                     ev.append({**item, 'file': e.filename, 'mime': e.mime,
                                'sz': getattr(e.src, 'file_size', None)})
+            return ev
+
+        findings = []
+        for f in f_items:
+            ev = evidence(f.evidence)
             src, si = f.src, f.score
             fx = {fld.key: fld.markdown for fld in f.fields}
             findings.append({
@@ -282,7 +286,7 @@ class HTMLReportGenerator:
                 # (content.FindingItem.fields): none without one.
                 'desc': self._md(fx.get('description')), 'impact': self._md(fx.get('impact')),
                 'steps': self._md(fx.get('steps_to_reproduce')), 'tech': self._md(fx.get('technical_details')),
-                'remed': self._md(fx.get('mitigations')),
+                'remed': self._md(fx.get('mitigations')), 'verify': self._md(fx.get('fix_verification')),
                 'refs_html': self._md(fx.get('references')) if fx.get('references') else '',
                 'custom': [[label, value] for label, value in f.custom_fields],
                 'ev': ev,
@@ -300,6 +304,8 @@ class HTMLReportGenerator:
                 'desc': self._md(src.description), 'steps': self._md(src.steps),
                 'expected': self._md(src.expected_result), 'actual': self._md(src.actual_result),
                 'notes': self._md(src.notes),
+                # Its evidence, when a test cases block prints it.
+                'ev': evidence(t.evidence),
             })
             if doc.shows_detection:
                 testcases[-1].update(detect=t.detection, dout=t.detection_outcome)
@@ -466,9 +472,9 @@ class HTMLReportGenerator:
         payload (the viewer re-checks it), and each evidence file's digest."""
         from version import VERSION
         evidence = []
-        for f in data['findings']:
-            for e in f['ev']:
-                evidence.append({'finding': f['id'], 'name': e.get('fn') or e.get('file') or e.get('cap'),
+        for owner in data['findings'] + data['testcases']:
+            for e in owner.get('ev') or []:
+                evidence.append({'finding': owner['id'], 'name': e.get('fn') or e.get('file') or e.get('cap'),
                                  'embedded': bool(e.get('img')), 'bytes': e.get('sz'), 'sha256': e.get('sha')})
         eng = self.engagement
         return {

@@ -84,12 +84,12 @@ export function buildAssetContext(a: AssetContextSource | null | undefined): Ctx
  *  isn't saved yet, so the backend has nothing to load. */
 export interface FindingDraftSource extends FindingContextSource {
     description?: string; impact?: string; steps_to_reproduce?: string;
-    technical_details?: string; mitigations?: string; references?: string;
+    technical_details?: string; mitigations?: string; fix_verification?: string; references?: string;
 }
 
 const FINDING_NARRATIVE: [keyof FindingDraftSource, string][] = [
     ['description', 'Description'], ['impact', 'Impact'], ['steps_to_reproduce', 'Steps to reproduce'],
-    ['technical_details', 'Technical details'], ['mitigations', 'Mitigations'], ['references', 'References'],
+    ['technical_details', 'Technical details'], ['mitigations', 'Mitigations'], ['fix_verification', 'How to confirm the fix'], ['references', 'References'],
 ];
 
 export function buildFindingDraftContext(f: FindingDraftSource | null | undefined, skip: string): Ctx {

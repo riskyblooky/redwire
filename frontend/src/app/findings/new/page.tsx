@@ -120,6 +120,7 @@ export default function NewFindingPage() {
         technical_details: '',
         steps_to_reproduce: '',
         mitigations: '',
+        fix_verification: '',
         references: '',
         cvss_score: 5.0,
         cvss_vector: '',
@@ -296,7 +297,8 @@ export default function NewFindingPage() {
             setTemplateNotes({ title: template.title, notes: template.internal_notes });
             let text: TemplateTextFields = {
                 title: template.title, description: template.description, impact: template.impact,
-                mitigations: template.mitigations, references: template.references,
+                mitigations: template.mitigations, fix_verification: template.fix_verification,
+                references: template.references,
             };
             setVarsResolvedFor(null);
             if (formData.engagement_id && Object.values(text).some(hasTemplateTokens)) {
@@ -310,6 +312,7 @@ export default function NewFindingPage() {
                 description: text.description || '',
                 impact: text.impact || '',
                 mitigations: text.mitigations || '',
+                fix_verification: text.fix_verification || prev.fix_verification,
                 references: text.references || prev.references,
                 attack_technique_ids: (template.attack_technique_ids?.length ?? 0) > 0
                     ? template.attack_technique_ids
@@ -357,7 +360,8 @@ export default function NewFindingPage() {
         // engagement or assets changed since the last resolve (or none ran).
         let text: TemplateTextFields = {
             title: formData.title, description: formData.description, impact: formData.impact,
-            mitigations: formData.mitigations, references: formData.references,
+            mitigations: formData.mitigations, fix_verification: formData.fix_verification,
+            references: formData.references,
         };
         const varsKey = `${formData.engagement_id}|${formData.asset_ids.join(',')}`;
         if (templateId && varsResolvedFor !== varsKey) {
@@ -390,6 +394,7 @@ export default function NewFindingPage() {
             technical_details: formData.technical_details || undefined,
             steps_to_reproduce: formData.steps_to_reproduce || undefined,
             mitigations: text.mitigations || undefined,
+            fix_verification: text.fix_verification || undefined,
             references: text.references || undefined,
             cvss_score: isNaN(score) ? 0 : score,
             cvss_vector: formData.cvss_vector || undefined,
@@ -610,6 +615,16 @@ export default function NewFindingPage() {
                                                     placeholder="Recommended fix or patching steps…"
                                                     minHeight="250px"
                                                     fieldContext={{ resourceType: 'finding', fieldName: 'Mitigations', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'mitigations', recordContext: buildFindingDraftContext(formData, 'mitigations') } }} engagementId={formData.engagement_id}
+                                                />
+                                            </div>
+                                            <div className="space-y-4">
+                                                <Label className="text-slate-300 font-medium tracking-wide uppercase text-[10px]">How to confirm the fix</Label>
+                                                <MarkdownEditor
+                                                    value={formData.fix_verification}
+                                                    onChange={(val) => handleChange('fix_verification', val)}
+                                                    placeholder="The check that shows the issue is gone, e.g. rerun the request and expect a 403…"
+                                                    minHeight="150px"
+                                                    fieldContext={{ resourceType: 'finding', fieldName: 'How to confirm the fix', entityContext: buildFindingContext(formData), draft: { resourceType: 'finding', field: 'fix_verification', recordContext: buildFindingDraftContext(formData, 'fix_verification') } }} engagementId={formData.engagement_id}
                                                 />
                                             </div>
                                             <div className="space-y-4">

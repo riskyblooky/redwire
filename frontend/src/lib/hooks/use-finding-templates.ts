@@ -13,6 +13,7 @@ export interface FindingTemplate {
     description: string;
     impact: string | null;
     mitigations: string | null;
+    fix_verification: string | null;
     references: string | null;
     /** Internal-only operator notes (markdown): never copied onto a finding or into reports. */
     internal_notes: string | null;
@@ -97,6 +98,7 @@ export interface FindingTemplateInput {
     category?: string | null;
     impact?: string | null;
     mitigations?: string | null;
+    fix_verification?: string | null;
     references?: string | null;
     internal_notes?: string | null;
     attack_technique_ids?: string[];

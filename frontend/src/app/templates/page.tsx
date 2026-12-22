@@ -797,6 +797,14 @@ function Templates() {
                                         </div>
                                     </div>
                                 )}
+                                {viewingFT.fix_verification && (
+                                    <div>
+                                        <Label className="text-slate-400 text-xs uppercase tracking-wide">How to confirm the fix</Label>
+                                        <div className="mt-1 rounded-lg bg-slate-800/30 p-4 border border-slate-800">
+                                            <MarkdownPreview value={viewingFT.fix_verification} />
+                                        </div>
+                                    </div>
+                                )}
                                 {viewingFT.references && (
                                     <div>
                                         <Label className="text-slate-400 text-xs uppercase tracking-wide">References</Label>

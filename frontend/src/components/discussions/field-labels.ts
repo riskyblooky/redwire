@@ -7,6 +7,7 @@ export const FINDING_FIELD_LABELS: Record<string, string> = {
     steps_to_reproduce: 'Steps to Reproduce',
     technical_details: 'Technical Details',
     mitigations: 'Mitigation & Remediation',
+    fix_verification: 'How to confirm the fix',
     references: 'External References',
 };
 

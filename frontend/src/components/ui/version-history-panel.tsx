@@ -31,6 +31,7 @@ const FIELD_LABELS: Record<string, string> = {
     technical_details: 'Technical Details',
     steps_to_reproduce: 'Steps to Reproduce',
     mitigations: 'Mitigations',
+    fix_verification: 'How to confirm the fix',
     references: 'References',
     steps: 'Steps',
     expected_result: 'Expected Result',

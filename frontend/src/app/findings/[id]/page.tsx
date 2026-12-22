@@ -226,6 +226,13 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                             <FindingMarkdownField finding={finding} {...fieldProps} field="mitigations"
                                                 previewWrapperClassName="bg-green-500/5 border border-green-500/20 p-2 rounded-xl shadow-[0_0_20px_rgba(34,197,94,0.03)] overflow-hidden" />
                                         )}
+                                        {!collapsedSec['remediation'] && (finding.fix_verification || canEdit) && (
+                                            <div className="mt-4">
+                                                <h4 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-2">How to confirm the fix</h4>
+                                                <FindingMarkdownField finding={finding} {...fieldProps} field="fix_verification"
+                                                    previewWrapperClassName="bg-slate-950/40 p-2 rounded-lg border border-slate-800/40 overflow-hidden" />
+                                            </div>
+                                        )}
                                     </section>
 
                                     {(finding.references || canEdit) && (

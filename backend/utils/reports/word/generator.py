@@ -75,17 +75,19 @@ class DocxReportGenerator:
         images: dict = {}
         evidence_keys: dict = {}
         kinds = {s.kind for s in self.doc.sections}
-        if 'FINDINGS' in kinds:
-            for f in self.doc.findings:
-                for e in f.evidence:
-                    if e.is_image and e.storage_key:
-                        key = f'ev:{e.id}'
-                        if key not in images:
-                            raw = self._fetch(e.storage_key)
-                            if raw is None:
-                                continue
-                            images[key] = raw
-                        evidence_keys[e.id] = key
+        # Evidence of the findings and test cases the layout prints.
+        owners = (list(self.doc.findings) if 'FINDINGS' in kinds else []) + \
+            (list(self.doc.testcases) if 'TESTCASES' in kinds else [])
+        for owner in owners:
+            for e in owner.evidence:
+                if e.is_image and e.storage_key:
+                    key = f'ev:{e.id}'
+                    if key not in images:
+                        raw = self._fetch(e.storage_key)
+                        if raw is None:
+                            continue
+                        images[key] = raw
+                    evidence_keys[e.id] = key
         ctx = serialize_report(self.doc, theme=self.theme, layout_name=self.layout_name, client=self.client,
                                finding_statuses=self.finding_statuses, evidence_image_keys=evidence_keys)
         for image_id in sorted(markdown_image_ids(ctx)):

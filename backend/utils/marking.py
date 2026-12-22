@@ -176,7 +176,7 @@ OVERLAY_ANCHORS = frozenset({
 _OVERLAY_ANCHORS = OVERLAY_ANCHORS
 
 
-def lint_marking(engine, sections, findings, testcases, cleanup_artifacts):
+def lint_marking(engine, sections, findings, testcases, cleanup_artifacts, testcase_evidence=None):
     """Pre-generation marking lint.
 
     Returns (blocking, warnings):
@@ -186,7 +186,9 @@ def lint_marking(engine, sections, findings, testcases, cleanup_artifacts):
       - warnings: portions with no *explicit* mark that resolve to a level via
         inheritance (riding the inherited default) — a review aid.
 
-    Evidence inherits its finding's effective mark (mirrors the generator).
+    Evidence inherits its finding's (or test case's) effective mark (mirrors
+    the generator). ``testcase_evidence``: {test case id: [Evidence]}, the
+    report-included evidence of the test cases (``block_inputs``).
     """
     # Banner-only profiles (e.g. TLP) have no inline portion marks to enforce.
     if not engine.inline_marks:
@@ -219,7 +221,10 @@ def lint_marking(engine, sections, findings, testcases, cleanup_artifacts):
             if getattr(ev, "include_in_report", False):
                 assess(f"Evidence: {getattr(ev, 'original_filename', '?')}", ev, parent_eff=f_eff)
     for tc in testcases:
-        assess(f"Test case: {getattr(tc, 'title', '?')}", tc)
+        tc_eff = assess(f"Test case: {getattr(tc, 'title', '?')}", tc)
+        for ev in (testcase_evidence or {}).get(getattr(tc, "id", None)) or []:
+            if getattr(ev, "include_in_report", False):
+                assess(f"Evidence: {getattr(ev, 'original_filename', '?')}", ev, parent_eff=tc_eff)
     for ca in cleanup_artifacts:
         assess(f"Cleanup artifact: {getattr(ca, 'title', '?')}", ca)
 

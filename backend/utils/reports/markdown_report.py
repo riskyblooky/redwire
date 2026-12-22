@@ -182,13 +182,7 @@ class MarkdownReportGenerator:
             for label, value in f.custom_fields:
                 md += f'- **{_t(label)}:** {_t(value)}\n'
             md += '\n' + self._fields(f.fields)
-            ev = [e for e in f.evidence]
-            if ev:
-                md += '#### Evidence\n\n'
-                for e in ev:
-                    cap = e.description or e.filename
-                    md += f'- {self._p(e.mark)}{_t(cap)}' + (f' [{_t(e.filename)}]' if e.description and e.filename else '') + '\n'
-                md += '\n'
+            md += self._evidence(f.evidence)
             md += '---\n\n'
         return md
 
@@ -223,7 +217,18 @@ class MarkdownReportGenerator:
                 found = ', '.join(f'{f.ref + " " if f.ref else ""}{_t(f.title)} ({f.severity.title()})' for f in t.findings)
                 md += f'- **Discovered Findings:** {found}\n'
             md += '\n' + self._fields(t.fields)
+            md += self._evidence(t.evidence)
         return md
+
+    def _evidence(self, items) -> str:
+        """A finding's or test case's evidence, listed by caption with its mark."""
+        if not items:
+            return ''
+        md = '#### Evidence\n\n'
+        for e in items:
+            cap = e.description or e.filename
+            md += f'- {self._p(e.mark)}{_t(cap)}' + (f' [{_t(e.filename)}]' if e.description and e.filename else '') + '\n'
+        return md + '\n'
 
     def _render_cleanup_artifacts_section(self, section) -> str:
         doc = self.doc

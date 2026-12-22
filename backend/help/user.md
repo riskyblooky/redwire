@@ -112,7 +112,9 @@ The core of the work. To raise one, open **Findings → New Finding**:
    supports Markdown, code blocks, inline images (paste a screenshot straight
    in), and Mermaid diagrams.
 2. **Severity / CVSS** — set the CVSS vector; severity is derived from the score.
-3. **Remediation** — how the client fixes it.
+3. **Remediation** — how the client fixes it, and **How to confirm the fix**:
+   the check that shows it is gone ("rerun the request; expect a 403"). Reports
+   print it after the recommendations.
 4. **Link related work** — attach evidence, and link the assets, test cases,
    vault items, and cleanup artifacts involved. These show as chips in the
    Findings table's **Links** column.
@@ -571,7 +573,7 @@ used it, so no report loses it. Items that come with RedWire carry a
 engagement carries the text of the library items it uses, so it imports
 complete on another server.
 
-**Attack and detection blocks.** Four blocks tell the story of an attack
+**Attack and detection blocks.** Five blocks tell the story of an attack
 and what the defenders saw:
 
 - **Attack narrative.** Its **Style** is the attack graph, a timeline, or
@@ -583,6 +585,21 @@ and what the defenders saw:
   cases not run yet* to list those too. Only the new PDF prints the timeline;
   the Classic PDF and the HTML report print the graph and the pre-flight
   check says so.
+- **Fixes that break the attack paths.** The smallest set of findings whose
+  fix cuts every attack path in the engagement's attack chain (Links &
+  chains): a path runs from where the attacker came in (the attacker node's
+  links; in a part of the chain without one, from the nodes nothing leads
+  to) to a node that leads nowhere further. It prints a headline such as
+  "Fixing these 2 findings breaks every attack path used (5 attack paths
+  from 1 starting point to 3 objectives)", each fix with its
+  severity and the paths it breaks (*Paths each fix breaks*, up to *Paths
+  listed per fix*), and the attack graph with those findings marked *FIX*
+  (*Attack graph with the fixes*). When two sets are as small, the one with
+  more severe findings wins, then the one with fewer affected assets. A path
+  with no finding on it (only test steps and credentials) can't be broken by
+  a fix, and the headline says so. Findings with an excluded status don't
+  count as a fix. With no attack chain it prints "No attack paths recorded";
+  *Hide when empty* leaves it out instead. New PDF only.
 - **Detection results.** The test cases grouped by detection result (your own
   results, labels and order from Administration), with a headline such as
   "4 of 9 assessed test cases were detected, 2 partially and 3 not at all", a
@@ -622,8 +639,10 @@ and what the defenders saw:
   block prints "No issued report to compare with" and the pre-flight check
   warns. Issue the first report before generating the retest letter.
 
-The disclosure rule holds in all four: a finding the layout leaves out is
-never named. The timeline and coverage don't show or count it; the retest
+The disclosure rule holds in all five: a finding the layout leaves out is
+never named; in the fixes block a path through one shows "…", and a fix that
+is such a finding is not listed: a note says the smallest set also holds
+findings the report does not cover. The timeline and coverage don't show or count it; the retest
 table shows only its number and statuses, *Not in this report* in place of
 its title (*Only findings in this report* drops those rows). In a layout
 without a finding block, the retest block prints the figures only. Each
@@ -636,7 +655,8 @@ turns it off).
 
 **Formats.** Some blocks print only in some formats: key facts, scope and
 assets, severity definitions, team, document control, detection results,
-ATT&CK coverage and retest results only in the PDF; the risk overview and
+ATT&CK coverage, retest results and fixes that break the attack paths only
+in the PDF; the risk overview and
 the attack narrative not in Word or Markdown (and its timeline only in the
 PDF); the contents not in Markdown. When you pick a format in the generator, the blocks
 it leaves out are listed under it (click one to open it); nothing is dropped
@@ -665,11 +685,11 @@ layout has a finding block, counts follow that block's filters instead.
 | Layout | For | What it holds |
 |--------|-----|---------------|
 | External penetration test | External pentests | Cover, contents, executive summary, key facts, risk overview, findings summary, scope and method (library methodology), systems in scope, finding details (low and info compact), severity definitions, document control |
-| Internal penetration test | Internal pentests | The external layout plus the attack narrative after the findings summary and a test case appendix |
+| Internal penetration test | Internal pentests | The external layout plus the attack narrative and the fixes that break the attack paths after the findings summary, and a test case appendix |
 | Web application test | Web application tests | Cover, contents, summary, risk overview, findings summary, scope, method, finding details (description, impact, steps, "How to fix", references), severity definitions |
-| Red team | Red team and purple team | Cover, contents, executive summary, key facts on attacks, attack narrative (graph and timeline), detection results, ATT&CK coverage, findings, test cases, cleanup, document control |
+| Red team | Red team and purple team | Cover, contents, executive summary, key facts on attacks, attack narrative (graph and timeline), fixes that break the attack paths, detection results, ATT&CK coverage, findings, test cases, cleanup, document control |
 | Retest letter | — | A letter: opening, retest results against the last issued report, a table of findings with their status after the retest, sign-off |
-| Executive brief | — | Cover, the answer in one paragraph, key facts, risk overview, Critical and High findings only, next steps |
+| Executive brief | — | Cover (titled "Executive brief"), the answer in one paragraph, key facts, risk overview, Critical and High findings only, next steps |
 | Attestation letter | — | A letter that confirms testing took place: counts by severity and fixed, no finding detail |
 
 Their text uses variables and `[PLACEHOLDER: …]` guidance to replace. Edit
@@ -687,6 +707,18 @@ editor) is *Report* or *Letter*. In the new PDF a letter has no cover and no
 contents; its first page carries a letterhead with your logo, the date, the
 reference and version, and who it is to (the client) and about (the
 engagement). Other formats print a letter's blocks as for a report.
+
+**Cover title.** Beside **Kind**, a report layout's **Cover title** and
+**Cover subtitle** print on the cover instead of the theme's, in every
+format; they can use variables such as `{{ client.name }}`. Leave them empty
+to use the theme's.
+
+**Test case evidence.** Evidence attached to a test case and marked *include
+in report* prints with the test case, with its own classification marking or
+the test case's. The test cases block's **Evidence** option puts it under
+each test case (the default), in an appendix after the block, or leaves it
+out. In the new PDF screenshots are numbered figures that **Mention figure**
+can link to; the Classic PDF, Word, HTML and Markdown print it too.
 
 **What the client reads:**
 
@@ -724,6 +756,36 @@ layout. Generating a
 report with placeholder text still in it also shows a warning. Placeholder text
 is anything written as `[PLACEHOLDER: …]`, which the built-in layout template
 uses for its guidance.
+
+### Reports build in the background
+
+**Generate & Preview** queues the report and builds it on the server, one
+report at a time across the whole server, so a large report never slows the
+others down. Under the button the tab shows where it is: *Queued: 1 job
+ahead*, then what it is building. You can keep working anywhere in the app:
+when it is ready a notice appears with **Download** (or says why it failed),
+and if you are still on the Reporting tab a one-file report opens in the
+preview as before. **Cancel** stops a queued report at once, or a running one
+before its next file. Finished files stay downloadable from the tab for an
+hour, then they are deleted; **Clear** deletes them sooner. Only you see your
+report jobs. The JSON exports are still made straight away.
+
+**Several files at once.** Turn on **Several files** to build, in one go, the
+full report (the open layout, in the format you chose), an **Executive
+brief** (PDF), the **Findings spreadsheet** and an **Attestation letter**
+(PDF). They share the theme, marking, finding selection, reference, version,
+draft setting and PDF password (which protects the PDF files). Tick the ones
+you want and pick each one's layout; if the engagement has no executive
+brief or attestation letter layout yet, **Create from the starting layout**
+makes one from the template that comes with RedWire. Files are named as
+usual; when two would have the same name, the layout's name is added
+(`…_Attestation-letter.pdf`). **Also a zip of all files** adds one download
+holding them all. **Save each file to the engagement** (needs
+`evidence_create`) saves every file to the engagement's reports, each with
+its own finding numbers and SHA-256, and **Pin the full report as current**
+makes the full report the current one. If one file fails (a Word template
+error, a spreadsheet from a layout with no findings block) it is listed with
+the reason and the others are still built.
 
 ### The current report
 
@@ -1132,10 +1194,12 @@ test case templates (see *Variables in templates* under Templates).
   `score.text`, `category`,
   `asset_names`, `custom_fields` (`label`, `value`), `evidence`, `mark`, and the
   rich fields `description`, `impact`, `steps_to_reproduce`,
-  `technical_details`, `mitigations`, `references`.
+  `technical_details`, `mitigations`, `fix_verification` (how to confirm the
+  fix), `references`.
 - `testcases` — as a tree: `number` (1.2), `depth`, `title`, `status_label`
   (*Attack succeeded*, *Attack blocked*…),
-  `detection`, `finding_refs`, rich `description`, `steps`, … `cleanup` —
+  `detection`, `finding_refs`, `evidence` (as a finding's), rich
+  `description`, `steps`, … `cleanup` —
   `title`, `type`, `status`, `location`, `finding_refs`.
 - `counts` — for summary tables: `findings`, `severity` (`counts.severity['HIGH']`),
   `severity_rows` (one row per severity with `label`, `count`, `color`),
@@ -1174,7 +1238,7 @@ used instead of the built-in formatting.
 
 ### Evidence
 
-Each finding's `evidence` holds the items marked *include in report*:
+Each finding's (and test case's) `evidence` holds the items marked *include in report*:
 `caption`, `filename`, `mark`, `is_image` and `image`. `{{ e.image }}` places
 the image at the page width (never enlarged); `{{ image(e, 3) }}` places it 3
 inches wide. Non-image evidence has `image` set to nothing, so guard it:

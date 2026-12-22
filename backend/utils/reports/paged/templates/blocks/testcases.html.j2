@@ -1,8 +1,10 @@
 {%- from 'macros/block.html.j2' import cls, title -%}
 {%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
 {%- from 'macros/detail.html.j2' import detail -%}
+{%- from 'macros/evidence.html.j2' import evidence_item -%}
 {#- The test plan: a summary line and table, then one detail entry per test
-    case in tree order (parent before child, indented by depth). Options
+    case in tree order (parent before child, indented by depth), with its
+    evidence under it or in an appendix after the details. Options
     show_table / show_details leave either part out. -#}
 <section class="rw-block rw-block-testcases{{ cls(b) }}" id="{{ b.id }}">
 {{ title(b) }}
@@ -22,5 +24,11 @@
 {% if b.details %}<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Test Case Details</h2>
 {% for d in b.details %}{{ detail(d, d.number, d.status, 'rw-tc ' ~ d.status_cls, 'rw-detail-depth-' ~ d.depth) }}
 {% endfor %}{% endif %}
+{% if b.appendix %}<section class="rw-evidence-appendix">
+<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Test Case Evidence</h2>
+{% for a in b.appendix %}<p class="rw-appendix-ref">{{ a.number }} {{ pm(a.mark) }}{{ a.title }}</p>
+{% for e in a.evidence %}{{ evidence_item(e) }}{% endfor %}
+{% endfor %}
+</section>{% endif %}
 {% endif %}
 </section>

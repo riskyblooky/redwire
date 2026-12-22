@@ -44,7 +44,8 @@ async def _broadcast_discussion_update(engagement_id: str, thread_id: str, actio
 # Legal anchor fields per resource type (peer-review highlight comments).
 # See docs/anchored-comments-peer-review.md §1.
 _ANCHOR_FIELDS = {
-    "finding": {"description", "impact", "technical_details", "steps_to_reproduce", "mitigations", "references"},
+    "finding": {"description", "impact", "technical_details", "steps_to_reproduce", "mitigations", "fix_verification",
+                "references"},
     "testcase": {"description", "steps", "expected_result", "actual_result", "notes"},
     "report_section": {"content"},
 }
@@ -832,7 +833,7 @@ _FEED_FIELD_LABELS = {
     "severity": "Severity", "status": "Status", "cvss_score": "CVSS Score",
     "cvss_vector": "CVSS Vector", "impact": "Impact",
     "technical_details": "Technical Details", "steps_to_reproduce": "Steps to Reproduce",
-    "mitigations": "Mitigations", "references": "References",
+    "mitigations": "Mitigations", "fix_verification": "How to confirm the fix", "references": "References",
     "steps": "Steps", "expected_result": "Expected Result",
     "actual_result": "Actual Result", "notes": "Notes",
     "is_executed": "Executed", "is_successful": "Successful", "detection_result": "Detection",

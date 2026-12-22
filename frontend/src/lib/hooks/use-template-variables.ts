@@ -24,6 +24,7 @@ export interface TemplateTextFields {
     description?: string | null;
     impact?: string | null;
     mitigations?: string | null;
+    fix_verification?: string | null;
     references?: string | null;
     steps?: string | null;
     expected_result?: string | null;

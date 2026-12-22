@@ -1,6 +1,8 @@
 {%- from 'macros/marks.html.j2' import pm, strips -%}
+{%- from 'macros/evidence.html.j2' import evidence_item -%}
 {#- One test case or cleanup artifact (pdf/sections.py::_detail_block): a
-    title bar, a small table of short values, then each markdown field.
+    title bar, a small table of short values, then each markdown field and
+    (test cases) the evidence printed under it.
     Marked as a table: strips at the profile's table anchors. -#}
 {% macro detail(d, label, status='', status_cls='', extra_cls='') -%}
 <div class="rw-detail {{ extra_cls }}" id="{{ d.id }}">
@@ -11,6 +13,9 @@
 </div>
 {% for fld in d.fields %}<div class="rw-field"><p class="rw-field-label">{{ fld.label }}</p><div class="rw-rich">{{ fld.html }}</div></div>
 {% endfor %}
+{% if d.get('evidence') %}<p class="rw-evidence-head">EVIDENCE &amp; ATTACHMENTS</p>
+{% for e in d.evidence %}{{ evidence_item(e) }}{% endfor %}
+{% endif %}
 {{ strips(d.below) }}
 </div>
 {%- endmacro %}

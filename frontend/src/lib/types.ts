@@ -264,6 +264,10 @@ export interface LayoutSettings {
     kind?: 'report' | 'letter';
     number_headings?: boolean;
     default_theme_id?: string | null;
+    /** The cover's title / subtitle for this layout, over the theme's
+     *  (report variables allowed); null or empty: the theme's. */
+    cover_title?: string | null;
+    cover_subtitle?: string | null;
 }
 
 export interface ReportLayout {

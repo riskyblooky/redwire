@@ -1,0 +1,10 @@
+{%- from 'macros/marks.html.j2' import pm, strips -%}
+{#- One evidence item (a finding's or a test case's): a numbered figure with
+    its marks (strips outside, stamps over the picture, the caption anchor),
+    an image that could not be read, or an attached file by name. -#}
+{% macro evidence_item(e) -%}
+{% if e.kind == 'image' %}<figure class="rw-figure" id="{{ e.id }}">{{ strips(e.above) }}<div class="rw-figure-frame"><span class="rw-stamp-box"><img class="rw-figure-img" src="{{ e.src }}" alt="{{ e.alt }}">{% for s in e.stamps %}<span class="rw-stamp {{ s.cls }} {{ s.cls_pos }}"{% if s.style %} style="{{ s.style }}"{% endif %}>{{ s.token }}</span>{% endfor %}</span></div>{{ strips(e.below) }}<figcaption class="rw-caption">{% if e.caption_mark %}{{ pm(e.mark) }}{% endif %}<span class="rw-figno">Figure {{ e.number }}.</span> {{ e.caption }}</figcaption></figure>
+{% elif e.kind == 'missing' %}<p class="rw-attachment">{{ pm(e.mark) }}Image not available: {{ e.description or e.filename }}</p>
+{% else %}<p class="rw-attachment">{{ pm(e.mark) }}Attachment: {% if e.show_filename %}{{ e.filename }}{% if e.description and e.description != e.filename %} ({{ e.description }}){% endif %}{% else %}{{ e.description or 'file' }}{% endif %}</p>
+{% endif %}
+{%- endmacro %}

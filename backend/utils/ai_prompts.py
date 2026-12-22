@@ -136,13 +136,15 @@ _REPORT_SECTION_FIELDS = {
 _FIELD_GROUPS: list[tuple[str, str, str, dict[str, str]]] = [
     ("finding", "Findings", "finding", {
         "description": "Description", "impact": "Impact", "steps_to_reproduce": "Steps to reproduce",
-        "technical_details": "Technical details", "mitigations": "Mitigations", "references": "References",
+        "technical_details": "Technical details", "mitigations": "Mitigations",
+        "fix_verification": "How to confirm the fix", "references": "References",
     }),
     ("testcase", "Test cases", "testcase", {
         "description": "Description", "steps": "Steps", "expected_result": "Expected result", "notes": "Notes",
     }),
     ("finding_template", "Finding templates", "finding", {
-        "description": "Description", "impact": "Impact", "mitigations": "Mitigations", "references": "References",
+        "description": "Description", "impact": "Impact", "mitigations": "Mitigations",
+        "fix_verification": "How to confirm the fix", "references": "References",
     }),
     ("testcase_template", "Test case templates", "testcase", {
         "description": "Description", "steps": "Steps", "expected_result": "Expected result",

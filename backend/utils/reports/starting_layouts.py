@@ -26,7 +26,9 @@ what an administrator did to it:
   type and options; every block's ``section_type`` is realigned with its
   type (the old engines read it);
 - layout-wide ``settings`` gain the keys the seed sets and the template
-  lacks (``kind`` for the letters), existing values are kept;
+  lacks (``kind`` for the letters, ``cover_title`` for the executive
+  brief), existing values are kept (a cover title cleared in the editor
+  is stored as null and stays cleared);
   ``engagement_types`` is filled only when it was never set (NULL; an
   emptied list is a choice).
 
@@ -158,6 +160,8 @@ _COVER = _b('cover', 'cover', 'Cover')
 _CONTENTS = _b('contents', 'contents', 'Contents')
 _SEVERITY = _b('severity_definitions', 'severity_definitions', 'Severity definitions', page_break=True)
 _DOC_CONTROL = _b('document_control', 'document_control', 'Document control', page_break=True)
+_FIX_PRIORITIES = _b('fix_priorities', 'fix_priorities', 'Fixes that break the attack paths',
+                     {'hide_when_empty': True})
 _DETAILS_PAGED = _b('finding_details', 'finding_details', 'Findings in detail',
                     {'layout': 'page_each', 'compact_from': 'LOW'}, page_break=True)
 
@@ -172,6 +176,8 @@ def _pentest_blocks(*, internal: bool) -> tuple:
     ]
     if internal:
         out.append(_b('attack_narrative', 'attack_narrative', 'Attack narrative', {'mode': 'graph'}))
+        # 2.8: an install seeded before gets it by repair, after the narrative.
+        out.append(_FIX_PRIORITIES)
     out += [
         _t('method', 'Scope and method', ref='methodology', page_break=True),
         _b('scope_assets', 'scope_assets', 'Systems in scope'),
@@ -207,7 +213,8 @@ STARTING_LAYOUTS: tuple = (
             _b('scope_assets', 'scope_assets', 'Applications in scope'),
             _t('method', 'Method', ref='methodology', page_break=True),
             _b('finding_details', 'finding_details', 'Findings in detail', {
-                'fields': ['description', 'impact', 'steps_to_reproduce', 'mitigations', 'references'],
+                'fields': ['description', 'impact', 'steps_to_reproduce', 'mitigations', 'fix_verification',
+                           'references'],
                 'field_labels': {'mitigations': 'How to fix'}}, page_break=True),
             _SEVERITY,
         ),
@@ -223,6 +230,7 @@ STARTING_LAYOUTS: tuple = (
                 {'figure': 'testcases'}, {'figure': 'attacks_succeeded'}, {'figure': 'missed'},
                 {'figure': 'findings'}]}),
             _b('attack_narrative', 'attack_narrative', 'Attack narrative', {'mode': 'both'}, page_break=True),
+            _FIX_PRIORITIES,
             # Phase 4 (M10): an install seeded before M10 gets these by repair.
             _b('detection_results', 'detection_results', 'Detection results', page_break=True),
             _b('attack_coverage', 'attack_coverage', 'ATT&CK coverage', page_break=True),
@@ -260,7 +268,9 @@ STARTING_LAYOUTS: tuple = (
                 'severities': ['CRITICAL', 'HIGH'], 'columns': ['ref', 'title', 'severity', 'score', 'status'],
                 'show_distribution': False}),
             _t('next_steps', 'Next steps', _BRIEF_NEXT),
-        )),
+        ),
+        # The cover reads "Executive brief" whatever the theme's title is.
+        settings={'cover_title': 'Executive brief'}),
     SeedLayout(
         'attestation-letter', 'Attestation letter',
         'A letter confirming the testing took place, for third parties: who tested what and when, and the '

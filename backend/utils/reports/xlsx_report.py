@@ -28,8 +28,10 @@ _FORMULA_START = ('=', '+', '-', '@', '\t', '\r')
 _COLUMNS = [
     ('Ref', 8), ('Title', 40), ('Severity', 11), ('Score', 10), ('Vector', 36), ('Status', 14),
     ('Affected assets', 30), ('Description', 60), ('Impact', 50), ('Remediation', 50),
-    ('References', 40), ('Discovered', 12),
+    ('How to confirm the fix', 45), ('References', 40), ('Discovered', 12),
 ]
+
+_DATE_COLUMN = next(i for i, (name, _w) in enumerate(_COLUMNS, 1) if name == 'Discovered')
 
 _SEV_FILL = {  # src/lib/severity.ts HEX
     'CRITICAL': 'EF4444', 'HIGH': 'F97316', 'MEDIUM': 'EAB308', 'LOW': '60A5FA', 'INFO': '94A3B8',
@@ -185,6 +187,7 @@ class XLSXReportGenerator:
                 safe_cell(markdown_to_text(fields.get('description'))),
                 safe_cell(markdown_to_text(fields.get('impact'))),
                 safe_cell(markdown_to_text(fields.get('mitigations'))),
+                safe_cell(markdown_to_text(fields.get('fix_verification'))),
                 safe_cell(markdown_to_text(fields.get('references'))),
                 created.date() if created is not None else None,
             ]
@@ -193,7 +196,7 @@ class XLSXReportGenerator:
             for i, v in enumerate(values, 1):
                 c = ws.cell(row=row, column=i, value=v if v != '' else None)
                 c.alignment = wrap_top
-            ws.cell(row=row, column=12).number_format = 'yyyy-mm-dd'
+            ws.cell(row=row, column=_DATE_COLUMN).number_format = 'yyyy-mm-dd'
             ws.cell(row=row, column=4).number_format = '0.0'
             sev = _SEV_FILL.get(f.severity)
             if sev:

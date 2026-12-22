@@ -64,14 +64,14 @@ describe('fieldsFromSchema', () => {
     it('array of a pattern → multi with the literals and the cf: prefix for custom fields', () => {
         expect(field('finding_details', 'fields')).toMatchObject({
             kind: 'multi', ordered: true, prefixes: ['cf:'],
-            options: ['description', 'impact', 'steps_to_reproduce', 'technical_details', 'mitigations', 'references'],
+            options: ['description', 'impact', 'steps_to_reproduce', 'technical_details', 'mitigations', 'fix_verification', 'references'],
         });
     });
 
     it('object of strings → key/value rows, keys from patternProperties or propertyNames', () => {
         expect(field('finding_details', 'field_labels')).toMatchObject({
             kind: 'map', maxLength: 80, maxProperties: 40, keyPrefixes: ['cf:'],
-            keyOptions: ['description', 'impact', 'steps_to_reproduce', 'technical_details', 'mitigations', 'references'],
+            keyOptions: ['description', 'impact', 'steps_to_reproduce', 'technical_details', 'mitigations', 'fix_verification', 'references'],
         });
         expect(field('severity_definitions', 'definitions')).toMatchObject({
             kind: 'map', maxLength: 500, keyOptions: ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'],
@@ -175,7 +175,7 @@ describe('labels and summary', () => {
         expect(summariseOptions(fd, { show_title: false, severities: ['CRITICAL', 'HIGH'], layout: 'flow' }))
             .toBe('Severities: Critical, High · Layout: One after another · Print the title: off');
         expect(summariseOptions(fd, { compact_from: null })).toBe('Compact from: None');
-        expect(summariseOptions(fd, { fields: ['impact', 'description', 'mitigations', 'steps_to_reproduce', 'technical_details', 'references'] }))
+        expect(summariseOptions(fd, { fields: ['impact', 'description', 'mitigations', 'fix_verification', 'steps_to_reproduce', 'technical_details', 'references'] }))
             .toBe('Fields: reordered');
         expect(summariseOptions(fd, { fields: ['impact', 'cf:cwe'] }, { customFields: { cwe: 'CWE' } })).toBe('Fields: Impact, CWE (custom)');
         expect(summariseOptions(fd, { field_labels: { impact: 'Business impact' } })).toBe('Field headings: 1 set');
@@ -197,7 +197,7 @@ describe('formats and groups', () => {
         expect(all.sort()).toEqual([...registry.map(b => b.kind), 'future_kind'].sort());
         expect(groups.at(-1)).toMatchObject({ label: 'Other' });
         expect(groups.find(g => g.label === 'Findings')!.blocks.map(b => b.kind)).toEqual(['findings_summary', 'finding_details', 'retest_results']);
-        expect(groups.find(g => g.label === 'Attack and detection')!.blocks.map(b => b.kind)).toEqual(['attack_narrative', 'detection_results', 'attack_coverage']);
+        expect(groups.find(g => g.label === 'Attack and detection')!.blocks.map(b => b.kind)).toEqual(['attack_narrative', 'fix_priorities', 'detection_results', 'attack_coverage']);
     });
 });
 

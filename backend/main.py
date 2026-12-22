@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_blocks, report_content, report_variables, report_docx_templates, engagement_reports, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, report_jobs, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_blocks, report_content, report_variables, report_docx_templates, engagement_reports, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
 from routers import imports as imports_router
 from routers import template_history as template_history_router
 from routers import template_variables as template_variables_router
@@ -75,7 +75,7 @@ openapi_tags = [
     {"name": "tags", "description": "Finding tags and categorization labels"},
 
     # ── Reporting ────────────────────────────────────────────────────
-    {"name": "reports", "description": "Report generation and export (PDF, JSON archive)"},
+    {"name": "reports", "description": "Report generation and export (PDF, Word, HTML, Markdown, spreadsheet, JSON archive), and render jobs: reports built in the background, several files from one request"},
     {"name": "report-layouts", "description": "Per-engagement report section layouts and ordering"},
     {"name": "report-layout-templates", "description": "Reusable report layout templates"},
     {"name": "report-blocks", "description": "Report block kinds: what a layout section can be, with each kind's options schema"},
@@ -387,7 +387,14 @@ async def lifespan(app):
     from utils import usage_analytics
     usage_task = asyncio.create_task(usage_analytics.run_forever(AsyncSessionLocal))
 
+    # Render jobs: delete expired files, fail jobs whose worker died.
+    from utils.reports import jobs as report_jobs_mod
+    report_jobs_task = asyncio.create_task(report_jobs_mod.sweep_loop())
+
     yield
+    # Jobs this worker is building: marked failed now rather than when
+    # their lease lapses.
+    await report_jobs_mod.shutdown(timeout=5)
     # Let in-flight plugin event handlers (background tasks) finish briefly.
     from utils.event_bus import event_bus as _event_bus
     await _event_bus.drain(timeout=5)
@@ -402,7 +409,8 @@ async def lifespan(app):
     security_log_task.cancel()
     retention_task.cancel()
     usage_task.cancel()
-    for task in (bloom_task, intel_task, domain_expiry_task, automation_schedule_task, plugin_sync_task, security_log_task, retention_task, usage_task):
+    report_jobs_task.cancel()
+    for task in (bloom_task, intel_task, domain_expiry_task, automation_schedule_task, plugin_sync_task, security_log_task, retention_task, usage_task, report_jobs_task):
         try:
             await task
         except asyncio.CancelledError:
@@ -605,6 +613,7 @@ app.include_router(testcases.router)
 app.include_router(calendar.router)
 app.include_router(analytics.router)
 app.include_router(reports.router)
+app.include_router(report_jobs.router)
 app.include_router(stats.router)
 app.include_router(templates.router)
 app.include_router(discussions.router)

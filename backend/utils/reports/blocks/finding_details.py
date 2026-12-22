@@ -21,10 +21,14 @@ template = 'finding_details'
 
 Severity = Literal['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']
 StatusGroup = Literal['open', 'progress', 'remediated', 'accepted']
-FIELD_PATTERN = r'^(description|impact|steps_to_reproduce|technical_details|mitigations|references|cf:[a-z0-9_]{1,64})$'
+FIELD_PATTERN = (r'^(description|impact|steps_to_reproduce|technical_details|mitigations|fix_verification|references'
+                 r'|cf:[a-z0-9_]{1,64})$')
 FieldKey = Annotated[str, StringConstraints(pattern=FIELD_PATTERN)]
-STANDARD_FIELDS = ('description', 'impact', 'steps_to_reproduce', 'technical_details', 'mitigations', 'references')
-DEFAULT_FIELDS = ['description', 'impact', 'mitigations', 'steps_to_reproduce', 'technical_details', 'references']
+STANDARD_FIELDS = ('description', 'impact', 'steps_to_reproduce', 'technical_details', 'mitigations', 'fix_verification',
+                   'references')
+# How to confirm the fix follows the fix; it prints only when filled in.
+DEFAULT_FIELDS = ['description', 'impact', 'mitigations', 'fix_verification', 'steps_to_reproduce', 'technical_details',
+                  'references']
 _RANK = {s: i for i, s in enumerate(SEVERITIES)}
 
 

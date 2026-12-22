@@ -23,7 +23,7 @@ DRAFT_FIELDS: dict[str, dict[str, str]] = {
     "finding": {
         "description": "Description", "impact": "Impact",
         "steps_to_reproduce": "Steps to reproduce", "technical_details": "Technical details",
-        "mitigations": "Mitigations", "references": "References",
+        "mitigations": "Mitigations", "fix_verification": "How to confirm the fix", "references": "References",
     },
     "testcase": {
         "description": "Description", "steps": "Steps",
@@ -31,7 +31,7 @@ DRAFT_FIELDS: dict[str, dict[str, str]] = {
     },
     "finding_template": {
         "description": "Description", "impact": "Impact",
-        "mitigations": "Mitigations", "references": "References",
+        "mitigations": "Mitigations", "fix_verification": "How to confirm the fix", "references": "References",
     },
     "testcase_template": {
         "description": "Description", "steps": "Steps", "expected_result": "Expected result",

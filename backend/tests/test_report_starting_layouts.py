@@ -213,15 +213,16 @@ async def test_the_seven_are_seeded_once_with_their_blocks(db_session):
         "cover", "contents", "text", "key_facts", "risk_overview", "findings_summary", "text", "scope_assets",
         "finding_details", "severity_definitions", "document_control"]
     assert _kinds(t["internal-pentest"]) == [
-        "cover", "contents", "text", "key_facts", "risk_overview", "findings_summary", "attack_narrative", "text",
-        "scope_assets", "finding_details", "severity_definitions", "test_cases", "document_control"]
+        "cover", "contents", "text", "key_facts", "risk_overview", "findings_summary", "attack_narrative",
+        "fix_priorities", "text", "scope_assets", "finding_details", "severity_definitions", "test_cases",
+        "document_control"]
     assert _kinds(t["web-application"]) == [
         "cover", "contents", "text", "risk_overview", "findings_summary", "scope_assets", "text",
         "finding_details", "severity_definitions"]
     # Phase 4 kinds (M10): detection results, ATT&CK coverage, retest results.
     assert _kinds(t["red-team"]) == [
-        "cover", "contents", "text", "key_facts", "attack_narrative", "detection_results", "attack_coverage",
-        "findings_summary", "finding_details", "test_cases", "cleanup", "document_control"]
+        "cover", "contents", "text", "key_facts", "attack_narrative", "fix_priorities", "detection_results",
+        "attack_coverage", "findings_summary", "finding_details", "test_cases", "cleanup", "document_control"]
     narrative = next(s for s in t["red-team"].sections if s.block_type == "attack_narrative")
     assert narrative.options == {"mode": "both"}
     assert _kinds(t["retest-letter"]) == ["text", "retest_results", "findings_summary", "text"]
@@ -336,8 +337,8 @@ async def test_an_install_seeded_before_m10_gains_the_phase_4_blocks_once(db_ses
     assert result.upgraded_options == ["red-team/attack_narrative@mode=both"]
     t = await _templates(db_session)
     kinds = _kinds(t["red-team"])
-    assert kinds[kinds.index("attack_narrative") + 1:kinds.index("attack_narrative") + 3] == [
-        "detection_results", "attack_coverage"]
+    assert kinds[kinds.index("attack_narrative") + 1:kinds.index("attack_narrative") + 4] == [
+        "fix_priorities", "detection_results", "attack_coverage"]
     assert _kinds(t["retest-letter"]) == ["text", "retest_results", "findings_summary", "text"]
     assert next(s for s in t["red-team"].sections if s.block_type == "attack_narrative").options == {"mode": "both"}
     # Twice is a no-op; an administrator who removes one doesn't get it back.
@@ -525,3 +526,39 @@ async def test_executive_brief_prints_no_medium_finding(client, db_session, make
     # The brief's counts follow its findings block: Critical and High only.
     r = await client.post("/reports/preflight", json=body)
     assert r.json()["included"] == 3 and r.json()["counted"] == 0
+
+
+async def test_an_install_seeded_before_2_8_gains_fix_priorities_and_the_brief_cover_title_once(db_session):
+    """The fixes block after the attack narrative (internal pentest, red
+    team) and the executive brief's cover title come by repair; a cover
+    title cleared by an administrator (stored as null) stays cleared."""
+    from models.report_layout_template import ReportLayoutTemplate
+    from utils.reports import starting_layouts as sl
+    from utils.seed_ledger import SeedLedger
+    await _seed(db_session)
+    t = await _templates(db_session)
+    assert t["executive-brief"].settings == {"cover_title": "Executive brief"}
+    for slug in ("internal-pentest", "red-team"):
+        for row in list(t[slug].sections):
+            if row.block_type == "fix_priorities":
+                await db_session.delete(row)
+    t["executive-brief"].settings = None
+    ledger = await SeedLedger.open(db_session, sl.LEDGER_KIND, ReportLayoutTemplate)
+    ledger._seen -= {"internal-pentest/fix_priorities", "red-team/fix_priorities"}
+    await ledger.save()
+    await db_session.flush()
+    result = await sl.ensure_starting_layouts(db_session)
+    assert result.added_blocks == ["internal-pentest/fix_priorities", "red-team/fix_priorities"]
+    t = await _templates(db_session)
+    for slug in ("internal-pentest", "red-team"):
+        kinds = _kinds(t[slug])
+        assert kinds[kinds.index("attack_narrative") + 1] == "fix_priorities", slug
+        fix = next(s for s in t[slug].sections if s.block_type == "fix_priorities")
+        assert fix.options == {"hide_when_empty": True} and fix.title == "Fixes that break the attack paths"
+    assert t["executive-brief"].settings == {"cover_title": "Executive brief"}
+    assert not await sl.ensure_starting_layouts(db_session)
+    t["executive-brief"].settings = {"kind": "report", "number_headings": False, "default_theme_id": None,
+                                     "cover_title": None, "cover_subtitle": None}
+    await db_session.flush()
+    assert not await sl.ensure_starting_layouts(db_session)
+    assert (await _templates(db_session))["executive-brief"].settings["cover_title"] is None

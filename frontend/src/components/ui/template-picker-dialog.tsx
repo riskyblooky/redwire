@@ -380,6 +380,7 @@ export function TemplatePickerDialog({
                                 ['Steps', previewing.steps],
                                 ['Expected Result', previewing.expected_result],
                                 ['Mitigations', previewing.mitigations],
+                                ['How to confirm the fix', previewing.fix_verification],
                                 ['References', previewing.references],
                             ] as [string, string | null | undefined][]).map(([label, value]) => value ? (
                                 <div key={label}>

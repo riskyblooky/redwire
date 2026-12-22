@@ -118,7 +118,8 @@ export function FindingTagsField({ finding, canEdit, saveField }: FieldProps) {
 
 // ── Narrative (markdown) fields ──────────────────────────────────────
 
-export type FindingNarrativeField = 'description' | 'impact' | 'steps_to_reproduce' | 'technical_details' | 'mitigations' | 'references';
+export type FindingNarrativeField = 'description' | 'impact' | 'steps_to_reproduce' | 'technical_details' | 'mitigations'
+    | 'fix_verification' | 'references';
 
 const NARRATIVE_EMPTY_TEXT: Record<FindingNarrativeField, string> = {
     description: 'Double-click to add a description…',
@@ -126,6 +127,7 @@ const NARRATIVE_EMPTY_TEXT: Record<FindingNarrativeField, string> = {
     steps_to_reproduce: 'Double-click to add reproduction steps…',
     technical_details: 'Double-click to add technical details…',
     mitigations: 'Double-click to add remediation guidance…',
+    fix_verification: 'Double-click to add how to confirm the fix (the check that shows it is gone)…',
     references: 'Double-click to add external references…',
 };
 

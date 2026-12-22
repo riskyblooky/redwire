@@ -33,8 +33,8 @@ logger = logging.getLogger(__name__)
 # Picker order.
 KINDS = (
     'cover', 'contents', 'text', 'key_facts', 'risk_overview', 'findings_summary', 'finding_details',
-    'retest_results', 'attack_narrative', 'detection_results', 'attack_coverage', 'test_cases', 'cleanup',
-    'scope_assets', 'severity_definitions', 'team', 'document_control',
+    'retest_results', 'attack_narrative', 'fix_priorities', 'detection_results', 'attack_coverage', 'test_cases',
+    'cleanup', 'scope_assets', 'severity_definitions', 'team', 'document_control',
 )
 # The parts the formats built before blocks always printed in their own
 # fixed place; a layout without the block leaves the part out where it can.

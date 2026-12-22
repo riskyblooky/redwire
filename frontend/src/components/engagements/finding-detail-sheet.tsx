@@ -17,7 +17,7 @@ import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { Pencil, Trash2, FileText, Bug, User, Layers, ExternalLink, AlertTriangle, ShieldAlert, Target, Link2, Shield } from 'lucide-react';
+import { Pencil, Trash2, FileText, Bug, User, Layers, ExternalLink, AlertTriangle, ShieldAlert, ShieldCheck, Target, Link2, Shield } from 'lucide-react';
 import { FindingStatusSelect } from '@/components/findings/finding-status-select';
 import { FindingPeerReview } from '@/components/findings/finding-peer-review';
 import { ScoreModelPolicyBadge } from '@/components/findings/score-model-policy-badge';
@@ -182,6 +182,16 @@ export function FindingDetailSheet({ findingId, engagementId, open, onOpenChange
                                         <CollapsibleSection title="Remediation" icon={ShieldAlert} iconColor="text-emerald-400">
                                             <FindingMarkdownField finding={finding} {...fieldProps} field="mitigations"
                                                 previewWrapperClassName="bg-green-500/5 border border-green-500/20 p-2 rounded-lg overflow-hidden" />
+                                        </CollapsibleSection>
+                                        <Separator className="bg-slate-800/60" />
+                                    </>
+                                )}
+
+                                {(finding.fix_verification || canEdit) && (
+                                    <>
+                                        <CollapsibleSection title="How to confirm the fix" icon={ShieldCheck} iconColor="text-emerald-400">
+                                            <FindingMarkdownField finding={finding} {...fieldProps} field="fix_verification"
+                                                previewWrapperClassName="bg-slate-950/40 p-2 rounded-lg border border-slate-800/40 overflow-hidden" />
                                         </CollapsibleSection>
                                         <Separator className="bg-slate-800/60" />
                                     </>

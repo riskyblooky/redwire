@@ -46,6 +46,7 @@ const CEIL=(function(){
  F.forEach(f=>{ f.ev=(f.ev||[]).filter(e=>ok(e)||(hid.evidence++,false)); });
  const fids=new Set(F.map(f=>f.id));
  const T=(R.testcases||[]).filter(t=>ok(t)||(hid.testcases++,false));
+ T.forEach(t=>{ t.ev=(t.ev||[]).filter(e=>ok(e)||(hid.evidence++,false)); });
  const tids=new Set(T.map(t=>t.id));
  T.forEach(t=>{ t.finds=(t.finds||[]).filter(x=>fids.has(x)); if(t.parent&&!tids.has(t.parent)) t.parent=null; });
  const C=(R.cleanup||[]).filter(c=>ok(c)||(hid.cleanup++,false));
@@ -67,7 +68,7 @@ const CEIL=(function(){
    R.tcStats={...R.tcStats,total:T.length,executed:cnt(t=>t.ex),passed:cnt(t=>t.st==='pass'),failed:cnt(t=>t.st==='fail'),
      detected:cnt(t=>t.dout==='detected'),partial:cnt(t=>t.dout==='partial'),missed:cnt(t=>t.dout==='missed')}; }
  // banner: the highest level still shown, never below the engagement default
- const lvls=[M.floor].concat(F.map(f=>f.lv),(R.tally||[]).map(x=>x.lv),F.flatMap(f=>f.ev.map(e=>e.lv)),T.map(t=>t.lv),C.map(c=>c.lv),
+ const lvls=[M.floor].concat(F.map(f=>f.lv),(R.tally||[]).map(x=>x.lv),F.flatMap(f=>f.ev.map(e=>e.lv)),T.map(t=>t.lv),T.flatMap(t=>(t.ev||[]).map(e=>e.lv)),C.map(c=>c.lv),
    R.pages.filter(Boolean).map(x=>x.lv),R.summary?[R.summary.lv]:[]).filter(Boolean);
  const issued=M.banner;
  const best=lvls.reduce((a,b)=>rk(b)>rk(a)?b:a,lvls[0]), entry=L.find(l=>l[0]===best);
@@ -457,6 +458,7 @@ function findingHTML(f){
  if(evi.length) secs.push(`<div class="fsec"><span class="lbl">Evidence</span><div class="ev-thumbs">${evi.map(e=>`<figure class="ev-thumb" role="button" tabindex="0" data-ev data-fid="${esc(f.id)}" data-ei="${e._i}" style="margin:0"><img src="${e.th||e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="cap">${pm(e)}${esc(e.cap||f.id)}${e.fn?`<br><span class="mono">${esc(e.fn)}</span>`:''}</figcaption></figure>`).join('')}</div></div>`);
  if(evf.length) secs.push(`<div class="fsec"><span class="lbl">Attached files</span><div class="assettags">${evf.map(e=>`<span class="atag">${pm(e)}${esc(e.file)}${e.cap&&e.cap!==e.file?' — '+esc(e.cap):''}</span>`).join('')}</div></div>`);}
  if(f.remed) secs.push(`<div class="fsec remed"><span class="lbl" style="color:var(--ok)">Remediation</span><div class="md">${f.remed}</div></div>`);
+ if(f.verify) secs.push(`<div class="fsec"><span class="lbl">How to confirm the fix</span><div class="md">${f.verify}</div></div>`);
  if(f.refs_html) secs.push(`<div class="fsec"><span class="lbl">References</span><div class="md">${f.refs_html}</div></div>`);
  (f.custom||[]).forEach(r=>secs.push(`<div class="fsec"><span class="lbl">${esc(r[0])}</span><div>${esc(r[1])}</div></div>`));
  const body='fb-'+esc(f.id);
@@ -529,7 +531,10 @@ if($('#assettable')) $('#assettable').innerHTML=`<thead><tr><th>${pm(MK.agg)}Ass
    const finds=(t.finds||[]).filter(fid=>FMAP[fid]).map(fid=>`<span class="tc-find" role="button" tabindex="0" style="color:var(--sev-${FMAP[fid].sev})" data-open="${esc(fid)}">${svgIcon('bug','width="12" height="12"')} ${esc(fid)}</span>`).join('');
    const blk=(l,h)=>h?`<div class="tcd"><span class="tcd-l">${l}</span><div class="md">${h}</div></div>`:'';
    const pair=(t.expected||t.actual)?`<div class="tcd-2col">${blk('Expected result',t.expected||'—')}${blk('Actual result',t.actual||'—')}</div>`:'';
-   const inner=blk('Steps performed',t.steps)+pair+blk('Operator notes',t.notes);
+   const evi=(t.ev||[]).filter(e=>e.img), evf=(t.ev||[]).filter(e=>!e.img);
+   const ev=(evi.length?`<div class="tcd"><span class="tcd-l">Evidence</span><div class="ev-thumbs">${evi.map(e=>`<figure class="ev-thumb" style="margin:0"><img src="${e.img}" alt="${esc(e.cap||'Evidence')}"><figcaption class="cap">${pm(e)}${esc(e.cap||t.label)}${e.fn?`<br><span class="mono">${esc(e.fn)}</span>`:''}</figcaption></figure>`).join('')}</div></div>`:'')
+     +(evf.length?`<div class="tcd"><span class="tcd-l">Attached files</span><div class="assettags">${evf.map(e=>`<span class="atag">${pm(e)}${esc(e.file)}${e.cap&&e.cap!==e.file?' — '+esc(e.cap):''}</span>`).join('')}</div></div>`:'');
+   const inner=blk('Steps performed',t.steps)+pair+blk('Operator notes',t.notes)+ev;
    const detail=inner?`<div class="tc-detail depth-tech">${inner}</div>`:'';
    const meta=[t.num?('#'+t.num):'',t.cat||'',(t.assets||[]).join(', ')].filter(Boolean).map(esc).join(' · ');
    return `<div class="tc-item" id="tc-${esc(t.id)}" style="margin-left:${Math.min(depth,6)*24}px"><span class="tcstat ${cls}">${esc(lab)}</span>
@@ -798,7 +803,7 @@ function handoffMd(f){ const L=[];
  L.push('## '+f.id+': '+f.title,''); // plain text: it goes into a textarea's value
  L.push(`**Severity:** ${cap1(f.sev)}${f.num===false?(f.outcome?' ('+f.outcome+')':''):(f.cvss?` (${f.model||'Score'} ${scoreTxt(f)})`:'')} · **Status:** ${f.slabel||cap1(f.status)}${f.cat?' · **Category:** '+f.cat:''}`);
  if(f.assets.length) L.push(`**Affected assets:** ${f.assets.join(', ')}`);
- [['Description',f.desc],['Impact',f.impact],['Steps to reproduce',f.steps],['Technical detail',f.tech],['Remediation',f.remed],['References',f.refs_html]]
+ [['Description',f.desc],['Impact',f.impact],['Steps to reproduce',f.steps],['Technical detail',f.tech],['Remediation',f.remed],['How to confirm the fix',f.verify],['References',f.refs_html]]
    .forEach(([h,v])=>{ const md=htmlMd(v); if(md) L.push('',`### ${h}`,'',md); });
  L.push('','---',`_From "${META.title||'Report'}"${META.client?' for '+META.client:''}, ${META.date||''}${MANIFEST?', report '+MANIFEST.report_id:''}._`);
  return L.join('\n'); }

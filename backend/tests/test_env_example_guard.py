@@ -28,6 +28,8 @@ INDIRECT = {
     "rotate_encryption_keys.py": {"VAULT_ENCRYPTION_KEY", "TOTP_ENCRYPTION_KEY"},
     "utils/reports/paged/__init__.py": {"PDF_RENDER_TIMEOUT_S", "PDF_RENDER_MAX_RSS_MB", "PDF_RENDER_MAX_AS_MB"},
     "utils/reports/render_slot.py": {"PDF_RENDER_QUEUE_WAIT_S", "PDF_RENDER_TIMEOUT_S", "DOCX_RENDER_TIMEOUT_S"},
+    "utils/reports/jobs.py": {"REPORT_JOB_RESULT_TTL_S", "REPORT_JOB_LEASE_S", "REPORT_JOB_MAX_PER_USER",
+                              "REPORT_JOB_MAX_QUEUE"},
 }
 
 

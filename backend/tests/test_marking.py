@@ -347,6 +347,20 @@ class TestLintMarking:
             eng, [portion(level="S", title="Intro")], [], [], [])
         assert blocking == [] and warnings == []
 
+    def test_test_case_evidence_is_linted_and_inherits_its_test_case(self):
+        eng = make_engine(engagement=make_engagement())  # no default: unmarked blocks
+        tc = portion("S", title="TC", id="tc1")
+        ev_inherit = SimpleNamespace(classification_level=None, classification_suffix=None,
+                                     include_in_report=True, original_filename="shot.png")
+        ev_bad = SimpleNamespace(classification_level="ZZ", classification_suffix=None,
+                                 include_in_report=True, original_filename="raw.png")
+        ev_off = SimpleNamespace(classification_level=None, classification_suffix=None,
+                                 include_in_report=False, original_filename="skip.png")
+        blocking, warnings = lint_marking(eng, [], [], [tc], [],
+                                          testcase_evidence={"tc1": [ev_inherit, ev_bad, ev_off]})
+        assert blocking == ["Evidence: raw.png (level 'ZZ' is not in this profile)"]
+        assert warnings == ["Evidence: shot.png"]
+
     def test_all_entity_kinds_labelled(self):
         eng = make_engine(engagement=make_engagement())  # everything blocks
         blocking, _ = lint_marking(
