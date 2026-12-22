@@ -212,3 +212,6 @@
 /* Fixes that break the attack paths: the headline, then each path a fix breaks. */
 .rw-doc .rw-fix-head { font-size: 11pt; font-weight: 600; color: var(--rw-ink); margin: 0 0 2mm; }
 .rw-doc .rw-fix-path { font-family: var(--rw-font-mono); font-size: 0.85em; overflow-wrap: break-word; }
+
+/* Builder preview only: why a block printed nothing (blocks/attack_narrative.py). */
+.rw-preview-note { border: 1px dashed var(--rw-mute); border-radius: 4px; padding: 8pt 10pt; color: var(--rw-body); background: #fff8e6; }

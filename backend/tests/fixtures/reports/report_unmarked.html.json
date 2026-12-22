@@ -331,7 +331,8 @@
     "logo": null,
     "overview": true,
     "sev": {},
-    "sevbar": true
+    "sevbar": true,
+    "unlinked": "group"
   },
   "toc": [
     {

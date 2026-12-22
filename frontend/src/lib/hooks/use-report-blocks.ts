@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { isAxiosError } from 'axios';
 import api from '../api';
 
@@ -128,12 +130,37 @@ export function useBlockPreview(request: BlockPreviewRequest | null) {
         queryKey: [...PREVIEW_KEY, request],
         queryFn: async ({ signal }) => (await api.post<BlockPreview>('/reports/preview-block', request, { signal })).data,
         enabled: !!request,
-        staleTime: 30_000,
-        gcTime: 60_000,
+        // A render is ~1-2 s of server work: an unchanged block reuses its
+        // pages for half an hour. A layout save invalidates (below); a change
+        // to the engagement's data marks them out of date
+        // (useEngagementChangedSince) and the panel offers "Render again".
+        staleTime: 30 * 60_000,
+        gcTime: 30 * 60_000,
         placeholderData: (prev) => prev,
         retry: (count, error) => isBusy(error) && count < BUSY_RETRIES,
         retryDelay: (_attempt, error) => retryAfterMs(error),
     });
+}
+
+/**
+ * When the engagement's data last changed while this hook was mounted
+ * (any audited change broadcast on its live channel: a finding, test case,
+ * evidence, asset ...), or 0. Cached previews are marked stale without
+ * re-rendering, so the next one shown renders fresh and the one on screen
+ * can say it is out of date.
+ */
+export function useEngagementChangedSince(engagementId: string | null | undefined): number {
+    const qc = useQueryClient();
+    const [changedAt, setChangedAt] = useState(0);
+    useCollaboration({
+        resourceType: 'engagement', resourceId: engagementId ?? '', enabled: !!engagementId,
+        onMessage: (data) => {
+            if (data?.type !== 'activity_log' && data?.type !== 'record_updated') return;
+            setChangedAt(Date.now());
+            void qc.invalidateQueries({ queryKey: PREVIEW_KEY, refetchType: 'none' });
+        },
+    });
+    return changedAt;
 }
 
 /** After a layout save: a saved section's preview may now print differently. */

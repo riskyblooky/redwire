@@ -499,7 +499,10 @@ assets, severity definitions, team and document control. Edit it in the **Report
 reusable layout, under Templates › Report Layouts):
 
 - **Add block** opens a picker grouped by kind, saying what each block
-  prints. Drag a block by its handle to move it; the buttons on its row
+  prints, and adds the block after the selected one. To add one at a set
+  place, hover between two blocks (or above the first, below the last): a
+  line with a **+** appears; click it (or Tab to it) and the block goes
+  there. Drag a block by its handle to move it; the buttons on its row
   duplicate or remove it. Each row shows the block's type and title, a short
   summary of the options you changed, its classification marking, a mark if
   it starts on a new page, and the formats that leave it out ("PDF only",
@@ -517,12 +520,26 @@ reusable layout, under Templates › Report Layouts):
   list with the reason. A text block that prints a library item shows the
   item's text, with **Edit in library** and **Detach and edit here** (see
   *The content library* below).
+- A block marked under a marking profile the engagement no longer has (or
+  with a level its profile doesn't define) shows the mark greyed, "U · not in
+  use" or "· not in profile", with the reason on hover; its editor has
+  **Clear marking**, saved with the layout. In the template editor the check
+  is against the default marking profile.
+- **Expand all** opens every block's editor stacked in print order, full
+  screen, as one card each: the card's header has its type, title, badges,
+  duplicate, remove and drag handle, and its arrow folds the card
+  (**Collapse blocks** folds them all). The **+** line between cards adds a
+  block there, and **Save Layout** is in the header. Several text blocks can
+  be edited live with others at once. **Close** or Esc goes back to the list.
 - **Preview** (with `report_generate`) shows the selected block beside the
   editor as the new PDF engine prints it, with this engagement's data and the
   theme and marking chosen in the generator, about a second after you stop
   editing, unsaved changes included. A long block shows its first pages and
   first few findings, test cases or cleanup items. If someone else's preview
-  is being built, yours follows a moment later.
+  is being built, yours follows a moment later. The button at the preview's
+  top right hides it to a slim **Show preview** rail, giving the editor the
+  width; the choice is remembered. In the expanded view the preview follows
+  the card you last clicked.
 - Under a finding, test case or cleanup block you can also pick which
   findings, test cases or cleanup items this report includes. That choice
   isn't saved with the layout and applies to the whole report.
@@ -594,6 +611,19 @@ and what the defenders saw:
   cases not run yet* to list those too. Only the new PDF prints the timeline;
   the Classic PDF and the HTML report print the graph and the pre-flight
   check says so.
+
+  **Unlinked findings** decides what the graph does with findings linked only
+  to their assets (no test case led to them and they aren't in the attack
+  chain), typically a scanner import. **Group by asset** (the default) draws
+  more than three of them on one asset as a single *N findings* box, as the
+  HTML report does; **Show each one** gives every finding its own box;
+  **Leave out** draws only what is linked. A printed page fits at most 12
+  boxes in one column; with *Group by asset* or *Leave out*, a graph taller
+  than that also drops boxes nothing links to (a test case that found
+  nothing, a vault item off the chain) before giving up. When the graph is
+  still taller than that it is left out of
+  the PDF: the block's preview says so and why, and generating the report
+  shows the same warning. Nothing about it is printed for the client.
 - **Fixes that break the attack paths.** The smallest set of findings whose
   fix cuts every attack path in the engagement's attack chain (Links &
   chains): a path runs from where the attacker came in (the attacker node's

@@ -10,7 +10,7 @@ import { forwardRef, useMemo, useState, type ComponentProps, type ReactNode } fr
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
-import { Eye, FilePlus2, Import, LayoutTemplate, MessageSquare, Plus, Save, Trash2, Upload } from 'lucide-react';
+import { FilePlus2, Import, LayoutTemplate, MessageSquare, Plus, Save, Trash2, Upload } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -32,7 +32,7 @@ import { useReportBlocks } from '@/lib/hooks/use-report-blocks';
 import { useCustomFieldDefs } from '@/lib/hooks/use-custom-fields';
 import { useGlobalPermission } from '@/lib/hooks/use-permissions';
 import { useEngagement } from '@/lib/hooks/use-engagements';
-import { useEngagementMarkingProfile } from '@/lib/hooks/use-marking-profiles';
+import { useEngagementMarkingProfile, useMarkingProfiles } from '@/lib/hooks/use-marking-profiles';
 import { useThreads, type Thread } from '@/lib/hooks/use-discussions';
 import { useCollaboration } from '@/lib/hooks/use-collaboration';
 import { useAuthStore } from '@/stores/auth-store';
@@ -40,18 +40,16 @@ import { submitOnEnter } from '@/lib/submit-on-enter';
 import { activate } from '@/lib/a11y';
 import { cn, pluralize } from '@/lib/utils';
 import type { EditorFieldContext } from '@/lib/types';
-import type { LocalSection } from '@/lib/report-sections';
+import type { LocalSection, MarkingLevels } from '@/lib/report-sections';
 import type { OptionsContext } from '@/lib/report-blocks';
 import { BlockListEditor } from './block-list-editor';
-import { BlockPreviewPanel, previewRequestFor } from './block-preview-panel';
+import { BlockPreviewPanel, PreviewRail, previewRequestFor, readPreviewPref, writePreviewPref } from './block-preview-panel';
 import { itemKindForBlock, type ReportItemKind } from './report-item-picker';
 import { LayoutCoverFields, LayoutKindField } from './layout-kind-field';
 import { matchesEngagementType, startingTemplateFor, templatesForEngagement } from '@/lib/starting-layouts';
 import type { ReportLayoutEditorState } from './use-report-layout-editor';
 
 const TiptapEditor = dynamic(() => import('@/components/ui/tiptap-editor'), { ssr: false });
-
-const PREVIEW_PREF = 'redwire_block_preview';
 
 type Confirm = (opts: { title: string; description: string; confirmLabel?: string; variant?: 'destructive' | 'warning' | 'default' }) => Promise<boolean | 'extra'>;
 
@@ -78,6 +76,13 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
     const { data: engagement } = useEngagement(engagementId);
     // Marking controls only when the engagement has a marking profile.
     const markingProfile = useEngagementMarkingProfile(engagementId);
+    // What stored block marks are checked against: a mark kept from a profile
+    // since removed (or a level it lacks) shows as not in use, with Clear.
+    const { isSuccess: profilesLoaded } = useMarkingProfiles();
+    const markingLevels: MarkingLevels = !engagement ? undefined
+        : !engagement.marking_profile_id ? null
+            : !profilesLoaded ? undefined
+                : (markingProfile?.levels ?? null);
     const { data: customFieldDefs = [] } = useCustomFieldDefs('finding');
     const ctx: OptionsContext = useMemo(() => ({
         customFields: Object.fromEntries(customFieldDefs.filter(d => d.is_active && d.show_in_report).map(d => [d.field_key, d.label])),
@@ -110,14 +115,12 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
         },
     });
 
-    // ── Preview column (report_generate only), remembered per browser ──
-    const [showPreview, setShowPreview] = useState(() => {
-        if (typeof window === 'undefined') return true;
-        return window.localStorage.getItem(PREVIEW_PREF) !== 'off';
-    });
+    // ── Preview column (report_generate only): shown or minimised to a
+    // rail, remembered per browser ──
+    const [showPreview, setShowPreview] = useState(() => typeof window === 'undefined' || readPreviewPref(window.localStorage));
     const togglePreview = (on: boolean) => {
         setShowPreview(on);
-        try { window.localStorage.setItem(PREVIEW_PREF, on ? 'on' : 'off'); } catch { /* private mode */ }
+        writePreviewPref(window.localStorage, on);
     };
 
     // ── Dialogs ──
@@ -222,8 +225,9 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
         ) : null;
     };
 
-    const previewOn = canEdit && showPreview && !!selectedLayoutId;
-    const preview = previewOn ? (
+    const previewAvailable = canEdit && !!selectedLayoutId;
+    const previewOn = previewAvailable && showPreview;
+    const preview = !previewAvailable ? undefined : previewOn ? (
         <BlockPreviewPanel
             request={previewRequestFor({
                 engagementId, layoutId: selectedLayoutId, section: selected,
@@ -232,7 +236,7 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
             block={registry.find(b => b.kind === selected?.block_type)}
             onClose={() => togglePreview(false)}
         />
-    ) : undefined;
+    ) : <PreviewRail onShow={() => togglePreview(true)} />;
 
     return (
         <Card ref={ref} className="border-slate-800 bg-slate-900/40 backdrop-blur-md overflow-hidden relative scroll-mt-24">
@@ -364,18 +368,23 @@ export const ReportLayoutBuilder = forwardRef<HTMLDivElement, Props>(function Re
                                 suffix={s.classification_suffix || null} inheritLabel="Inherit (engagement default)"
                                 label="Classification Marking" onChange={set} />
                         ) : undefined}
+                        markingLevels={markingLevels}
+                        markingOwner="engagement"
                         renderText={renderText}
                         mentions={{ engagementId, layoutId: editor.selectedLayoutId }}
                         renderExtras={renderExtras}
                         rowBadges={rowBadges}
-                        headerActions={canEdit ? (
-                            <Button type="button" size="sm" variant={previewOn ? 'secondary' : 'outline'} className="h-8 gap-1.5 border-border"
-                                aria-pressed={previewOn} onClick={() => togglePreview(!showPreview)}
-                                title="Show the selected block with this engagement's data">
-                                <Eye className="h-3.5 w-3.5" /> Preview
-                            </Button>
-                        ) : undefined}
                         preview={preview}
+                        previewCollapsed={previewAvailable && !previewOn}
+                        expandedTitle={`Report Builder · ${editor.layoutName || 'Untitled layout'}`}
+                        expandedActions={(
+                            <Button type="button" size="sm" onClick={() => { void editor.save(); }}
+                                disabled={!editor.isDirty || !canEdit || editor.saving}
+                                className="h-8 gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90">
+                                {editor.saving ? <Spinner /> : <Save className="h-3.5 w-3.5" />}
+                                {editor.isDirty ? 'Save Layout' : 'Saved'}
+                            </Button>
+                        )}
                     />
                 )}
 

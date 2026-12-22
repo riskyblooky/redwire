@@ -250,6 +250,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
         attacks_blocked: 'Attacks blocked', detected: 'Detected', missed: 'Missed', custom: 'Custom value',
     },
     mode: { graph: 'Attack graph', timeline: 'Timeline', both: 'Graph and timeline' },
+    unlinked_findings: { group: 'Group by asset', show: 'Show each one', hide: 'Leave out' },
     outcomes: { detected: 'Detected', partial: 'Partially detected', missed: 'Not detected', not_assessed: 'Not assessed' },
     style: { table: 'Table', heatmap: 'Heat map' },
     sources: { findings: 'Findings', testcases: 'Test cases' },

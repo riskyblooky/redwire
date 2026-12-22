@@ -430,6 +430,9 @@ class HTMLReportGenerator:
             'graph': _t(self.theme, 'show_attack_graph') is not False and doc.shows('attack_narrative'),
             'overview': _t(self.theme, 'show_risk_overview') is not False and doc.shows('risk_overview'),
             'sevbar': _t(self.theme, 'show_finding_severity_bar') is not False,
+            # The attack narrative block's "Unlinked findings" (group / show / hide).
+            'unlinked': next((b.options.get('unlinked_findings') for b in doc.blocks
+                              if b.kind == 'attack_narrative' and b.options.get('unlinked_findings')), 'group'),
         }
         # Table header colours, when the theme sets them (else the viewer's own).
         th_bg, th_fg = _color(self._theme_set('table_header_bg')), _color(self._theme_set('table_header_text'))

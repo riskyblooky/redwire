@@ -135,9 +135,12 @@ function buildGraph(){
  CHAIN.forEach(c=>edges.push({s:c.s,t:c.t,kind:'chain',note:c.note}));
  // findings connected to something other than their assets keep their own node
  const tied=new Set(edges.flatMap(e=>[e.s,e.t]));
+ // the attack narrative block's "Unlinked findings": group (default), show each, or hide
+ const UNLINKED=TH.unlinked||'group';
  const loose={}; FINDINGS.forEach(f=>{ if(!tied.has(f.id)) f.assets.forEach(an=>{ if(aid[an]) (loose[an]=loose[an]||[]).push(f); }); });
  const grouped=new Set();
- Object.entries(loose).forEach(([an,fs])=>{ if(fs.length<=GROUP_AT) return;
+ if(UNLINKED==='hide') Object.entries(loose).forEach(([an,fs])=>fs.forEach(f=>grouped.add(f.id+'>'+an)));
+ Object.entries(loose).forEach(([an,fs])=>{ if(UNLINKED!=='group'||fs.length<=GROUP_AT) return;
    const id='G-'+aid[an], sevs={}; fs.forEach(f=>{sevs[f.sev]=(sevs[f.sev]||0)+1; grouped.add(f.id+'>'+an);});
    const top=SEV_ORDER.find(k=>sevs[k]);
    nodes.push({id,type:'group',label:plural(fs.length,'finding'),sev:top,sevs,asset:an,ids:fs.map(f=>f.id)});

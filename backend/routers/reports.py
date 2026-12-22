@@ -846,6 +846,7 @@ async def _do_generate_report(
                 n = len(generator.result["dropped"])
                 report_warnings.append(f"{n} image{'s' if n != 1 else ''} could not be read and "
                                        f"{'were' if n != 1 else 'was'} left out (caption only).")
+            report_warnings.extend(generator.result.get("notes") or [])
         else:
             pdf_content = await _render(generator)
         await _announce_generated(pdf_content)

@@ -405,6 +405,9 @@ class BlockView:
         self.ranks = paged.get('mark_ranks') or {}
         # A preview prints only the first few records of a long block.
         self.limit = paged.get('limit_items')
+        # Things a block left out that the author should know (a generated
+        # report's warning; never printed).
+        self.notes: list[str] = []
         self.contents: list = []
         self._heading_no = 0
         self._number_all = bool((paged.get('layout') or {}).get('number_headings'))
@@ -549,4 +552,5 @@ def build_view(job: dict, assets: dict, dropped: Optional[dict] = None, *,
         # whole document is built.
         'fill_xrefs': lambda html: v.xrefs.fill(html, v.figures.by_key),
         'dropped': sorted((dropped or {}).keys()),
+        'notes': v.notes,
     }

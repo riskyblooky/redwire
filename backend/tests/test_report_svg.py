@@ -298,3 +298,79 @@ def test_rendered_text_is_extractable():
     pdf = weasyprint.HTML(string=f"<html><body>{body}</body></html>", base_url="rw-none:/").write_pdf()
     text = " ".join(p.extract_text() for p in pypdf.PdfReader(io.BytesIO(pdf)).pages)
     assert HOSTILE in text and "Certificate template" in text and "Critical" in text
+
+
+# ── Unlinked findings (attack narrative block option) ───────────────────────
+
+def _scanner_ctx(n=20):
+    """One test case led to F01; ``n`` scanner findings tied only to one host."""
+    loose = [_f(f"F{i:02d}", sev="LOW" if i % 2 else "MEDIUM", assets=["web01"]) for i in range(2, n + 2)]
+    return {"findings": [_f("F01", "Chain finding", "CRITICAL", ["dc01"])] + loose,
+            "testcases": [{"ref": "T1", "title": "Spray", "status": "pass", "parent_ref": "",
+                           "findings": [{"ref": "F01"}]}],
+            "cleanup": []}
+
+
+def test_show_draws_every_finding_so_a_scanner_import_is_too_tall():
+    nodes, edges = S.build_attack_graph(_scanner_ctx(), unlinked="show")
+    assert sum(n["type"] == "finding" for n in nodes) == 21
+    assert S.tallest_column(nodes, edges) > S.MAX_GRAPH_ROWS
+    assert S.attack_graph_svg(_scanner_ctx(), unlinked="show") is None
+
+
+def test_group_puts_an_assets_loose_findings_in_one_box():
+    nodes, edges = S.build_attack_graph(_scanner_ctx(), unlinked="group")
+    groups = [n for n in nodes if n["type"] == "group"]
+    assert len(groups) == 1 and groups[0]["label"] == "20 findings"
+    assert groups[0]["sev"] == "MEDIUM" and groups[0]["did"] == "10 med · 10 low"
+    assert {"s": groups[0]["id"], "t": "asset:1", "kind": "impacts"} in edges
+    assert [n["id"] for n in nodes if n["type"] == "finding"] == ["F01"]
+    assert S.attack_graph_svg(_scanner_ctx(), unlinked="group") is not None
+
+
+def test_group_leaves_a_few_loose_findings_as_their_own_boxes():
+    nodes, _ = S.build_attack_graph(_scanner_ctx(S.GROUP_AT), unlinked="group")
+    assert not [n for n in nodes if n["type"] == "group"]
+    assert sum(n["type"] == "finding" for n in nodes) == S.GROUP_AT + 1
+
+
+def test_hide_leaves_out_loose_findings_and_assets_only_they_reached():
+    ctx = _scanner_ctx()
+    ctx["cleanup"] = [{"title": "Dropped file", "assets": ["web01"], "finding_refs": []}]
+    nodes, edges = S.build_attack_graph(ctx, unlinked="hide")
+    ids = {n["id"] for n in nodes}
+    assert {n["id"] for n in nodes if n["type"] == "finding"} == {"F01"}
+    assert "asset:1" in ids and "cleanup:0" in ids          # cleanup still hangs off web01
+    del ctx["cleanup"][0]
+    nodes, _ = S.build_attack_graph(ctx, unlinked="hide")
+    assert "asset:1" not in {n["id"] for n in nodes}
+
+
+def test_chain_findings_are_never_loose():
+    ctx = _scanner_ctx()
+    chain = ([], [{"s": "F01", "t": "F05"}], set())
+    nodes, _ = S.build_attack_graph(ctx, chain, unlinked="hide")
+    assert {n["id"] for n in nodes if n["type"] == "finding"} == {"F01", "F05"}
+
+
+def test_unknown_unlinked_mode_means_show():
+    assert S.build_attack_graph(_scanner_ctx(), unlinked="bogus") == S.build_attack_graph(_scanner_ctx())
+
+
+def test_a_graph_that_fits_keeps_its_unlinked_test_cases():
+    ctx = _scanner_ctx(2)
+    ctx["testcases"].append({"ref": "T9", "title": "Lonely", "status": "fail", "parent_ref": "", "findings": []})
+    nodes, _ = S.fit_attack_graph(ctx, unlinked="group")
+    assert "T9" in {n["id"] for n in nodes}
+
+
+def test_a_graph_too_tall_drops_what_nothing_links_before_giving_up():
+    ctx = _scanner_ctx()
+    ctx["testcases"] += [{"ref": f"T{i}", "title": "Lonely", "status": "fail", "parent_ref": "", "findings": []}
+                         for i in range(2, 16)]
+    nodes, edges = S.build_attack_graph(ctx, unlinked="group")
+    assert not S.graph_is_drawable(nodes, edges)
+    nodes, edges = S.fit_attack_graph(ctx, unlinked="group")
+    assert S.graph_is_drawable(nodes, edges) and not {f"T{i}" for i in range(2, 16)} & {n["id"] for n in nodes}
+    nodes, _ = S.fit_attack_graph(ctx, unlinked="show")
+    assert "T2" in {n["id"] for n in nodes}                 # show never drops anything

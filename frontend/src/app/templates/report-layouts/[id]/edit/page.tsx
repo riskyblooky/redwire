@@ -51,7 +51,7 @@ import { EditLockBanner } from '@/components/collaboration/edit-lock-banner';
 import { useEditPresence } from '@/lib/hooks/use-collaboration';
 import { ClassificationPicker } from '@/components/marking/classification-picker';
 import { BlockListEditor, type SectionsUpdater } from '@/components/reports/block-list-editor';
-import { sectionFromServer, toTemplateSectionPayload, type LocalSection } from '@/lib/report-sections';
+import { sectionFromServer, toTemplateSectionPayload, type LocalSection, type MarkingLevels } from '@/lib/report-sections';
 import { sectionErrorsFrom, type OptionsContext } from '@/lib/report-blocks';
 import { cn } from '@/lib/utils';
 
@@ -69,10 +69,12 @@ export default function ReportLayoutTemplateEditPage() {
     const { data: registry = [], isError: registryFailed, error: registryError, refetch: refetchRegistry } = useReportBlocks();
     const { data: engagementTypes = [] } = useEngagementTypes();
     const { data: customFieldDefs = [] } = useCustomFieldDefs('finding');
-    const { data: markingProfiles = [] } = useMarkingProfiles();
+    const { data: markingProfiles = [], isSuccess: profilesLoaded } = useMarkingProfiles();
     const { data: themes = [] } = useReportThemes();
     // A template has no engagement: its markings use the default profile's levels.
     const markingProfile = markingProfiles.find(p => p.is_default && p.levels.length > 0);
+    // Stored block marks are checked against those levels (none: not in use, with Clear).
+    const markingLevels: MarkingLevels = profilesLoaded ? (markingProfile?.levels ?? null) : undefined;
     const ctx: OptionsContext = useMemo(() => ({
         customFields: Object.fromEntries(customFieldDefs.filter(d => d.is_active && d.show_in_report).map(d => [d.field_key, d.label])),
     }), [customFieldDefs]);
@@ -321,6 +323,16 @@ export default function ReportLayoutTemplateEditPage() {
                             <p className="text-xs text-slate-500">Levels from the default marking profile ({markingProfile.name}).</p>
                         </div>
                     ) : undefined}
+                    markingLevels={markingLevels}
+                    markingOwner="template"
+                    expandedTitle={`${name || 'New template'} · Report layout template`}
+                    expandedActions={(
+                        <Button type="button" size="sm" onClick={handleSave} disabled={isPending || !name.trim()}
+                            className="h-8 gap-1.5 bg-primary text-primary-foreground hover:bg-primary/90">
+                            {isPending ? <Spinner /> : <Save className="h-3.5 w-3.5" />}
+                            {isNew ? 'Create' : 'Save'}
+                        </Button>
+                    )}
                     renderText={(s, setContent, onEditorReady) => (
                         <TiptapEditor
                             onEditorReady={onEditorReady}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    adoptSavedSectionIds, duplicateBlock, insertBlock, moveBlock, newBlock, removeBlock, sectionFromServer,
+    adoptSavedSectionIds, blockMarkState, clearMarking, duplicateBlock, insertBlock, insertIndexFor, moveBlock, newBlock, removeBlock, sectionFromServer,
     sectionSnapshot, toSectionPayload, toTemplateSectionPayload, type LocalSection,
 } from '@/lib/report-sections';
 
@@ -153,5 +153,70 @@ describe('adoptSavedSectionIds', () => {
         const sent = toSectionPayload(local);
         const response = sent.map((p, i) => ({ id: p.id ?? `gen-${i}`, sort_order: p.sort_order }));
         expect(adoptSavedSectionIds(local, response).map(s => s.id)).toEqual(['gen-0', 'kept']);
+    });
+});
+
+describe('insert at an insert line', () => {
+    const list = ['A', 'B', 'C'].map((t, i) => sec({ localId: `l${i}`, title: t }));
+    const titles = (l: LocalSection[]) => l.map(s => s.title);
+    const x = sec({ localId: 'x', title: 'X' });
+
+    it('an insert line wins over the selection, and is clamped to the list', () => {
+        expect(insertIndexFor(list, { at: 0, selectedId: 'l2' })).toBe(0);
+        expect(insertIndexFor(list, { at: 2, selectedId: 'l0' })).toBe(2);
+        expect(insertIndexFor(list, { at: 3 })).toBe(3);
+        expect(insertIndexFor(list, { at: 99 })).toBe(3);
+        expect(insertIndexFor(list, { at: -4 })).toBe(0);
+    });
+
+    it('without one: after the selected block, else at the end', () => {
+        expect(insertIndexFor(list, { at: null, selectedId: 'l0' })).toBe(1);
+        expect(insertIndexFor(list, { selectedId: 'gone' })).toBeNull();
+        expect(insertIndexFor(list, {})).toBeNull();
+    });
+
+    it('puts the block between the two blocks the line sits between', () => {
+        const at = (n: number | null) => titles(insertBlock(list, x, insertIndexFor(list, { at: n })));
+        expect(at(0)).toEqual(['X', 'A', 'B', 'C']);
+        expect(at(1)).toEqual(['A', 'X', 'B', 'C']);
+        expect(at(2)).toEqual(['A', 'B', 'X', 'C']);
+        expect(at(3)).toEqual(['A', 'B', 'C', 'X']);
+        expect(titles(insertBlock(list, x, insertIndexFor(list, { selectedId: 'l1' })))).toEqual(['A', 'B', 'X', 'C']);
+    });
+});
+
+describe('blockMarkState', () => {
+    const levels = [{ abbreviation: 'U', full_name: 'Unclassified' }, { abbreviation: 'S', full_name: 'Secret' }];
+
+    it('no mark: nothing', () => {
+        expect(blockMarkState(sec(), levels)).toEqual({ kind: 'none' });
+        expect(blockMarkState(sec({ classification_level: '' }), null)).toEqual({ kind: 'none' });
+    });
+
+    it('a level of the profile: valid, with its full name', () => {
+        expect(blockMarkState(sec({ classification_level: 'S', classification_suffix: 'NF' }), levels))
+            .toEqual({ kind: 'valid', text: 'S//NF', label: 'Secret' });
+    });
+
+    it('not flagged while the profile is not known yet', () => {
+        expect(blockMarkState(sec({ classification_level: 'U' }), undefined)).toEqual({ kind: 'valid', text: 'U' });
+    });
+
+    it('no profile (or an empty one): not in use', () => {
+        expect(blockMarkState(sec({ classification_level: 'U' }), null))
+            .toEqual({ kind: 'unused', text: 'U', level: 'U', reason: 'no-profile' });
+        expect(blockMarkState(sec({ classification_level: 'U' }), [])).toMatchObject({ kind: 'unused', reason: 'no-profile' });
+    });
+
+    it('a level the profile lacks: not in profile', () => {
+        expect(blockMarkState(sec({ classification_level: 'TS', classification_suffix: 'SCI' }), levels))
+            .toEqual({ kind: 'unused', text: 'TS//SCI', level: 'TS', reason: 'not-in-profile' });
+    });
+
+    it('clearMarking drops level and suffix, and the payload sends nulls', () => {
+        const cleared = clearMarking(sec({ classification_level: 'U', classification_suffix: 'X', title: 'Keep' }));
+        expect(cleared).toMatchObject({ classification_level: null, classification_suffix: null, title: 'Keep' });
+        expect(blockMarkState(cleared, null)).toEqual({ kind: 'none' });
+        expect(toSectionPayload([cleared])[0]).toMatchObject({ classification_level: null, classification_suffix: null });
     });
 });

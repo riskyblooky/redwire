@@ -522,3 +522,84 @@ async def test_preflight_says_when_a_retest_has_nothing_to_compare_with(client, 
     assert "Issue a report of this engagement first" in first[0]["message"]
     await _issued_report(db_session, eng, {f.id: 1}, ISSUED)
     assert await notes() == []
+
+
+# ── The attack graph and unlinked findings ──────────────────────────────────
+
+def _scanner_world(n=20):
+    """One finding a test case led to; ``n`` scanner findings tied only to web01."""
+    web = SimpleNamespace(id="as-1", name="web01", asset_type="HOST")
+    dc = SimpleNamespace(id="as-2", name="dc01", asset_type="HOST")
+    lead = _finding("Lead finding", "CRITICAL", assets=[dc])
+    loose = [_finding(f"Scanner hit {i}", "LOW", assets=[web]) for i in range(n)]
+    tc = _tc("Spray", is_executed=True, is_successful=True, findings=[lead])
+    return [lead, *loose], [tc]
+
+
+def _graph_layout(unlinked=None):
+    opts = {"mode": "graph", **({"unlinked_findings": unlinked} if unlinked else {})}
+    return [_blk("attack_narrative", "Attack narrative", opts), _blk("findings_summary", "Summary")]
+
+
+def _render(sections, findings, testcases, limit=None):
+    from utils.reports.paged import PagedReportGenerator
+    gen = PagedReportGenerator(_engagement(), sections, findings, testcases, [], block_inputs={"extras": {}})
+    if limit:
+        gen.limit_items = limit
+    pdf = gen.generate()
+    return gen, " ".join(pdf_pages_text(pdf))
+
+
+def test_unlinked_findings_option_is_offered_and_defaults_to_group():
+    schema = blocks.get("attack_narrative").Options.model_json_schema()["properties"]["unlinked_findings"]
+    assert schema["default"] == "group" and schema["enum"] == ["group", "show", "hide"]
+
+
+def test_a_scanner_import_still_gets_a_graph_grouped_by_asset():
+    findings, tcs = _scanner_world()
+    gen, text = _render(_graph_layout(), findings, tcs)
+    assert "20 findings" in text
+    assert not gen.result.get("notes")
+
+
+def test_a_graph_too_tall_to_print_is_left_out_with_a_warning_never_printed():
+    findings, tcs = _scanner_world()
+    gen, text = _render(_graph_layout("show"), findings, tcs)
+    assert len(gen.result["notes"]) == 1
+    note = gen.result["notes"][0]
+    assert "attack graph was left out" in note and "21 boxes" in note and '"Group by asset"' in note
+    assert "left out" not in text and "Attack narrative" not in text     # the block is out of the report
+
+
+def test_the_builder_preview_says_why_the_graph_is_missing():
+    findings, tcs = _scanner_world()
+    _, text = _render(_graph_layout("show"), findings, tcs, limit=3)
+    assert "attack graph was left out" in text
+
+
+
+async def test_generation_returns_the_left_out_graph_as_a_report_warning(client, db_session, make_user,
+                                                                         authenticate_as):
+    from models.finding import Finding, Severity as FindingSeverity
+    from models.report_layout import ReportLayout, ReportSection
+    from tests.factories import _make_engagement
+    admin = await make_user(role="admin")
+    eng = await _make_engagement(db_session, created_by=admin.id)
+    layout = ReportLayout(id=str(uuid.uuid4()), engagement_id=eng.id, name="L")
+    db_session.add(layout)
+    await db_session.flush()
+    db_session.add_all([
+        ReportSection(report_layout_id=layout.id, block_type="attack_narrative", title="Attack narrative",
+                      options={"mode": "graph", "unlinked_findings": "show"}, sort_order=0),
+        ReportSection(report_layout_id=layout.id, block_type="findings_summary", title="Findings", sort_order=1),
+    ])
+    # Fourteen findings nothing links: one column of fourteen boxes.
+    db_session.add_all([Finding(id=str(uuid.uuid4()), engagement_id=eng.id, title=f"Loose {i}", description="d",
+                                severity=FindingSeverity.LOW, status="OPEN", created_by=admin.id)
+                        for i in range(14)])
+    await db_session.flush()
+    authenticate_as(admin)
+    r = await client.post("/reports/generate", json={"engagement_id": eng.id, "layout_id": layout.id,
+                                                     "report_format": "pdf"})
+    assert r.status_code == 200, r.text
+    assert "The attack graph was left out: one column has 14 boxes" in r.headers.get("x-report-warning", "")

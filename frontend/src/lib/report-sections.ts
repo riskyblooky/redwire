@@ -100,6 +100,15 @@ export function insertBlock(list: LocalSection[], block: LocalSection, at?: numb
     return next;
 }
 
+/** Where "Add block" puts the new block: at an insert line's index when one
+ *  was clicked (0 = above the first, list.length = below the last), else
+ *  right after the selected block, else at the end (null). */
+export function insertIndexFor(list: LocalSection[], { at, selectedId }: { at?: number | null; selectedId?: string | null }): number | null {
+    if (at != null) return Math.min(Math.max(0, at), list.length);
+    const i = selectedId ? list.findIndex(s => s.localId === selectedId) : -1;
+    return i >= 0 ? i + 1 : null;
+}
+
 export function removeBlock(list: LocalSection[], localId: string): LocalSection[] {
     return list.filter(s => s.localId !== localId);
 }
@@ -135,6 +144,37 @@ export function moveBlock(list: LocalSection[], activeId: string, overId: string
 export function sectionSnapshot(s: LocalSection): string {
     return JSON.stringify([s.block_type, s.title, s.content, s.options ?? null, s.content_ref_id ?? null,
         s.classification_level ?? null, s.classification_suffix ?? null, !!s.page_break_before]);
+}
+
+// ── Title markings against the marking profile in force ──
+
+/** The levels a block's mark is checked against: the profile's levels, null
+ *  when there is no profile (marks aren't printed), undefined while that
+ *  isn't known yet (nothing is flagged). */
+export type MarkingLevels = { abbreviation: string; full_name: string }[] | null | undefined;
+
+export type BlockMarkState =
+    | { kind: 'none' }
+    /** A level of the profile (label: its full name), or not known yet (no label). */
+    | { kind: 'valid'; text: string; label?: string }
+    /** Kept from a profile no longer in force: no profile at all, or a level
+     *  the profile doesn't define. */
+    | { kind: 'unused'; text: string; level: string; reason: 'no-profile' | 'not-in-profile' };
+
+/** How a block's stored title mark stands against `levels`. */
+export function blockMarkState(s: Pick<LocalSection, 'classification_level' | 'classification_suffix'>, levels: MarkingLevels): BlockMarkState {
+    const level = s.classification_level;
+    if (!level) return { kind: 'none' };
+    const text = s.classification_suffix ? `${level}//${s.classification_suffix}` : level;
+    if (levels === undefined) return { kind: 'valid', text };
+    if (levels === null || levels.length === 0) return { kind: 'unused', text, level, reason: 'no-profile' };
+    const match = levels.find(l => l.abbreviation === level);
+    return match ? { kind: 'valid', text, label: match.full_name } : { kind: 'unused', text, level, reason: 'not-in-profile' };
+}
+
+/** "Clear marking": no level, no suffix. */
+export function clearMarking(s: LocalSection): LocalSection {
+    return { ...s, classification_level: null, classification_suffix: null };
 }
 
 // ── Content library links (docs/report-engine-weasyprint.md 9.5) ──

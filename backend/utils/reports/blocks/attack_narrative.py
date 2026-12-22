@@ -45,6 +45,10 @@ class Options(CommonOptions):
                                                   'this report holds).')
     show_not_executed: bool = Field(False, description='Timeline: also list test cases with no result yet, '
                                                        'after the dated steps.')
+    unlinked_findings: Literal['group', 'show', 'hide'] = Field(
+        'group', description='Graph: findings linked only to their assets (no test case led to them and they '
+                             'are not in the attack chain). Group them into one box per asset, show each '
+                             'one, or leave them out. A printed graph fits at most 12 boxes in a column.')
 
 
 def needs_for(options: dict) -> tuple:
@@ -141,10 +145,25 @@ def build(v, b):
     opts = b.get('options') or {}
     mode = opts.get('mode', 'graph')
     graph = None
+    too_big = None
     if mode in ('graph', 'both') and v.ctx['findings'] and v.show_graph:
-        graph = _svg(_svgmod.attack_graph_svg(v.ctx, chain=v.chain_t, tokens=v.tokens, width=v.width_pt))
+        unlinked = opts.get('unlinked_findings', 'group')
+        nodes, edges = _svgmod.fit_attack_graph(v.ctx, v.chain_t, unlinked=unlinked)
+        if _svgmod.graph_is_drawable(nodes, edges):
+            graph = _svg(_svgmod.graph_svg(nodes, edges, tokens=v.tokens, width=v.width_pt))
+        elif len(nodes) >= _svgmod.MIN_GRAPH_NODES:
+            # Too tall for a page (it cannot pan or zoom): left out, and the
+            # author told why: in the builder's preview on the page, in a
+            # generated report as a warning (never printed for the client).
+            tallest = _svgmod.tallest_column(nodes, edges)
+            hint = {'show': ' Set "Unlinked findings" to "Group by asset" or "Leave out" on this block.',
+                    'group': ' Setting "Unlinked findings" to "Leave out" on this block may make it fit.'}.get(unlinked, '')
+            too_big = (f'The attack graph was left out: one column has {tallest} boxes and a printed page '
+                       f'fits {_svgmod.MAX_GRAPH_ROWS}.{hint} The interactive HTML report always has the graph.')
+            v.notes.append(too_big)
     tl = (b.get('data') or {}).get('timeline') if mode in ('timeline', 'both') else None
-    if mode == 'graph' and not graph:
+    preview_note = too_big if v.limit else None     # a block preview (the builder)
+    if mode == 'graph' and not graph and not preview_note:
         return None
     if mode != 'graph' and not graph and not (tl and tl['steps']) and opts.get('hide_when_empty'):
         return None
@@ -174,7 +193,8 @@ def build(v, b):
         if opts.get('show_detection', True) and tl['assessed']:
             parts.append(f"{tl['detected']} of {tl['assessed']} assessed detected")
         summary = ' · '.join(parts) + '. Times are UTC.'
-    return v.frame(b, template, mode=mode, svg=graph, timeline=tl is not None, rows=rows, summary=summary,
+    return v.frame(b, template, mode=mode, svg=graph, preview_note=preview_note,
+                   timeline=tl is not None, rows=rows, summary=summary,
                    table_mark=tmark, above=top, below=bottom,
                    show_techniques=bool(opts.get('show_techniques', True)),
                    show_detection=bool(opts.get('show_detection', True)),

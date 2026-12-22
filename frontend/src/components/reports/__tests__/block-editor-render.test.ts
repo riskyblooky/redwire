@@ -10,7 +10,8 @@ import type { ReportBlockKind } from '@/lib/hooks/use-report-blocks';
 import type { LocalSection } from '@/lib/report-sections';
 import { BlockOptionsForm } from '../block-options-form';
 import { BlockListEditor } from '../block-list-editor';
-import { previewRequestFor } from '../block-preview-panel';
+import { BlockPreviewPanel, PREVIEW_PREF, PreviewRail, previewRequestFor, readPreviewPref, readZoomPref, stepZoom, writePreviewPref, ZOOM_PREF } from '../block-preview-panel';
+import { markTooltip } from '../block-fields';
 
 const registry = registryJson as unknown as ReportBlockKind[];
 const kind = (k: string) => registry.find(b => b.kind === k)!;
@@ -162,5 +163,220 @@ describe('previewRequestFor', () => {
     it('nothing to preview without a layout or a block', () => {
         expect(previewRequestFor({ ...base, section: null, saved: false })).toBeNull();
         expect(previewRequestFor({ ...base, layoutId: null, section: s, saved: true })).toBeNull();
+    });
+});
+
+describe('BlockListEditor: insert lines', () => {
+    const sec = (localId: string, over: Partial<LocalSection> = {}): LocalSection => ({
+        localId, block_type: 'text', title: localId, content: '', options: null, ...over,
+    });
+    const sections = [sec('a'), sec('b', { block_type: 'cover' }), sec('c', { block_type: 'key_facts' })];
+    const render = (props: Partial<Parameters<typeof BlockListEditor>[0]> = {}) => renderToStaticMarkup(
+        createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BlockListEditor, {
+            sections, registry, onChange: () => {}, selectedId: null, onSelect: () => {}, canEdit: true,
+            renderText: (s) => `EDITOR:${s.localId}`, ...props,
+        })));
+    const zones = (html: string) => [...html.matchAll(/data-insert-at="(\d+)"/g)].map(m => Number(m[1]));
+
+    it('one above the first, one between each pair, one below the last; each a labelled button', () => {
+        const html = render();
+        expect(zones(html)).toEqual([0, 1, 2, 3]);
+        expect(html).toContain('aria-label="Add a block at the top"');
+        expect(html).toContain('aria-label="Add a block after block 1"');
+        expect(html).toContain('aria-label="Add a block at the end"');
+        // In order: zone, row, zone, row, zone, row, zone.
+        const seq = [...html.matchAll(/data-(insert-at|block-row)="/g)].map(m => m[1]);
+        expect(seq).toEqual(['insert-at', 'block-row', 'insert-at', 'block-row', 'insert-at', 'block-row', 'insert-at']);
+    });
+
+    it('none without edit rights', () => {
+        const html = render({ canEdit: false });
+        expect(zones(html)).toEqual([]);
+        expect(html).not.toContain('Add a block');
+    });
+
+    it('has an Expand all button', () => {
+        expect(render()).toContain('Expand all');
+    });
+});
+
+describe('BlockListEditor: expanded view', () => {
+    const sec = (localId: string, over: Partial<LocalSection> = {}): LocalSection => ({
+        localId, block_type: 'text', title: `Title ${localId}`, content: '', options: null, ...over,
+    });
+    const sections = [
+        sec('t1', { id: 'srv-1' }),
+        sec('fd', { block_type: 'finding_details', title: 'Findings' }),
+        sec('t2', { classification_level: 'U' }),
+    ];
+    const render = (props: Partial<Parameters<typeof BlockListEditor>[0]> = {}) => renderToStaticMarkup(
+        createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BlockListEditor, {
+            sections, registry, onChange: () => {}, selectedId: 'fd', onSelect: () => {}, canEdit: true,
+            renderText: (s) => `EDITOR:${s.localId}`, expanded: true, ...props,
+        })));
+
+    it('every block in a card, in order, each with its full editor', () => {
+        const html = render();
+        expect(html).toContain('data-testid="block-expanded-view"');
+        expect([...html.matchAll(/data-expanded-block="([a-z0-9]+)"/g)].map(m => m[1])).toEqual(['t1', 'fd', 't2']);
+        // Every text block's editor is mounted at once (each joins its own live room).
+        expect(html).toContain('EDITOR:t1');
+        expect(html).toContain('EDITOR:t2');
+        expect(html).toContain('data-testid="block-options-form"');
+        expect(html.match(/data-testid="text-block-toolbar"/g)).toHaveLength(2);
+        // Ids stay unique with several editors open.
+        expect(html).toContain('id="block-title-t1"');
+        expect(html).toContain('id="block-title-t2"');
+        // The list is not rendered beside it.
+        expect(html).not.toContain('data-block-row=');
+        expect(html).toContain('Back to the block list');
+    });
+
+    it('insert lines between the cards, above the first and below the last', () => {
+        const html = render();
+        expect([...html.matchAll(/data-insert-at="(\d+)"/g)].map(m => Number(m[1]))).toEqual([0, 1, 2, 3]);
+        expect(render({ canEdit: false })).not.toContain('data-insert-at=');
+    });
+
+    it('card headers: duplicate / remove only with edit rights, drag handle, collapse toggle', () => {
+        const html = render();
+        expect(html.match(/aria-label="Remove block"/g)).toHaveLength(3);
+        expect(html.match(/aria-label="Drag to reorder"/g)).toHaveLength(3);
+        expect(html).toContain('aria-label="Collapse block"');
+        expect(html).toContain('Collapse blocks');
+        expect(render({ canEdit: false })).not.toContain('aria-label="Remove block"');
+    });
+
+    it('shows the caller actions and the preview', () => {
+        const html = render({ expandedActions: 'SAVE-BUTTON', expandedTitle: 'Report Builder · Final', preview: 'PREVIEW-PANEL' });
+        expect(html).toContain('SAVE-BUTTON');
+        expect(html).toContain('Report Builder · Final');
+        expect(html).toContain('PREVIEW-PANEL');
+    });
+
+    it('marks a stale mark in the card header and offers Clear in its body', () => {
+        const html = render({ markingLevels: null });
+        expect(html).toContain('U<span>· not in use</span>');
+        expect(html).toContain('data-testid="unused-mark-note"');
+        expect(html).toContain('Clear marking');
+    });
+});
+
+describe('stale block marks', () => {
+    const sec = (over: Partial<LocalSection>): LocalSection => ({
+        localId: 'b', block_type: 'text', title: 'T', content: '', options: null, ...over,
+    });
+    const render = (props: Partial<Parameters<typeof BlockListEditor>[0]>) => renderToStaticMarkup(
+        createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BlockListEditor, {
+            sections: [sec({ classification_level: 'U' })], registry, onChange: () => {}, selectedId: 'b', onSelect: () => {},
+            canEdit: true, renderText: () => null, ...props,
+        })));
+    const levels = [{ abbreviation: 'U', full_name: 'Unclassified' }, { abbreviation: 'S', full_name: 'Secret' }] as never;
+
+    it('no marking profile: greyed badge, the reason, and Clear marking in the editor', () => {
+        const html = render({ markingLevels: null });
+        expect(html).toContain('data-mark-state="unused"');
+        expect(html).toContain('· not in use');
+        expect(html).toContain('title="Marked U, but this engagement has no marking profile, so the mark isn&#x27;t printed"');
+        expect(html).toContain('data-testid="unused-mark-note"');
+        expect(html).toContain('Clear marking');
+    });
+
+    it('no Clear button without edit rights (the note still says why)', () => {
+        const html = render({ markingLevels: null, canEdit: false });
+        expect(html).toContain('data-testid="unused-mark-note"');
+        expect(html).not.toContain('Clear marking');
+    });
+
+    it('a level of the profile: the level label in the tooltip, no note', () => {
+        const html = render({ markingLevels: levels });
+        expect(html).toContain('data-mark-state="valid"');
+        expect(html).toContain('title="Block marked U (Unclassified)"');
+        expect(html).not.toContain('unused-mark-note');
+    });
+
+    it('a level the profile lacks: not in profile', () => {
+        const html = render({ markingLevels: levels, sections: [sec({ classification_level: 'TS' })] });
+        expect(html).toContain('· not in profile');
+        expect(html).toContain('Clear marking');
+    });
+
+    it('not flagged while the profile is unknown', () => {
+        const html = render({ markingLevels: undefined });
+        expect(html).toContain('data-mark-state="valid"');
+        expect(html).not.toContain('unused-mark-note');
+    });
+
+    it('template wording', () => {
+        expect(markTooltip({ kind: 'unused', text: 'U', level: 'U', reason: 'no-profile' }, 'template'))
+            .toContain('there is no default marking profile');
+        expect(markTooltip({ kind: 'unused', text: 'U', level: 'U', reason: 'not-in-profile' }, 'template'))
+            .toBe("Marked U, but U isn't a level of the default marking profile");
+        expect(markTooltip({ kind: 'unused', text: 'U', level: 'U', reason: 'not-in-profile' }, 'engagement'))
+            .toContain("isn't a level of this engagement's profile");
+    });
+});
+
+describe('preview zoom', () => {
+    it('steps through the zoom levels and stops at either end', () => {
+        expect(stepZoom(1, 1)).toBe(1.25);
+        expect(stepZoom(1, -1)).toBe(0.75);
+        expect(stepZoom(2, 1)).toBe(2);
+        expect(stepZoom(0.5, -1)).toBe(0.5);
+        expect(stepZoom(0.9, 1)).toBe(1.25);      // an unknown value counts as fit
+    });
+
+    it('remembers a zoom level and ignores anything else', () => {
+        const m = new Map<string, string>();
+        const st = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
+        expect(readZoomPref(st)).toBe(1);
+        m.set(ZOOM_PREF, '1.5');
+        expect(readZoomPref(st)).toBe(1.5);
+        m.set(ZOOM_PREF, '9');
+        expect(readZoomPref(st)).toBe(1);
+        expect(readZoomPref({ getItem: () => { throw new Error('denied'); }, setItem: () => {} })).toBe(1);
+    });
+});
+
+describe('preview minimise', () => {
+    const memory = () => {
+        const m = new Map<string, string>();
+        return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); }, m };
+    };
+
+    it('shown by default, remembered when hidden and shown again', () => {
+        const st = memory();
+        expect(readPreviewPref(st)).toBe(true);
+        writePreviewPref(st, false);
+        expect(st.m.get(PREVIEW_PREF)).toBe('off');
+        expect(readPreviewPref(st)).toBe(false);
+        writePreviewPref(st, true);
+        expect(readPreviewPref(st)).toBe(true);
+    });
+
+    it('survives blocked storage', () => {
+        const blocked = { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
+        expect(readPreviewPref(blocked)).toBe(true);
+        expect(() => writePreviewPref(blocked, false)).not.toThrow();
+        expect(readPreviewPref(null)).toBe(true);
+    });
+
+    it('the panel has a hide control; the rail brings it back', () => {
+        const panel = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() },
+            createElement(BlockPreviewPanel, { request: null, onClose: () => {} })));
+        expect(panel).toContain('aria-label="Hide the preview"');
+        const rail = renderToStaticMarkup(createElement(PreviewRail, { onShow: () => {} }));
+        expect(rail).toContain('data-testid="block-preview-rail"');
+        expect(rail).toContain('Show preview');
+    });
+
+    it('collapsed: the rail takes a narrow column and the editor the rest', () => {
+        const html = renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() },
+            createElement(BlockListEditor, {
+                sections: [], registry, onChange: () => {}, selectedId: null, onSelect: () => {}, canEdit: true,
+                renderText: () => null, preview: 'RAIL', previewCollapsed: true,
+            })));
+        expect(html).toContain('xl:grid-cols-[minmax(0,3fr)_minmax(0,9fr)_2.5rem]');
+        expect(html).toContain('RAIL');
     });
 });

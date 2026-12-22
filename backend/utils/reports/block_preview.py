@@ -20,7 +20,7 @@ from utils.reports.theme_preview import PREVIEW_MAX_AS_MB, PREVIEW_MAX_RSS_MB, P
 
 PREVIEW_LIMIT_ITEMS = 3
 PREVIEW_MAX_PAGES = 4
-PREVIEW_DPI = 80
+PREVIEW_DPI = 110         # sharp at the expanded view's half-screen width
 
 
 def render_block_preview(gen, *, dpi: int = PREVIEW_DPI, max_pages: int = PREVIEW_MAX_PAGES) -> dict:

@@ -14,7 +14,20 @@ it out of What's New and the `/changelog` page, so it lives only here.
 
 ## [Unreleased]
 
+### Added
+- **Report Builder: Expand all is back.** **Expand all** beside *Add block* opens every block's editor stacked in print order, full screen, one card per block with its type, title, badges, marking, duplicate, remove and drag handle; each card folds with its arrow, and **Collapse blocks** folds them all. Edit any block there, text blocks live with others included, and save from its header; **Close** or Esc goes back to the list. It works in the template editor too.
+- **Add a block exactly where you want it.** Hover between two blocks, or above the first or below the last, and a line with a **+** appears: click it to pick a block and it goes in at that place, not at the end. It works in the block list and in the expanded view, and the **+** can be reached with Tab.
+- **Attack graph: choose what happens to unlinked findings.** The attack narrative block has a new *Unlinked findings* option for findings linked only to their assets (no test case led to them and they aren't in the attack chain), such as a scanner import. **Group by asset**, the default, draws more than three of them on one asset as one *N findings* box, as the HTML report already did; **Show each one** keeps the old drawing; **Leave out** draws only what is linked. With either of those, a graph still too tall for the page also drops boxes nothing links to, such as a test case that found nothing; a graph that fits is drawn as before. Engagements with many such findings now get an attack graph in the PDF where before they got none.
+- **Clear a marking the engagement no longer uses.** A block marked under a marking profile the engagement no longer has (or with a level its profile doesn't define) now shows the mark greyed, "U · not in use", with the reason on hover, and its editor has **Clear marking**. In the template editor marks are checked against the default marking profile.
+
+### Changed
+- **The block preview can be minimised.** The button at the top right of the preview hides it to a slim *Show preview* rail and the block's editor takes the width; the choice is remembered. The *Preview* button above the block list is gone.
+- **A bigger, sharper preview you can zoom.** In the expanded view the preview takes half the screen, pages are drawn sharper, and the preview has zoom controls (50% to 200%; click the percentage to fit the width again), remembered for next time.
+- **Previews are reused while nothing changes.** Going back to a block you already previewed shows its pages straight away instead of rendering them again, for up to half an hour. When the engagement's findings, test cases or other data change, the preview says so and offers **Render again**; saving the layout renders afresh as before.
+
 ### Fixed
+- **A missing attack graph now says why.** When the attack graph has too many boxes in one column for a printed page (more than 12), it was left out without a word: the block's preview was a blank page. The preview now says the graph was left out, how many boxes the column has and which *Unlinked findings* setting may make it fit, and generating the report shows the same warning. Nothing is printed for the client.
+- **A block's marking tooltip names the level.** It read "Title marked U"; it now reads "Block marked U (Unclassified)", with the level's name from the marking profile.
 - **Remediation: clicking an engagement in the list opens its remediation.** Clicking the engagement's name in the Remediation page's engagement list took you to the engagement instead of showing its findings to remediate, as choosing it from the dropdown does. The name now selects it like the rest of the row; the small arrow beside the name opens the engagement.
 
 ## [2.8.0] — 2026-12-22

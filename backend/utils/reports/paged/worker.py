@@ -221,7 +221,7 @@ def render_job(job: dict, workdir: str, password: Optional[str] = None) -> dict:
     with open(out, 'wb') as fh:
         fh.write(pdf)
     return {'file': OUTPUT_NAME, 'pages': pages, 'bytes': len(pdf), 'html_bytes': len(html),
-            'refused': refused[:50], 'dropped': sorted(dropped)[:50],
+            'refused': refused[:50], 'dropped': sorted(dropped)[:50], 'notes': list(view.get('notes') or [])[:10],
             'figures': view['figures'], 'stamped': view['stamped'],
             'missing_glyphs': sorted(log.missing_glyphs)[:50],
             'images_without_alt': log.images_without_alt[:50],

@@ -406,8 +406,30 @@ def _overlay_chain(nodes: list, edges: list, chain) -> list:
     return edges
 
 
-def build_attack_graph(ctx: Mapping[str, Any], chain=None) -> tuple[list[dict], list[dict]]:
-    """(nodes, edges) for the whole engagement, as ``_build_full_graph``."""
+UNLINKED_MODES = ('group', 'show', 'hide')
+GROUP_AT = 3              # more loose findings than this on one asset → one box (the HTML report's rule)
+_SEV_RANK = ('CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO')
+_SEV_SHORT = {'CRITICAL': 'crit', 'HIGH': 'high', 'MEDIUM': 'med', 'LOW': 'low', 'INFO': 'info'}
+
+
+def build_attack_graph(ctx: Mapping[str, Any], chain=None, *, unlinked: str = 'show') -> tuple[list[dict], list[dict]]:
+    """(nodes, edges) for the whole engagement, as ``_build_full_graph``.
+
+    ``unlinked``: what to do with findings nothing but their assets connects
+    (no test case led to them, not in the attack chain, no cleanup hangs off
+    them), which otherwise stack up in the first column:
+
+    - ``show``: each its own box (every finding, linked or not);
+    - ``group``: more than ``GROUP_AT`` of them on one asset become one
+      "N findings" box, as in the interactive HTML report (fewer stay as
+      their own boxes; one with no asset at all is not drawn);
+    - ``hide``: left out, with any asset only they led to (unless cleanup
+      hangs off it).
+
+    Test cases, vault items and cleanup are drawn whatever the option.
+    """
+    if unlinked not in UNLINKED_MODES:
+        unlinked = 'show'
     findings = list(ctx.get("findings") or [])
     testcases = list(ctx.get("testcases") or [])
     nodes = [_tc_node(t) for t in testcases] + [_f_node(f) for f in findings]
@@ -432,14 +454,46 @@ def build_attack_graph(ctx: Mapping[str, Any], chain=None) -> tuple[list[dict], 
         for lf in t.get("findings") or []:
             if lf.get("ref"):
                 edges.append({"s": t.get("ref") or "", "t": lf["ref"], "kind": "discovered"})
-    for f in findings:
-        for name in _asset_names(f):
-            if name in aid:
-                edges.append({"s": f.get("ref") or "", "t": aid[name], "kind": "impacts"})
     drawn = {n["id"] for n in nodes}
     edges = [e for e in edges if e["s"] in drawn and e["t"] in drawn]
     edges = _overlay_chain(nodes, edges, chain)
-    return nodes, edges
+    impacts = [{"s": f.get("ref") or "", "t": aid[name], "kind": "impacts"}
+               for f in findings for name in _asset_names(f) if name in aid]
+    if unlinked == 'show':
+        return nodes, edges + impacts
+
+    tied = {x for e in edges for x in (e["s"], e["t"])}
+    loose = {f.get("ref") or "" for f in findings} - tied
+    if unlinked == 'hide':
+        # An asset only they led to goes with them (unless cleanup hangs off it).
+        edges = edges + [e for e in impacts if e["s"] not in loose]
+    else:
+        sev = {f.get("ref") or "": str(f.get("severity") or "INFO").upper() for f in findings}
+        by_asset: dict[str, list[str]] = {}
+        for e in impacts:
+            if e["s"] in loose:
+                by_asset.setdefault(e["t"], []).append(e["s"])
+        grouped: set[tuple[str, str]] = set()
+        for asset_id, refs in by_asset.items():
+            if len(refs) <= GROUP_AT:
+                continue
+            counts: dict[str, int] = {}
+            for r in refs:
+                counts[sev.get(r, "INFO")] = counts.get(sev.get(r, "INFO"), 0) + 1
+                grouped.add((r, asset_id))
+            top = next((k for k in _SEV_RANK if counts.get(k)), "INFO")
+            gid = f"group:{asset_id}"
+            nodes.append({"id": gid, "type": "group", "label": f"{len(refs)} findings", "sev": top,
+                          "did": " · ".join(f"{counts[k]} {_SEV_SHORT[k]}" for k in _SEV_RANK if counts.get(k))})
+            edges.append({"s": gid, "t": asset_id, "kind": "impacts"})
+        edges = edges + [e for e in impacts if (e["s"], e["t"]) not in grouped]
+    # The option is about findings: only a loose finding (grouped, or left
+    # out) and an asset left with no link go. Test cases, vault items and
+    # cleanup stay as they are, linked or not.
+    linked = {x for e in edges for x in (e["s"], e["t"])}
+    drop = {n["id"] for n in nodes
+            if n["id"] not in linked and (n["id"] in loose or n["type"] == "asset")}
+    return [n for n in nodes if n["id"] not in drop], edges
 
 
 def build_finding_graph(ctx: Mapping[str, Any], ref: str, chain=None) -> tuple[list[dict], list[dict]]:
@@ -537,11 +591,7 @@ def graph_is_drawable(nodes: list[dict], edges: list[dict], *, min_nodes: int = 
     than twelve (a static page cannot pan or zoom)."""
     if len(nodes) < min_nodes:
         return False
-    layer = layer_nodes(nodes, edges)
-    rows: dict[int, int] = {}
-    for n in nodes:
-        rows[layer[n["id"]]] = rows.get(layer[n["id"]], 0) + 1
-    return max(rows.values(), default=0) <= MAX_GRAPH_ROWS
+    return tallest_column(nodes, edges) <= MAX_GRAPH_ROWS
 
 
 def graph_svg(nodes: list[dict], edges: list[dict], *, tokens: Optional[Mapping[str, str]] = None,
@@ -581,6 +631,7 @@ def graph_svg(nodes: list[dict], edges: list[dict], *, tokens: Optional[Mapping[
         counts[n["type"]] = counts.get(n["type"], 0) + 1
     # The chart's text alternative (the PDF's Figure /Alt): what it shows.
     parts = {"testcase": ("test case", "test cases"), "finding": ("finding", "findings"),
+             "group": ("group of findings", "groups of findings"),
              "asset": ("asset", "assets"), "cleanup": ("cleanup artefact", "cleanup artefacts"),
              "vault_item": ("vault item", "vault items")}
     summary = ", ".join(f"{counts[k]} {one if counts[k] == 1 else many}"
@@ -609,7 +660,8 @@ def graph_svg(nodes: list[dict], edges: list[dict], *, tokens: Optional[Mapping[
                    f'fill="none" stroke="{colour}" stroke-width="{_n(sw)}"{d}/>')
     lim = 20 if compact else 24
     for n in nodes:
-        colour = pal.sev(n.get("sev")) if n["type"] == "finding" else ENTITY_COLOURS.get(n["type"], ENTITY_COLOURS["cleanup"])
+        colour = (pal.sev(n.get("sev")) if n["type"] in ("finding", "group")
+                  else ENTITY_COLOURS.get(n["type"], ENTITY_COLOURS["cleanup"]))
         x, y = n["x"], n["y"]
         # A highlighted node (a finding to fix, blocks/fix_priorities.py):
         # a heavier outline and "FIX" in its top line.
@@ -632,12 +684,34 @@ def graph_svg(nodes: list[dict], edges: list[dict], *, tokens: Optional[Mapping[
     return "\n".join(out)
 
 
+def tallest_column(nodes: list[dict], edges: list[dict]) -> int:
+    """The most boxes any one column of the drawing holds."""
+    layer = layer_nodes(nodes, edges)
+    rows: dict[int, int] = {}
+    for n in nodes:
+        rows[layer[n["id"]]] = rows.get(layer[n["id"]], 0) + 1
+    return max(rows.values(), default=0)
+
+
+def fit_attack_graph(ctx: Mapping[str, Any], chain=None, *, unlinked: str = 'show') -> tuple[list[dict], list[dict]]:
+    """``build_attack_graph``, and when that is too tall for a page and the
+    option isn't ``show``: without the boxes nothing links (a test case with
+    no finding, a vault item off the chain), the picture of connections the
+    HTML report draws. A graph that fits is never changed."""
+    nodes, edges = build_attack_graph(ctx, chain, unlinked=unlinked)
+    if unlinked == 'show' or graph_is_drawable(nodes, edges):
+        return nodes, edges
+    linked = {x for e in edges for x in (e["s"], e["t"])}
+    return [n for n in nodes if n["id"] in linked], edges
+
+
 def attack_graph_svg(ctx: Mapping[str, Any], *, chain=None, tokens: Optional[Mapping[str, str]] = None,
-                     width: float = CONTENT_WIDTH_PT) -> Optional[str]:
+                     width: float = CONTENT_WIDTH_PT, unlinked: str = 'show') -> Optional[str]:
     """The full-engagement graph, or None when it is too small (under three
     nodes) or too big to read on paper (a column taller than twelve). The
-    per-finding paths carry a large engagement, as in the ReportLab engine."""
-    nodes, edges = build_attack_graph(ctx, chain)
+    per-finding paths carry a large engagement, as in the ReportLab engine.
+    ``unlinked``: see ``build_attack_graph``."""
+    nodes, edges = fit_attack_graph(ctx, chain, unlinked=unlinked)
     if not graph_is_drawable(nodes, edges):
         return None
     return graph_svg(nodes, edges, tokens=tokens, width=width, compact=False)

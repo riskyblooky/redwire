@@ -3,34 +3,36 @@
 /**
  * The block list editor shared by the Reporting tab's layout builder and the
  * layout template editor: an ordered list of blocks (drag to reorder, add
- * from the picker, duplicate, remove) beside the selected block's editor
- * (title, marking, page break, text, options form generated from the kind's
- * schema). Callers supply what differs: the marking control, the text editor,
- * extras under a block (item pickers, review threads) and an optional preview
- * column.
+ * from the picker or at an insert line between blocks, duplicate, remove)
+ * beside the selected block's editor (BlockFields: title, marking, page
+ * break, text, options form generated from the kind's schema), and an
+ * "Expand all" view with every block's editor stacked (ExpandedBlockView).
+ * Callers supply what differs: the marking control and the levels marks are
+ * checked against, the text editor, extras under a block (item pickers,
+ * review threads), an optional preview column and the expanded view's actions.
  */
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import type { Editor } from '@tiptap/core';
 import {
     DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent,
 } from '@dnd-kit/core';
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { AlertCircle, Copy, GripVertical, LayoutTemplate, Library, Plus, SeparatorHorizontal, ShieldAlert, Trash2 } from 'lucide-react';
+import { AlertCircle, Copy, GripVertical, LayoutTemplate, Library, Maximize2, Plus, SeparatorHorizontal, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import type { ReportBlockKind } from '@/lib/hooks/use-report-blocks';
 import { summariseOptions, type OptionsContext } from '@/lib/report-blocks';
 import {
-    detachFromLibrary, duplicateBlock, insertBlock, linkToLibrary, moveBlock, newBlock, removeBlock, type LocalSection,
+    blockMarkState, duplicateBlock, insertBlock, insertIndexFor, moveBlock, newBlock, removeBlock,
+    type BlockMarkState, type LocalSection, type MarkingLevels,
 } from '@/lib/report-sections';
-import { LinkedLibraryItem, TextBlockToolbar, type MentionScope } from './text-block-tools';
-import { BlockOptionsForm } from './block-options-form';
+import type { MentionScope } from './text-block-tools';
 import { BlockFormatBadges } from './block-format-badges';
+import { BlockFields, MarkBadge, type MarkingOwner } from './block-fields';
 import { BlockPicker } from './block-picker';
+import { InsertZone } from './block-insert-zone';
+import { ExpandedBlockView } from './block-expanded-view';
 
 export type SectionsUpdater = (fn: (prev: LocalSection[]) => LocalSection[], meta?: { silent?: boolean }) => void;
 
@@ -49,8 +51,15 @@ export interface BlockListEditorProps {
     /** Asked before a block is removed; resolve false to keep it. */
     confirmRemove?: (s: LocalSection) => Promise<boolean>;
     renderMarking?: (s: LocalSection, set: (level: string | null, suffix: string | null) => void) => ReactNode;
+    /** The levels block marks are checked against: the profile's, null for
+     *  no profile (a stored mark shows as not in use, with Clear), undefined
+     *  while not known (nothing flagged). */
+    markingLevels?: MarkingLevels;
+    /** Whose profile that is (the wording of the not-in-use hints). */
+    markingOwner?: MarkingOwner;
     /** The text block's editor; pass `onEditorReady` to it so the toolbar
-     *  (variables, mentions, library) can insert at the cursor. */
+     *  (variables, mentions, library) can insert at the cursor. Called for
+     *  every open card in the expanded view, so keep it keyed by block. */
     renderText: (s: LocalSection, setContent: (content: string, meta?: { silent?: boolean }) => void,
         onEditorReady: (editor: Editor) => void) => ReactNode;
     /** Finding / figure mentions: the engagement (and saved layout) they
@@ -60,18 +69,21 @@ export interface BlockListEditorProps {
     renderExtras?: (s: LocalSection, block?: ReportBlockKind) => ReactNode;
     /** Extra badges on a row (open review threads). */
     rowBadges?: (s: LocalSection) => ReactNode;
-    /** Buttons beside "Add block" (the preview toggle). */
+    /** Buttons beside "Add block". */
     headerActions?: ReactNode;
-    /** A third column (the block preview). */
+    /** A third column (the block preview, or its collapsed rail). */
     preview?: ReactNode;
+    /** `preview` is the collapsed rail: a narrow column, the editor gets the width. */
+    previewCollapsed?: boolean;
+    /** The expanded view: open (controlled; uncontrolled when omitted). */
+    expanded?: boolean;
+    onExpandedChange?: (expanded: boolean) => void;
+    /** The expanded view's title and header actions (Save). */
+    expandedTitle?: string;
+    expandedActions?: ReactNode;
 }
 
-function markingText(s: LocalSection) {
-    if (!s.classification_level) return null;
-    return s.classification_suffix ? `${s.classification_level}//${s.classification_suffix}` : s.classification_level;
-}
-
-function BlockRow({ section, block, selected, summary, error, canEdit, badges, onSelect, onDuplicate, onRemove }: {
+function BlockRow({ section, block, selected, summary, error, canEdit, badges, markState, markingOwner, onSelect, onDuplicate, onRemove }: {
     section: LocalSection;
     block?: ReportBlockKind;
     selected: boolean;
@@ -79,13 +91,14 @@ function BlockRow({ section, block, selected, summary, error, canEdit, badges, o
     error?: string;
     canEdit: boolean;
     badges?: ReactNode;
+    markState: BlockMarkState;
+    markingOwner?: MarkingOwner;
     onSelect: () => void;
     onDuplicate: () => void;
     onRemove: () => void;
 }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.localId });
     const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.5 : 1 };
-    const marking = markingText(section);
     return (
         <div ref={setNodeRef} style={style} data-block-row={section.block_type}
             className={cn(
@@ -114,11 +127,7 @@ function BlockRow({ section, block, selected, summary, error, canEdit, badges, o
                 <div className="flex items-center gap-1">
                     {error && <AlertCircle className="h-3.5 w-3.5 text-destructive" aria-label="Has an error" />}
                     {badges}
-                    {marking && (
-                        <span className="flex items-center gap-0.5 rounded border border-border px-1 text-[10px] text-muted-foreground" title={`Title marked ${marking}`}>
-                            <ShieldAlert className="h-3 w-3 text-red-400" />{marking}
-                        </span>
-                    )}
+                    <MarkBadge state={markState} owner={markingOwner} />
                     {section.page_break_before && (
                         <span title="Starts on a new page" aria-label="Starts on a new page" className="text-muted-foreground">
                             <SeparatorHorizontal className="h-3.5 w-3.5" />
@@ -151,31 +160,38 @@ function BlockRow({ section, block, selected, summary, error, canEdit, badges, o
 
 export function BlockListEditor({
     sections, onChange, registry, selectedId, onSelect, canEdit, errors = {}, ctx = {}, confirmRemove,
-    renderMarking, renderText, renderExtras, rowBadges, headerActions, preview, mentions,
+    renderMarking, markingLevels, markingOwner = 'engagement', renderText, renderExtras, rowBadges, headerActions,
+    preview, previewCollapsed, mentions, expanded: expandedProp, onExpandedChange, expandedTitle, expandedActions,
 }: BlockListEditorProps) {
-    const [pickerOpen, setPickerOpen] = useState(false);
-    // The selected text block's editor (for the toolbar), by block.
-    const [textEditor, setTextEditor] = useState<{ localId: string; editor: Editor } | null>(null);
+    // The picker, and the insert line it was opened from (null: "Add block").
+    const [picker, setPicker] = useState<{ at: number | null } | null>(null);
+    const [expandedState, setExpandedState] = useState(false);
+    const expanded = expandedProp ?? expandedState;
+    const setExpanded = (on: boolean) => { setExpandedState(on); onExpandedChange?.(on); };
+    // Expanded view: the cards folded shut.
+    const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+    // Each text block's editor (for its toolbar), by block.
+    const [textEditors, setTextEditors] = useState<Record<string, Editor>>({});
     const sensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
         useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
     );
     const byKind = new Map(registry.map(b => [b.kind, b]));
     const selected = sections.find(s => s.localId === selectedId) ?? null;
-    const selectedBlock = selected ? byKind.get(selected.block_type) : undefined;
+    const canAdd = canEdit && registry.length > 0;
+    const markStateOf = (s: LocalSection) => blockMarkState(s, markingLevels);
 
-    const patch = (localId: string, p: Partial<LocalSection>, meta?: { silent?: boolean }) =>
-        onChange(prev => prev.map(s => (s.localId === localId ? { ...s, ...p } : s)), meta);
+    const update = (localId: string, fn: (s: LocalSection) => LocalSection, meta?: { silent?: boolean }) =>
+        onChange(prev => prev.map(s => (s.localId === localId ? fn(s) : s)), meta);
 
     const handleDragEnd = (e: DragEndEvent) => {
         if (e.over && e.active.id !== e.over.id) onChange(prev => moveBlock(prev, String(e.active.id), String(e.over!.id)));
     };
     const add = (kind: string) => {
-        const b = newBlock(kind, registry);
-        // After the selected block, else at the end.
-        const at = selected ? sections.findIndex(s => s.localId === selected.localId) + 1 : null;
-        onChange(prev => insertBlock(prev, b, at));
-        onSelect(b.localId);
+        const at = insertIndexFor(sections, { at: picker?.at, selectedId });
+        const block = newBlock(kind, registry);
+        onChange(prev => insertBlock(prev, block, at));
+        onSelect(block.localId);
     };
     const duplicate = (localId: string) => {
         const { list, copy } = duplicateBlock(sections, localId);
@@ -189,20 +205,65 @@ export function BlockListEditor({
         if (selectedId === s.localId) onSelect(null);
     };
 
-    const cols = preview
-        ? { list: 'xl:col-span-3 lg:col-span-5', editor: 'xl:col-span-5 lg:col-span-7', preview: 'xl:col-span-4 lg:col-span-12' }
-        : { list: 'lg:col-span-5', editor: 'lg:col-span-7', preview: '' };
+    const renderFields = (s: LocalSection, single: boolean) => (
+        <BlockFields section={s} block={byKind.get(s.block_type)} registryLoaded={registry.length > 0}
+            canEdit={canEdit} error={errors[s.localId]} ctx={ctx} mentions={mentions}
+            markState={markStateOf(s)} markingOwner={markingOwner} showHeader={single}
+            patch={(p, meta) => update(s.localId, x => ({ ...x, ...p }), meta)}
+            update={fn => update(s.localId, fn)}
+            renderMarking={renderMarking} renderText={renderText} renderExtras={renderExtras}
+            textEditor={textEditors[s.localId] ?? null}
+            onEditorReady={editor => setTextEditors(cur => (cur[s.localId] === editor ? cur : { ...cur, [s.localId]: editor }))} />
+    );
+
+    const picker_ = (
+        <BlockPicker open={!!picker} onOpenChange={o => { if (!o) setPicker(null); }} registry={registry} onPick={add} />
+    );
+
+    // The expanded view replaces the list (so no block's editor, and no text
+    // block's live room, is mounted twice).
+    if (expanded) {
+        return (
+            <div className="rounded-lg border border-dashed border-border p-6 text-center" data-testid="block-list-editor">
+                <p className="text-sm text-muted-foreground">The blocks are open in the expanded view.</p>
+                <Button type="button" size="sm" variant="outline" className="mt-3 h-8 border-border" onClick={() => setExpanded(false)}>
+                    Back to the block list
+                </Button>
+                <ExpandedBlockView
+                    sections={sections} byKind={byKind} selectedId={selectedId} onSelect={onSelect}
+                    canEdit={canEdit} canAdd={canAdd} errors={errors} markStateOf={markStateOf} markingOwner={markingOwner}
+                    rowBadges={rowBadges} collapsed={collapsed} onCollapsedChange={setCollapsed}
+                    sensors={sensors} onDragEnd={handleDragEnd}
+                    onInsertAt={at => setPicker({ at })}
+                    onDuplicate={duplicate} onRemove={s => { void remove(s); }}
+                    renderFields={s => renderFields(s, false)}
+                    onClose={() => setExpanded(false)}
+                    title={expandedTitle} actions={expandedActions}
+                    preview={preview} previewCollapsed={previewCollapsed}
+                />
+                {picker_}
+            </div>
+        );
+    }
+
+    const gridCols = !preview ? 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]'
+        : previewCollapsed ? 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)_2.5rem] xl:grid-cols-[minmax(0,3fr)_minmax(0,9fr)_2.5rem]'
+            : 'lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_minmax(0,4fr)]';
 
     return (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4" data-testid="block-list-editor">
+        <div className={cn('grid grid-cols-1 gap-4', gridCols)} data-testid="block-list-editor">
             {/* Block list */}
-            <div className={cn('space-y-3 min-w-0', cols.list)}>
-                <div className="flex items-center justify-between gap-2">
+            <div className="space-y-3 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Blocks</h3>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         {headerActions}
-                        <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 border-border" disabled={!canEdit || registry.length === 0}
-                            onClick={() => setPickerOpen(true)}>
+                        <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 border-border"
+                            onClick={() => setExpanded(true)} title="Every block's editor, stacked in print order, full screen">
+                            <Maximize2 className="h-3.5 w-3.5" /> Expand all
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 border-border" disabled={!canAdd}
+                            onClick={() => setPicker({ at: null })}>
                             <Plus className="h-3.5 w-3.5" /> Add block
                         </Button>
                     </div>
@@ -216,20 +277,25 @@ export function BlockListEditor({
                 ) : (
                     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                         <SortableContext items={sections.map(s => s.localId)} strategy={verticalListSortingStrategy}>
-                            <div className="space-y-1.5">
-                                {sections.map(s => {
+                            <div>
+                                {sections.map((s, i) => {
                                     const b = byKind.get(s.block_type);
                                     return (
-                                        <BlockRow key={s.localId} section={s} block={b} canEdit={canEdit}
-                                            selected={s.localId === selectedId}
-                                            summary={b ? summariseOptions(b, s.options, ctx) : ''}
-                                            error={errors[s.localId]}
-                                            badges={rowBadges?.(s)}
-                                            onSelect={() => onSelect(s.localId)}
-                                            onDuplicate={() => duplicate(s.localId)}
-                                            onRemove={() => { void remove(s); }} />
+                                        <Fragment key={s.localId}>
+                                            <InsertZone at={i} count={sections.length} onInsert={at => setPicker({ at })} canEdit={canAdd} />
+                                            <BlockRow section={s} block={b} canEdit={canEdit}
+                                                selected={s.localId === selectedId}
+                                                summary={b ? summariseOptions(b, s.options, ctx) : ''}
+                                                error={errors[s.localId]}
+                                                badges={rowBadges?.(s)}
+                                                markState={markStateOf(s)} markingOwner={markingOwner}
+                                                onSelect={() => onSelect(s.localId)}
+                                                onDuplicate={() => duplicate(s.localId)}
+                                                onRemove={() => { void remove(s); }} />
+                                        </Fragment>
                                     );
                                 })}
+                                <InsertZone at={sections.length} count={sections.length} onInsert={at => setPicker({ at })} canEdit={canAdd} />
                             </div>
                         </SortableContext>
                     </DndContext>
@@ -237,74 +303,10 @@ export function BlockListEditor({
             </div>
 
             {/* Selected block */}
-            <div className={cn('min-w-0', cols.editor)}>
+            <div className="min-w-0">
                 {selected ? (
-                    <div className="space-y-4 p-4 rounded-lg border border-border bg-card/40" data-testid="block-editor">
-                        <div className="space-y-1">
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-xs font-semibold uppercase tracking-wide text-primary">{selectedBlock?.label ?? selected.block_type}</span>
-                                {selectedBlock && <BlockFormatBadges block={selectedBlock} />}
-                            </div>
-                            {selectedBlock?.description && <p className="text-xs text-muted-foreground">{selectedBlock.description}</p>}
-                            {!selectedBlock && registry.length > 0 && (
-                                <p className="text-xs text-amber-500">This block type isn&apos;t known to this version, so its options can&apos;t be edited here.</p>
-                            )}
-                        </div>
-                        {errors[selected.localId] && (
-                            <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                                {errors[selected.localId]}
-                            </p>
-                        )}
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="block-title" className="text-xs text-muted-foreground uppercase tracking-wide">Title</Label>
-                            <Input id="block-title" value={selected.title} maxLength={500} disabled={!canEdit}
-                                onChange={e => patch(selected.localId, { title: e.target.value })}
-                                className="h-9 bg-background border-input text-foreground" />
-                        </div>
-
-                        {renderMarking?.(selected, (level, suffix) => patch(selected.localId, { classification_level: level, classification_suffix: suffix }))}
-                        {renderMarking && (
-                            <p className="text-xs text-muted-foreground -mt-2">
-                                Marks the <span className="text-foreground">block title</span> only.
-                                {selected.block_type === 'text'
-                                    ? ' Body paragraphs are not auto-marked: prefix each portion in the content yourself (e.g. “(U) …”).'
-                                    : ' Findings, test cases and cleanup entries are marked by the profile’s table rules.'}
-                            </p>
-                        )}
-
-                        <div className="flex items-center gap-3">
-                            <Switch id="block-page-break" checked={!!selected.page_break_before} disabled={!canEdit}
-                                onCheckedChange={v => patch(selected.localId, { page_break_before: v })} />
-                            <Label htmlFor="block-page-break" className="text-xs text-muted-foreground uppercase tracking-wide cursor-pointer">Start on a new page</Label>
-                        </div>
-
-                        {selected.block_type === 'text' && (
-                            <div className="space-y-1.5">
-                                <Label className="text-xs text-muted-foreground uppercase tracking-wide">Content</Label>
-                                {selected.content_ref_id ? (
-                                    <LinkedLibraryItem itemId={selected.content_ref_id} canEdit={canEdit}
-                                        onDetach={content => onChange(prev => prev.map(s => (s.localId === selected.localId ? detachFromLibrary(s, content) : s)))} />
-                                ) : (
-                                    <>
-                                        <TextBlockToolbar canEdit={canEdit} mentions={mentions} hasOwnText={!!selected.content.trim()}
-                                            editor={textEditor?.localId === selected.localId ? textEditor.editor : null}
-                                            onLinkLibrary={item => onChange(prev => prev.map(s => (s.localId === selected.localId ? linkToLibrary(s, item.id) : s)))} />
-                                        {renderText(selected, (content, meta) => patch(selected.localId, { content }, meta),
-                                            (editor) => setTextEditor(cur => (cur?.localId === selected.localId && cur.editor === editor ? cur : { localId: selected.localId, editor })))}
-                                    </>
-                                )}
-                            </div>
-                        )}
-
-                        {renderExtras?.(selected, selectedBlock)}
-
-                        {selectedBlock && (
-                            <div className="border-t border-border pt-4">
-                                <BlockOptionsForm block={selectedBlock} options={selected.options} disabled={!canEdit} ctx={ctx}
-                                    onChange={options => patch(selected.localId, { options })} />
-                            </div>
-                        )}
+                    <div className="p-4 rounded-lg border border-border bg-card/40" data-testid="block-editor">
+                        {renderFields(selected, true)}
                     </div>
                 ) : (
                     <div className="flex items-center justify-center h-full min-h-[300px] rounded-lg border border-dashed border-border">
@@ -316,9 +318,9 @@ export function BlockListEditor({
                 )}
             </div>
 
-            {preview && <div className={cn('min-w-0', cols.preview)}>{preview}</div>}
+            {preview && <div className={cn('min-w-0', !previewCollapsed && 'lg:col-span-2 xl:col-span-1')}>{preview}</div>}
 
-            <BlockPicker open={pickerOpen} onOpenChange={setPickerOpen} registry={registry} onPick={add} />
+            {picker_}
         </div>
     );
 }

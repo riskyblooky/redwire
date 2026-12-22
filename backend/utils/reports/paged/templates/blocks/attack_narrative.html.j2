@@ -8,6 +8,7 @@
 <section class="rw-block rw-block-narrative{{ ' rw-block-graph rw-break' if b.svg else '' }}{{ cls(b) }}" id="{{ b.id }}">
 {{ title(b) }}
 {% if b.svg %}<div class="rw-chart rw-graph">{{ b.svg }}</div>{% endif %}
+{% if b.preview_note %}<p class="rw-preview-note">{{ b.preview_note }}</p>{% endif %}
 {% if b.timeline %}
 {% if b.svg %}<h2 class="rw-subhead rw-timeline-head">{{ pm(v.structural_mark) }}Timeline</h2>{% endif %}
 {% if not b.rows %}<p class="rw-empty">No steps recorded: no test case has a result yet.</p>
