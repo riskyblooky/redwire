@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-    adoptSavedSectionIds, blockMarkState, clearMarking, duplicateBlock, insertBlock, insertIndexFor, moveBlock, newBlock, removeBlock, sectionFromServer,
+    adoptSavedSectionIds, blockMarkState, clearMarking, duplicateBlock, initiallyFolded, insertBlock, insertIndexFor, moveBlock, newBlock, removeBlock, sectionFromServer,
     sectionSnapshot, toSectionPayload, toTemplateSectionPayload, type LocalSection,
 } from '@/lib/report-sections';
 
@@ -218,5 +218,22 @@ describe('blockMarkState', () => {
         expect(cleared).toMatchObject({ classification_level: null, classification_suffix: null, title: 'Keep' });
         expect(blockMarkState(cleared, null)).toEqual({ kind: 'none' });
         expect(toSectionPayload([cleared])[0]).toMatchObject({ classification_level: null, classification_suffix: null });
+    });
+});
+
+describe('expanded view folds at open', () => {
+    const kinds = ['cover', 'contents', 'risk_overview', 'text', 'attack_narrative', 'findings_summary', 'cover'];
+    const list = kinds.map((k, i) => sec({ localId: `l${i}`, block_type: k }));
+
+    it('folds the cover, contents, risk overview and attack narrative wherever they are', () => {
+        expect([...initiallyFolded(list)]).toEqual(['l0', 'l1', 'l2', 'l4', 'l6']);
+    });
+
+    it('keeps the selected block open', () => {
+        expect([...initiallyFolded(list, 'l4')]).toEqual(['l0', 'l1', 'l2', 'l6']);
+    });
+
+    it('folds nothing when there are none', () => {
+        expect(initiallyFolded([sec({ localId: 'a' })]).size).toBe(0);
     });
 });

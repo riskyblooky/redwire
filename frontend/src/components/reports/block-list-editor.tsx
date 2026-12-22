@@ -24,7 +24,7 @@ import { cn } from '@/lib/utils';
 import type { ReportBlockKind } from '@/lib/hooks/use-report-blocks';
 import { summariseOptions, type OptionsContext } from '@/lib/report-blocks';
 import {
-    blockMarkState, duplicateBlock, insertBlock, insertIndexFor, moveBlock, newBlock, removeBlock,
+    blockMarkState, duplicateBlock, initiallyFolded, insertBlock, insertIndexFor, moveBlock, newBlock, removeBlock,
     type BlockMarkState, type LocalSection, type MarkingLevels,
 } from '@/lib/report-sections';
 import type { MentionScope } from './text-block-tools';
@@ -168,8 +168,14 @@ export function BlockListEditor({
     const [expandedState, setExpandedState] = useState(false);
     const expanded = expandedProp ?? expandedState;
     const setExpanded = (on: boolean) => { setExpandedState(on); onExpandedChange?.(on); };
-    // Expanded view: the cards folded shut.
+    // Expanded view: the cards folded shut. Each time it opens, the cover,
+    // contents, risk overview and attack narrative start folded (initiallyFolded).
     const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+    const [wasExpanded, setWasExpanded] = useState(expanded);
+    if (expanded !== wasExpanded) {
+        setWasExpanded(expanded);
+        if (expanded) setCollapsed(initiallyFolded(sections, selectedId));
+    }
     // Each text block's editor (for its toolbar), by block.
     const [textEditors, setTextEditors] = useState<Record<string, Editor>>({});
     const sensors = useSensors(

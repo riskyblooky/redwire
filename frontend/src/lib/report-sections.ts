@@ -109,6 +109,17 @@ export function insertIndexFor(list: LocalSection[], { at, selectedId }: { at?: 
     return i >= 0 ? i + 1 : null;
 }
 
+/** Block kinds the expanded view opens folded: the cover, contents, risk
+ *  overview and attack narrative, whose editors are options only. */
+export const FOLDED_AT_OPEN: ReadonlySet<string> = new Set(['cover', 'contents', 'risk_overview', 'attack_narrative']);
+
+/** The cards folded when the expanded view opens: blocks of those kinds,
+ *  wherever they are, except the selected one (a deep link lands on an
+ *  open card). */
+export function initiallyFolded(list: LocalSection[], selectedId?: string | null): Set<string> {
+    return new Set(list.filter(s => FOLDED_AT_OPEN.has(s.block_type) && s.localId !== selectedId).map(s => s.localId));
+}
+
 export function removeBlock(list: LocalSection[], localId: string): LocalSection[] {
     return list.filter(s => s.localId !== localId);
 }
