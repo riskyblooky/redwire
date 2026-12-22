@@ -22,7 +22,7 @@ it out of What's New and the `/changelog` page, so it lives only here.
 
 ### Changed
 - **The block preview can be minimised.** The button at the top right of the preview hides it to a slim *Show preview* rail and the block's editor takes the width; the choice is remembered. The *Preview* button above the block list is gone.
-- **A bigger, sharper preview you can zoom.** In the expanded view the preview takes half the screen, pages are drawn sharper, and the preview has zoom controls (50% to 200%; click the percentage to fit the width again), remembered for next time. Zoomed in, drag the page (or use the arrow keys) to move around it.
+- **A bigger, sharper preview you can zoom.** In the expanded view the preview takes half the screen, and the bar between the blocks and the preview resizes them (drag it, or focus it and use the arrow keys; double-click resets; the width is remembered), pages are drawn sharper, and the preview has zoom controls (50% to 200%; click the percentage to fit the width again), remembered for next time. Zoomed in, drag the page (or use the arrow keys) to move around it.
 - **Previews are reused while nothing changes.** Going back to a block you already previewed shows its pages straight away instead of rendering them again, for up to half an hour. When the engagement's findings, test cases or other data change, the preview says so and offers **Render again**; saving the layout renders afresh as before.
 
 ### Fixed

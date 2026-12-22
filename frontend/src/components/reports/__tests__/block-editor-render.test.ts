@@ -11,6 +11,7 @@ import type { LocalSection } from '@/lib/report-sections';
 import { BlockOptionsForm } from '../block-options-form';
 import { BlockListEditor } from '../block-list-editor';
 import { BlockPreviewPanel, PREVIEW_PREF, PreviewRail, previewRequestFor, readPreviewPref, readZoomPref, stepZoom, writePreviewPref, ZOOM_PREF } from '../block-preview-panel';
+import { clampSplit, readSplitPref, SPLIT_DEFAULT, SPLIT_MAX, SPLIT_MIN, SPLIT_PREF, splitAt } from '../block-expanded-view';
 import { markTooltip } from '../block-fields';
 
 const registry = registryJson as unknown as ReportBlockKind[];
@@ -262,6 +263,12 @@ describe('BlockListEditor: expanded view', () => {
         expect(readOnly).not.toContain('data-insert-at=');
     });
 
+    it('a divider between the cards and the preview, only when the preview is open', () => {
+        expect(render({ preview: 'PREVIEW-PANEL' })).toContain('data-testid="preview-split"');
+        expect(render({ preview: 'PREVIEW-PANEL', previewCollapsed: true })).not.toContain('data-testid="preview-split"');
+        expect(render()).not.toContain('data-testid="preview-split"');
+    });
+
     it('shows the caller actions and the preview', () => {
         const html = render({ expandedActions: 'SAVE-BUTTON', expandedTitle: 'Report Builder · Final', preview: 'PREVIEW-PANEL' });
         expect(html).toContain('SAVE-BUTTON');
@@ -393,5 +400,27 @@ describe('preview minimise', () => {
             })));
         expect(html).toContain('xl:grid-cols-[minmax(0,3fr)_minmax(0,9fr)_2.5rem]');
         expect(html).toContain('RAIL');
+    });
+});
+
+describe('preview divider', () => {
+    it('measures the preview share from the divider position, within limits', () => {
+        expect(splitAt(600, 200, 1000)).toBe(0.5);
+        expect(splitAt(400, 200, 1000)).toBe(0.75);
+        expect(splitAt(100, 200, 1000)).toBe(SPLIT_MAX);
+        expect(splitAt(990, 200, 1000)).toBe(SPLIT_MIN);
+        expect(splitAt(500, 300, 300)).toBe(SPLIT_DEFAULT);
+        expect(clampSplit(Number.NaN)).toBe(SPLIT_DEFAULT);
+    });
+
+    it('remembers a width and ignores junk or blocked storage', () => {
+        const m = new Map<string, string>();
+        const st = { getItem: (k: string) => m.get(k) ?? null };
+        expect(readSplitPref(st)).toBe(SPLIT_DEFAULT);
+        m.set(SPLIT_PREF, '0.35');
+        expect(readSplitPref(st)).toBe(0.35);
+        m.set(SPLIT_PREF, '5');
+        expect(readSplitPref(st)).toBe(SPLIT_MAX);
+        expect(readSplitPref({ getItem: () => { throw new Error('denied'); } })).toBe(SPLIT_DEFAULT);
     });
 });

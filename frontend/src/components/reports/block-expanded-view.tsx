@@ -12,7 +12,7 @@
  * dialogs opened from it (block picker, confirms) portal later and stack
  * above. Esc closes it (unless a text field or a menu has the key).
  */
-import { Fragment, useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DndContext, closestCenter, type DragEndEvent, type SensorDescriptor, type SensorOptions } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
@@ -187,6 +187,79 @@ function ExpandedBlockNav({ sections, byKind, selectedId, errors, canEdit, canAd
     );
 }
 
+// ── The divider between the cards and the preview ──
+
+/** The preview's share of the width the cards and the preview split. */
+export const SPLIT_DEFAULT = 0.5;
+export const SPLIT_MIN = 0.2;
+export const SPLIT_MAX = 0.75;
+export const SPLIT_PREF = 'redwire_block_preview_split';
+
+export function clampSplit(v: number): number {
+    return Number.isFinite(v) ? Math.min(SPLIT_MAX, Math.max(SPLIT_MIN, v)) : SPLIT_DEFAULT;
+}
+
+export function readSplitPref(storage: Pick<Storage, 'getItem'> | null | undefined): number {
+    try {
+        const raw = storage?.getItem(SPLIT_PREF);
+        return raw == null ? SPLIT_DEFAULT : clampSplit(Number(raw));
+    } catch {
+        return SPLIT_DEFAULT;
+    }
+}
+
+/** The preview's share when the divider is at `x`: measured between the
+ *  cards' left edge and the preview's right edge. */
+export function splitAt(x: number, left: number, right: number): number {
+    return right > left ? clampSplit((right - x) / (right - left)) : SPLIT_DEFAULT;
+}
+
+function SplitHandle({ value, onChange, measure }: {
+    value: number;
+    onChange: (v: number, save: boolean) => void;
+    /** [cards' left edge, preview's right edge] now. */
+    measure: () => [number, number] | null;
+}) {
+    const [dragging, setDragging] = useState(false);
+    const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+        if (e.button !== 0) return;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        setDragging(true);
+        e.preventDefault();
+    };
+    const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+        const edges = dragging ? measure() : null;
+        if (edges) onChange(splitAt(e.clientX, edges[0], edges[1]), false);
+    };
+    const end = (e: ReactPointerEvent<HTMLDivElement>) => {
+        if (!dragging) return;
+        e.currentTarget.releasePointerCapture?.(e.pointerId);
+        setDragging(false);
+        onChange(value, true);
+    };
+    const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+        const step = e.shiftKey ? 0.1 : 0.02;
+        // The divider moves the way the arrow points: left widens the preview.
+        if (e.key === 'ArrowLeft') onChange(clampSplit(value + step), true);
+        else if (e.key === 'ArrowRight') onChange(clampSplit(value - step), true);
+        else if (e.key === 'Home') onChange(SPLIT_DEFAULT, true);
+        else return;
+        e.preventDefault();
+    };
+    return (
+        <div role="separator" aria-orientation="vertical" aria-label="Resize the preview"
+            aria-valuemin={Math.round(SPLIT_MIN * 100)} aria-valuemax={Math.round(SPLIT_MAX * 100)}
+            aria-valuenow={Math.round(value * 100)} aria-valuetext={`Preview ${Math.round(value * 100)}% of the width`}
+            tabIndex={0} title="Drag to resize · double-click to reset" data-testid="preview-split"
+            onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={end} onPointerCancel={end}
+            onDoubleClick={() => onChange(SPLIT_DEFAULT, true)} onKeyDown={onKeyDown}
+            className="group hidden lg:flex sticky top-20 h-[calc(100vh-6rem)] cursor-col-resize touch-none justify-center rounded focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+            <div className={cn('h-full w-px transition-colors group-hover:w-0.5 group-hover:bg-primary/60',
+                dragging ? 'w-0.5 bg-primary' : 'bg-border')} />
+        </div>
+    );
+}
+
 export interface ExpandedBlockViewProps {
     sections: LocalSection[];
     byKind: Map<string, ReportBlockKind>;
@@ -241,9 +314,27 @@ export function ExpandedBlockView({
         if (next.has(localId)) next.delete(localId); else next.add(localId);
         onCollapsedChange(next);
     };
-    // The block list (left), the cards, the preview (when there is one).
+    // The block list (left), the cards, the divider and the preview (when
+    // there is one); the divider sets the cards / preview split.
+    const [split, setSplit] = useState(SPLIT_DEFAULT);
+    useEffect(() => { setSplit(readSplitPref(typeof window === 'undefined' ? null : window.localStorage)); }, []);
+    const changeSplit = (v: number, save: boolean) => {
+        setSplit(v);
+        if (save) try { window.localStorage.setItem(SPLIT_PREF, String(v)); } catch { /* private mode */ }
+    };
+    const cardsRef = useRef<HTMLDivElement>(null);
+    const previewRef = useRef<HTMLDivElement>(null);
+    const measure = (): [number, number] | null => {
+        const a = cardsRef.current?.getBoundingClientRect(), b = previewRef.current?.getBoundingClientRect();
+        return a && b ? [a.left, b.right] : null;
+    };
+    const split2 = !!preview && !previewCollapsed;
     const gridCols = !preview ? 'lg:grid-cols-[14rem_minmax(0,1fr)]'
-        : previewCollapsed ? 'lg:grid-cols-[14rem_minmax(0,1fr)_2.5rem]' : 'lg:grid-cols-[14rem_minmax(0,1fr)_minmax(0,1fr)]';
+        : previewCollapsed ? 'lg:grid-cols-[14rem_minmax(0,1fr)_2.5rem]'
+        : 'lg:grid-cols-[14rem_minmax(0,var(--rw-cards))_0.75rem_minmax(0,var(--rw-preview))] lg:gap-x-2';
+    const gridStyle = split2
+        ? { '--rw-cards': `${Math.round((1 - split) * 1000)}fr`, '--rw-preview': `${Math.round(split * 1000)}fr` } as CSSProperties
+        : undefined;
     // The left pane: open the card, select it, bring it into view.
     const jumpTo = (localId: string) => {
         if (collapsed.has(localId)) {
@@ -288,11 +379,11 @@ export function ExpandedBlockView({
                 </div>
             </div>
 
-            <div className={cn('grid w-full grid-cols-1 gap-4 px-4 py-4', gridCols)}>
+            <div className={cn('grid w-full grid-cols-1 gap-4 px-4 py-4', gridCols)} style={gridStyle}>
                 <ExpandedBlockNav sections={sections} byKind={byKind} selectedId={selectedId} errors={errors}
                     canEdit={canEdit} canAdd={canAdd} sensors={sensors} onDragEnd={onDragEnd} onInsertAt={onInsertAt}
                     onJump={jumpTo} />
-                <div className="min-w-0">
+                <div ref={cardsRef} className="min-w-0">
                     {sections.length === 0 ? (
                         <div className="rounded-lg border border-dashed border-border py-16 text-center">
                             <LayoutTemplate className="mx-auto mb-3 h-10 w-10 text-muted-foreground/50" />
@@ -322,7 +413,8 @@ export function ExpandedBlockView({
                         </DndContext>
                     )}
                 </div>
-                {preview && <div className="min-w-0">{preview}</div>}
+                {split2 && <SplitHandle value={split} onChange={changeSplit} measure={measure} />}
+                {preview && <div ref={previewRef} className="min-w-0">{preview}</div>}
             </div>
         </div>
     );
