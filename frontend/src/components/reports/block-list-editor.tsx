@@ -211,8 +211,8 @@ export function BlockListEditor({
         if (selectedId === s.localId) onSelect(null);
     };
 
-    const renderFields = (s: LocalSection, single: boolean) => (
-        <BlockFields section={s} block={byKind.get(s.block_type)} registryLoaded={registry.length > 0}
+    const renderFields = (s: LocalSection, single: boolean, part: 'all' | 'content' | 'settings' = 'all') => (
+        <BlockFields section={s} part={part} block={byKind.get(s.block_type)} registryLoaded={registry.length > 0}
             canEdit={canEdit} error={errors[s.localId]} ctx={ctx} mentions={mentions}
             markState={markStateOf(s)} markingOwner={markingOwner} showHeader={single}
             patch={(p, meta) => update(s.localId, x => ({ ...x, ...p }), meta)}
@@ -242,7 +242,7 @@ export function BlockListEditor({
                     sensors={sensors} onDragEnd={handleDragEnd}
                     onInsertAt={at => setPicker({ at })}
                     onDuplicate={duplicate} onRemove={s => { void remove(s); }}
-                    renderFields={s => renderFields(s, false)}
+                    renderFields={(s, part) => renderFields(s, false, part)}
                     onClose={() => setExpanded(false)}
                     title={expandedTitle} actions={expandedActions}
                     preview={preview} previewCollapsed={previewCollapsed}

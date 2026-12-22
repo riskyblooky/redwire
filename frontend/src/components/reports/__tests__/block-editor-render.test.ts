@@ -12,7 +12,7 @@ import { BlockOptionsForm } from '../block-options-form';
 import { BlockListEditor } from '../block-list-editor';
 import { BlockPreviewPanel, PREVIEW_PREF, PreviewRail, previewRequestFor, readPreviewPref, readZoomPref, stepZoom, writePreviewPref, ZOOM_PREF } from '../block-preview-panel';
 import { clampSplit, readSplitPref, SPLIT_DEFAULT, SPLIT_MAX, SPLIT_MIN, SPLIT_PREF, splitAt } from '../block-expanded-view';
-import { markTooltip } from '../block-fields';
+import { BlockFields, markTooltip } from '../block-fields';
 
 const registry = registryJson as unknown as ReportBlockKind[];
 const kind = (k: string) => registry.find(b => b.kind === k)!;
@@ -223,7 +223,10 @@ describe('BlockListEditor: expanded view', () => {
         // Every text block's editor is mounted at once (each joins its own live room).
         expect(html).toContain('EDITOR:t1');
         expect(html).toContain('EDITOR:t2');
-        expect(html).toContain('data-testid="block-options-form"');
+        // The options, new page and marking are behind each card's cog, not in its body.
+        expect(html).not.toContain('data-testid="block-options-form"');
+        expect(html).not.toContain('Start on a new page');
+        expect(html.match(/aria-label="Block settings"/g)).toHaveLength(3);
         expect(html.match(/data-testid="text-block-toolbar"/g)).toHaveLength(2);
         // Ids stay unique with several editors open.
         expect(html).toContain('id="block-title-t1"');
@@ -276,11 +279,48 @@ describe('BlockListEditor: expanded view', () => {
         expect(html).toContain('PREVIEW-PANEL');
     });
 
-    it('marks a stale mark in the card header and offers Clear in its body', () => {
+    it('marks a stale mark in the card header; Clear is in its settings', () => {
         const html = render({ markingLevels: null });
         expect(html).toContain('U<span>· not in use</span>');
-        expect(html).toContain('data-testid="unused-mark-note"');
-        expect(html).toContain('Clear marking');
+        expect(html).not.toContain('data-testid="unused-mark-note"');
+    });
+
+    describe('a card body and its settings panel split the fields', () => {
+        const fields = (part: 'all' | 'content' | 'settings', section: LocalSection) => renderToStaticMarkup(
+            createElement(QueryClientProvider, { client: new QueryClient() }, createElement(BlockFields, {
+                section, block: registry.find(b => b.kind === section.block_type), registryLoaded: true, canEdit: true,
+                ctx: {}, markState: { kind: 'unused', text: 'U', level: 'U', reason: 'no-profile' },
+                patch: () => {}, update: () => {}, renderText: () => 'EDITOR', textEditor: null, onEditorReady: () => {},
+                renderMarking: () => 'MARKING-FIELD', renderExtras: () => 'THREADS', part,
+            })));
+        const text = sec('x', { classification_level: 'U' });
+        const fd = sec('y', { block_type: 'finding_details' });
+
+        it('the body: title, content and extras; no settings', () => {
+            const html = fields('content', text);
+            expect(html).toContain('id="block-title-x"');
+            expect(html).toContain('EDITOR');
+            expect(html).toContain('THREADS');
+            for (const no of ['MARKING-FIELD', 'Start on a new page', 'data-testid="unused-mark-note"', 'data-testid="block-options-form"']) {
+                expect(html).not.toContain(no);
+            }
+        });
+
+        it('the settings: marking (with Clear), new page and options; no title or content', () => {
+            const html = fields('settings', fd);
+            for (const yes of ['MARKING-FIELD', 'Start on a new page', 'data-testid="unused-mark-note"', 'Clear marking', 'data-testid="block-options-form"']) {
+                expect(html).toContain(yes);
+            }
+            expect(html).not.toContain('id="block-title-y"');
+            expect(html).not.toContain('THREADS');
+        });
+
+        it('all (the single-block pane) has everything', () => {
+            const html = fields('all', fd);
+            for (const yes of ['id="block-title-y"', 'THREADS', 'Start on a new page', 'data-testid="block-options-form"']) {
+                expect(html).toContain(yes);
+            }
+        });
     });
 });
 

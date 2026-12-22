@@ -16,9 +16,11 @@ interface NewThreadDialogProps {
     resourceType: ResourceType;
     resourceId?: string;
     onSuccess?: () => void;
+    /** A small "New" button (the report builder's slim thread bar). */
+    compact?: boolean;
 }
 
-export default function NewThreadDialog({ engagementId, resourceType, resourceId, onSuccess }: NewThreadDialogProps) {
+export default function NewThreadDialog({ engagementId, resourceType, resourceId, onSuccess, compact }: NewThreadDialogProps) {
     const [open, setOpen] = useState(false);
     const [title, setTitle] = useState('');
     const createThread = useCreateThread();
@@ -51,10 +53,17 @@ export default function NewThreadDialog({ engagementId, resourceType, resourceId
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-                <Button size="sm" className="bg-primary hover:bg-primary/90">
-                    <Plus className="h-4 w-4 mr-2" />
-                    New Discussion
-                </Button>
+                {compact ? (
+                    <Button size="sm" variant="ghost" title="Start a new discussion"
+                        className="h-6 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground">
+                        <Plus className="h-3 w-3" /> New
+                    </Button>
+                ) : (
+                    <Button size="sm" className="bg-primary hover:bg-primary/90">
+                        <Plus className="h-4 w-4 mr-2" />
+                        New Discussion
+                    </Button>
+                )}
             </DialogTrigger>
             <DialogContent className="bg-slate-900 border-slate-800">
                 <form onSubmit={handleSubmit}>

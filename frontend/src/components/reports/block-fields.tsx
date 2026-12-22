@@ -103,13 +103,18 @@ export interface BlockFieldsProps {
     /** This block's text editor, once ready (for the toolbar). */
     textEditor: Editor | null;
     onEditorReady: (editor: Editor) => void;
+    /** Which fields: all of them (the single-block pane), or the expanded
+     *  view's split: the card body (title, content, extras) and its
+     *  settings panel (marking, new page, options). */
+    part?: 'all' | 'content' | 'settings';
 }
 
 export function BlockFields({
     section, block, registryLoaded, canEdit, error, ctx, markState, markingOwner, mentions, showHeader,
-    patch, update, renderMarking, renderText, renderExtras, textEditor, onEditorReady,
+    patch, update, renderMarking, renderText, renderExtras, textEditor, onEditorReady, part = 'all',
 }: BlockFieldsProps) {
     const s = section;
+    const content = part !== 'settings', settings = part !== 'content';
     const titleId = `block-title-${s.localId}`;
     const breakId = `block-page-break-${s.localId}`;
     return (
@@ -123,24 +128,24 @@ export function BlockFields({
                     {block?.description && <p className="text-xs text-muted-foreground">{block.description}</p>}
                 </div>
             )}
-            {!block && registryLoaded && (
+            {content && !block && registryLoaded && (
                 <p className="text-xs text-amber-500">This block type isn&apos;t known to this version, so its options can&apos;t be edited here.</p>
             )}
-            {error && (
+            {content && error && (
                 <p role="alert" className="rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                     {error}
                 </p>
             )}
 
-            <div className="space-y-1.5">
+            {content && <div className="space-y-1.5">
                 <Label htmlFor={titleId} className="text-xs text-muted-foreground uppercase tracking-wide">Title</Label>
                 <Input id={titleId} value={s.title} maxLength={500} disabled={!canEdit}
                     onChange={e => patch({ title: e.target.value })}
                     className="h-9 bg-background border-input text-foreground" />
-            </div>
+            </div>}
 
-            {renderMarking?.(s, (level, suffix) => patch({ classification_level: level, classification_suffix: suffix }))}
-            {renderMarking && (
+            {settings && renderMarking?.(s, (level, suffix) => patch({ classification_level: level, classification_suffix: suffix }))}
+            {settings && renderMarking && (
                 <p className="text-xs text-muted-foreground -mt-2">
                     Marks the <span className="text-foreground">block title</span> only.
                     {s.block_type === 'text'
@@ -148,15 +153,15 @@ export function BlockFields({
                         : ' Findings, test cases and cleanup entries are marked by the profile’s table rules.'}
                 </p>
             )}
-            <UnusedMarkNote state={markState} owner={markingOwner} canEdit={canEdit} onClear={() => update(clearMarking)} />
+            {settings && <UnusedMarkNote state={markState} owner={markingOwner} canEdit={canEdit} onClear={() => update(clearMarking)} />}
 
-            <div className="flex items-center gap-3">
+            {settings && <div className="flex items-center gap-3">
                 <Switch id={breakId} checked={!!s.page_break_before} disabled={!canEdit}
                     onCheckedChange={v => patch({ page_break_before: v })} />
                 <Label htmlFor={breakId} className="text-xs text-muted-foreground uppercase tracking-wide cursor-pointer">Start on a new page</Label>
-            </div>
+            </div>}
 
-            {s.block_type === 'text' && (
+            {content && s.block_type === 'text' && (
                 <div className="space-y-1.5">
                     <Label className="text-xs text-muted-foreground uppercase tracking-wide">Content</Label>
                     {s.content_ref_id ? (
@@ -173,10 +178,10 @@ export function BlockFields({
                 </div>
             )}
 
-            {renderExtras?.(s, block)}
+            {content && renderExtras?.(s, block)}
 
-            {block && (
-                <div className="border-t border-border pt-4">
+            {settings && block && (
+                <div className={cn(part === 'all' && 'border-t border-border pt-4')}>
                     <BlockOptionsForm block={block} options={s.options} disabled={!canEdit} ctx={ctx}
                         onChange={options => patch({ options })} />
                 </div>

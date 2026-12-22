@@ -18,9 +18,10 @@ import { DndContext, closestCenter, type DragEndEvent, type SensorDescriptor, ty
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import {
-    AlertCircle, ChevronDown, Copy, GripVertical, LayoutTemplate, Library, Minimize2, Plus, SeparatorHorizontal, Trash2,
+    AlertCircle, ChevronDown, Copy, GripVertical, LayoutTemplate, Library, Minimize2, Plus, SeparatorHorizontal, Settings2, Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { useEscToExit } from '@/lib/hooks/use-esc-to-exit';
 import type { ReportBlockKind } from '@/lib/hooks/use-report-blocks';
@@ -31,7 +32,7 @@ import { InsertZone } from './block-insert-zone';
 
 function ExpandedBlockCard({
     section, block, selected, collapsed, error, canEdit, markState, markingOwner, badges,
-    onSelect, onToggle, onDuplicate, onRemove, children,
+    onSelect, onToggle, onDuplicate, onRemove, settings, children,
 }: {
     section: LocalSection;
     block?: ReportBlockKind;
@@ -46,6 +47,8 @@ function ExpandedBlockCard({
     onToggle: () => void;
     onDuplicate: () => void;
     onRemove: () => void;
+    /** The block's settings (new page, marking, options), behind the cog. */
+    settings: ReactNode;
     children: ReactNode;
 }) {
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: section.localId });
@@ -86,6 +89,23 @@ function ExpandedBlockCard({
                         <Library className="h-3.5 w-3.5" />
                     </span>
                 )}
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button type="button" variant="ghost" size="icon" aria-label="Block settings"
+                            title="Settings: new page, marking and options"
+                            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground">
+                            <Settings2 className="h-3.5 w-3.5" />
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="end" collisionPadding={12} data-testid="block-settings"
+                        onOpenAutoFocus={e => e.preventDefault()}
+                        className="w-[30rem] max-w-[calc(100vw-2rem)] max-h-[min(80vh,var(--radix-popover-content-available-height))] overflow-y-auto p-4">
+                        <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            {block?.label ?? section.block_type} settings
+                        </p>
+                        {settings}
+                    </PopoverContent>
+                </Popover>
                 {canEdit && (
                     <>
                         <Button type="button" variant="ghost" size="icon" aria-label="Duplicate block" title="Duplicate"
@@ -278,7 +298,8 @@ export interface ExpandedBlockViewProps {
     onInsertAt: (at: number | null) => void;
     onDuplicate: (localId: string) => void;
     onRemove: (s: LocalSection) => void;
-    renderFields: (s: LocalSection) => ReactNode;
+    /** The card body ('content') and the cog's panel ('settings'). */
+    renderFields: (s: LocalSection, part: 'content' | 'settings') => ReactNode;
     onClose: () => void;
     title?: string;
     /** Right of the header (Save). */
@@ -402,8 +423,9 @@ export function ExpandedBlockView({
                                                 error={errors[s.localId]} canEdit={canEdit}
                                                 markState={markStateOf(s)} markingOwner={markingOwner} badges={rowBadges?.(s)}
                                                 onSelect={() => onSelect(s.localId)} onToggle={() => toggle(s.localId)}
-                                                onDuplicate={() => onDuplicate(s.localId)} onRemove={() => onRemove(s)}>
-                                                {renderFields(s)}
+                                                onDuplicate={() => onDuplicate(s.localId)} onRemove={() => onRemove(s)}
+                                                settings={renderFields(s, 'settings')}>
+                                                {renderFields(s, 'content')}
                                             </ExpandedBlockCard>
                                         </Fragment>
                                     ))}

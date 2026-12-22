@@ -41,22 +41,22 @@ export function ReportSectionThreads({
     const openCount = threads.filter((t) => !t.is_resolved).length;
 
     return (
-        <div ref={rootRef} className="rounded-lg border border-slate-800 bg-slate-900/40">
-            <div className="flex items-center gap-2 px-3 py-2">
+        <div ref={rootRef} className={cn('rounded-md border', open ? 'border-slate-800 bg-slate-900/40' : 'border-slate-800/60')}>
+            <div className="flex items-center gap-2 px-2 py-0.5">
                 <button
                     type="button"
                     onClick={() => setOpen((v) => !v)}
                     className="flex flex-1 items-center gap-2 text-left"
                     aria-expanded={open}
                 >
-                    <ChevronRight className={cn('h-4 w-4 shrink-0 text-slate-400 transition-transform', open && 'rotate-90')} />
-                    <MessageSquare className="h-4 w-4 shrink-0 text-primary" />
-                    <span className="text-sm font-medium text-slate-200">Review threads</span>
+                    <ChevronRight className={cn('h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform', open && 'rotate-90')} />
+                    <MessageSquare className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <span className="text-xs font-medium text-slate-300">Review threads</span>
                     <span className="text-xs text-slate-500">
                         {threads.length === 0 ? 'none yet' : `${threads.length} · ${openCount} open`}
                     </span>
                 </button>
-                <NewThreadDialog engagementId={engagementId} resourceType="report_section" resourceId={sectionId} />
+                <NewThreadDialog engagementId={engagementId} resourceType="report_section" resourceId={sectionId} compact />
             </div>
             {open && (
                 <div className="space-y-3 border-t border-slate-800/60 p-3">
