@@ -242,7 +242,7 @@ def _pdf_text(sections, findings, testcases, extras):
 
 def test_block_registry_and_options():
     b = blocks.get("fix_priorities")
-    assert b.label == "Fixes that break the attack paths" and b.formats == ("pdf",)
+    assert b.label == "Fixes that break the attack paths" and b.formats == ("pdf", "docx", "html")
     assert b.defaults()["show_paths"] is True and b.defaults()["paths_each"] == 5
     with pytest.raises(blocks.BlockOptionsError):
         blocks.validate_options("fix_priorities", {"paths_each": 0})
@@ -327,11 +327,12 @@ def test_no_chain_prints_none_recorded_or_hides():
     assert "No attack paths recorded." not in text and "Fixes that break" not in text
 
 
-def test_other_formats_get_a_preflight_note():
+def test_only_markdown_gets_a_preflight_note():
     from utils.report_preflight import block_notes
-    notes = block_notes([_blk("fix_priorities", "Fixes")], "docx")
+    notes = block_notes([_blk("fix_priorities", "Fixes")], "markdown")
     assert notes and notes[0]["kind"] == "block_unsupported" and "Fixes" in notes[0]["message"]
-    assert block_notes([_blk("fix_priorities", "Fixes")], "pdf") == []
+    for fmt in ("pdf", "docx", "html"):
+        assert block_notes([_blk("fix_priorities", "Fixes")], fmt) == [], fmt
 
 
 def test_starting_layouts_put_it_after_the_attack_narrative():

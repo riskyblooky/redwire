@@ -14,14 +14,14 @@ from typing import Literal
 
 from pydantic import Field
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'detection_results'
 label = 'Detection results'
 description = ('Whether the client\'s team detected each test case: a headline figure per detection result, '
                'then the test cases grouped by result.')
 needs = ('testcases',)
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'detection_results'
 
 Outcome = Literal['detected', 'partial', 'missed', 'not_assessed']

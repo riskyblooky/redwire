@@ -12,14 +12,14 @@ from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'key_facts'
 label = 'Key facts'
 description = 'Up to four headline figures: counts of findings by severity or status, test case results, or '
 description += 'your own.'
 needs = ('findings',)
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'key_facts'
 
 Figure = Literal['findings', 'critical', 'high', 'medium', 'low', 'info', 'open', 'in_progress', 'remediated',

@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'team'
 label = 'Team'
 description = "The engagement team: names and roles (and e-mail addresses if you choose)."
 needs = ('team',)
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'team'
 
 

@@ -71,7 +71,7 @@ class Block:
     def formats_of(self, options: Optional[dict]) -> tuple:
         """The formats that print the block *as configured*: a module's
         ``formats_for(options)`` when an option is printed by fewer formats
-        than the kind (the timeline is new-PDF only), else ``formats``."""
+        than the kind (no kind has one now), else ``formats``."""
         fn = getattr(self.module, 'formats_for', None)
         return _known(fn(options or {})) if fn else self.formats
 

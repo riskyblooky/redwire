@@ -6,14 +6,14 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, field_validator
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 from utils.reports.blocks.filters import SEVERITIES
 
 kind = 'severity_definitions'
 label = 'Severity definitions'
 description = 'A table explaining each severity rating and its score range.'
 needs = ()
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'severity_definitions'
 
 Severity = Literal['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO']

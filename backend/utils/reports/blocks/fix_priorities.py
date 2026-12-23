@@ -16,20 +16,21 @@ joined), and when the smallest set holds one the headline says only that
 fixes outside the report are part of it. The paths are computed over the
 whole chain all the same, so the advice stays right.
 
-New PDF only: other formats leave it out with a pre-flight note.
+Printed by the PDF, Word and HTML reports (``utils/reports/portable.py``);
+Markdown leaves it out with a pre-flight note.
 """
 from __future__ import annotations
 
 from pydantic import Field
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'fix_priorities'
 label = 'Fixes that break the attack paths'
 description = ('The fewest findings whose fix breaks every attack path used, from the attack chain, with '
                'the paths each one breaks.')
 needs = ('chain', 'findings')
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'fix_priorities'
 
 HIDDEN = '…'

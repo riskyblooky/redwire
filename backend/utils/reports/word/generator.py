@@ -37,7 +37,7 @@ class DocxReportGenerator:
     def __init__(self, engagement, sections, findings, testcases, cleanup_artifacts=None, theme=None,
                  storage=None, markdown_image_map=None, marking_profile=None, finding_custom_fields=None,
                  finding_statuses=None, detection_results=None, layout_name=None, client=None,
-                 template_bytes: bytes = b'', block_inputs=None):
+                 template_bytes: bytes = b'', block_inputs=None, chain_edges=None, chain_vault_items=None):
         self.theme = theme
         self.storage = storage
         self.markdown_image_map = markdown_image_map or {}
@@ -51,6 +51,10 @@ class DocxReportGenerator:
         self.finding_statuses = finding_statuses
         self.layout_name = layout_name or ''
         self.client = client
+        # The attack chain, for the attack narrative's "everything" graph
+        # (as the PDF and HTML generators take it).
+        self.chain_edges = chain_edges or []
+        self.chain_vault_items = chain_vault_items or {}
         self._embedded = 0
 
     def _fetch(self, key):
@@ -90,6 +94,7 @@ class DocxReportGenerator:
                     evidence_keys[e.id] = key
         ctx = serialize_report(self.doc, theme=self.theme, layout_name=self.layout_name, client=self.client,
                                finding_statuses=self.finding_statuses, evidence_image_keys=evidence_keys)
+        self._fill_block_bodies(ctx)
         for image_id in sorted(markdown_image_ids(ctx)):
             info = self.markdown_image_map.get(image_id)
             if info and (info.get('content_type') or '').startswith('image/'):
@@ -98,7 +103,56 @@ class DocxReportGenerator:
                     images[markdown_image_key(image_id)] = raw
         return ctx, images
 
+    def _fill_block_bodies(self, ctx: dict) -> None:
+        """Each BLOCK section's body: the block built as the PDF builds it
+        (``utils/reports/portable.py``), as parts the render process turns
+        into Word content. A block that leaves itself out (hide when empty,
+        nothing to draw) is taken out of ``sections``."""
+        from utils.reports import portable
+        from utils.reports.blocks.base import DOCX
+        from utils.reports.word.variables import block_body
+        order = [e[1] for e in self.doc.layout_entries()
+                 if e[0] == 'block' and portable.prints_as_body(e[2], DOCX)]
+        if not order:
+            return
+        bodies = portable.layout_bodies(self.doc, self.theme, fmt=DOCX, chain_edges=self.chain_edges,
+                                        chain_vault_items=self.chain_vault_items,
+                                        finding_statuses=self.finding_statuses, layout_name=self.layout_name)
+        tones = block_tones(ctx)
+        it = iter(order)
+        kept = []
+        for s in ctx['sections']:
+            if s['kind'] != 'BLOCK':
+                kept.append(s)
+                continue
+            body = bodies.get(next(it, None))
+            if body is None or not body['parts']:
+                continue
+            s['body'] = block_body(body['parts'], tones)
+            kept.append(s)
+        ctx['sections'] = kept
+
     def generate(self) -> bytes:
         from utils.reports.word.render import render_isolated
         ctx, images = self.build_payload()
         return render_isolated(self.template_bytes, ctx, images, draft=self.draft)
+
+
+# Tone → colour (hex, no '#') for block bodies: the theme's severity colours,
+# and the PDF's colours for detection, test case and retest outcomes
+# (paged/css/blocks.css, content.css).
+_TONE_COLORS = {
+    'out-detected': '16A34A', 'out-partial': 'D97706', 'out-missed': 'DC2626', 'out-not_assessed': '64748B',
+    'tc-pass': 'DC2626', 'tc-fail': '16A34A', 'tc-exec': '2563EB', 'tc-none': '64748B',
+    'ret-fixed': '16A34A', 'ret-open': 'DC2626', 'ret-partial': 'D97706', 'ret-accepted': '0F766E',
+    'ret-removed': '64748B', 'ret-new': '2563EB',
+}
+
+
+def block_tones(ctx: dict) -> dict:
+    tones = dict(_TONE_COLORS)
+    for r in (ctx.get('counts') or {}).get('severity_rows') or []:
+        tones[f"sev-{str(r.get('severity') or '').lower()}"] = r.get('color') or '64748B'
+    # Partial detection prints in the theme's medium colour, as in the PDF.
+    tones['out-partial'] = tones['ret-partial'] = tones.get('sev-medium', 'D97706')
+    return tones

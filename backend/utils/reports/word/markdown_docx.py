@@ -170,6 +170,39 @@ class MarkdownConverter:
             out.append(etree.tostring(child, encoding='unicode'))
         return ''.join(out)
 
+    def parts_to_xml(self, parts: list, tones: dict) -> str:
+        """A block body's parts (``word/blocks_docx.py``) as body XML."""
+        from utils.reports.word import blocks_docx
+        if self._subdoc is None:
+            self._subdoc = self.tpl.new_subdoc()
+        body = self._subdoc.subdocx._body
+        body.clear_content()
+        try:
+            blocks_docx.write(self, body, parts, tones)
+        except Exception:
+            # A writer bug must not fail the report: the block's text only.
+            logger.warning('Word report: a block could not be converted; using plain text', exc_info=True)
+            body.clear_content()
+            for p in parts or []:
+                if isinstance(p, dict) and (p.get('text') or p.get('md')):
+                    body.add_paragraph().add_run(str(p.get('text') or p.get('md')))
+        out = []
+        for child in body._element:
+            if child.tag == qn('w:sectPr'):
+                continue
+            out.append(etree.tostring(child, encoding='unicode'))
+        return ''.join(out)
+
+    def markdown_into(self, container, text: str) -> None:
+        """Author markdown appended to ``container`` (a body or a cell)."""
+        from utils.reports.richtext import markdown_without_raw_html as _markdown_without_raw_html
+        import lxml.html
+        self._seq += 1
+        html = _markdown_without_raw_html(text or '', f'w{self._seq}')
+        if html.strip():
+            root = lxml.html.fragment_fromstring(html, create_parent='div')
+            self._blocks(root, _Ctx(container))
+
     # ── helpers ───────────────────────────────────────────────────────────
     def _has(self, style: str) -> bool:
         return style in self._styles

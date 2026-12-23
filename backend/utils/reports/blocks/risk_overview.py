@@ -11,13 +11,13 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from utils.reports.blocks.base import HTML, PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'risk_overview'
 label = 'Risk overview'
 description = 'Overall rating, severity chart and key figures, and exposure by asset.'
 needs = ('findings',)
-formats = (PDF, HTML)
+formats = (PDF, DOCX, HTML)
 template = 'overview'
 
 

@@ -57,8 +57,9 @@ test case that led to it shows no trace of it; the fix set is worked out
 over the whole chain all the same, and when it holds such a finding the
 caption says only that fixes outside the report are part of it.
 
-The interactive HTML report prints its own full graph, never the
-timeline (``formats_for``): pre-flight says so for a timeline.
+Word prints the block as the PDF does (figures as pictures,
+``utils/reports/portable.py``). The interactive HTML report draws its own
+full, interactive graph for the graph, and prints the timeline as a page.
 """
 from __future__ import annotations
 
@@ -66,14 +67,14 @@ from typing import Literal, Optional
 
 from pydantic import Field
 
-from utils.reports.blocks.base import HTML, PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'attack_narrative'
 label = 'Attack narrative'
 description = ('How the attack unfolded: the attack path (or the whole attack graph), a timeline of the steps '
                'with their techniques, whether each was detected and the findings it led to, or both.')
 needs = ('chain', 'findings', 'testcases')
-formats = (PDF, HTML)
+formats = (PDF, DOCX, HTML)
 template = 'attack_narrative'
 
 
@@ -101,14 +102,6 @@ def needs_for(options: dict) -> tuple:
     if (options or {}).get('mode', 'graph') == 'graph':
         return ('chain', 'findings')
     return needs
-
-
-def formats_for(options: dict) -> tuple:
-    return formats if (options or {}).get('mode', 'graph') == 'graph' else (PDF,)
-
-
-def partial_what(options: dict) -> str:
-    return 'the timeline is printed'
 
 
 def _chain_targets(doc) -> tuple[dict, dict]:

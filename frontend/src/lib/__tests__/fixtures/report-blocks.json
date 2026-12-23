@@ -164,7 +164,9 @@
    "findings"
   ],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "$defs": {
@@ -308,6 +310,7 @@
   ],
   "formats": [
    "pdf",
+   "docx",
    "html"
   ],
   "options_schema": {
@@ -721,7 +724,9 @@
    "reports"
   ],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "additionalProperties": false,
@@ -807,7 +812,7 @@
  {
   "kind": "attack_narrative",
   "label": "Attack narrative",
-  "description": "How the attack unfolded: the attack graph, a timeline of the steps with their techniques, whether each was detected and the findings it led to, or both.",
+  "description": "How the attack unfolded: the attack path (or the whole attack graph), a timeline of the steps with their techniques, whether each was detected and the findings it led to, or both.",
   "needs": [
    "chain",
    "findings",
@@ -815,6 +820,7 @@
   ],
   "formats": [
    "pdf",
+   "docx",
    "html"
   ],
   "options_schema": {
@@ -878,6 +884,27 @@
      "description": "Timeline: also list test cases with no result yet, after the dated steps.",
      "title": "Show Not Executed",
      "type": "boolean"
+    },
+    "view": {
+     "default": "path",
+     "description": "Graph: the attack path only (where it started, each step with its time and whether it was detected, the findings it led to, the objective), or everything (every finding, test case and asset).",
+     "enum": [
+      "path",
+      "everything"
+     ],
+     "title": "View",
+     "type": "string"
+    },
+    "unlinked_findings": {
+     "default": "group",
+     "description": "Everything graph only: findings linked only to their assets (no test case led to them and they are not in the attack chain). Group them into one box per asset, show each one, or leave them out. A printed graph fits at most 12 boxes in a column.",
+     "enum": [
+      "group",
+      "show",
+      "hide"
+     ],
+     "title": "Unlinked Findings",
+     "type": "string"
     }
    },
    "title": "Options",
@@ -892,7 +919,9 @@
    "show_techniques": true,
    "show_detection": true,
    "show_findings": true,
-   "show_not_executed": false
+   "show_not_executed": false,
+   "view": "path",
+   "unlinked_findings": "group"
   }
  },
  {
@@ -904,7 +933,9 @@
    "findings"
   ],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "additionalProperties": false,
@@ -975,7 +1006,9 @@
    "testcases"
   ],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "additionalProperties": false,
@@ -1089,7 +1122,9 @@
    "testcases"
   ],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "additionalProperties": false,
@@ -1327,7 +1362,9 @@
    "assets"
   ],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "additionalProperties": false,
@@ -1413,7 +1450,9 @@
   "description": "A table explaining each severity rating and its score range.",
   "needs": [],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "additionalProperties": false,
@@ -1519,7 +1558,9 @@
    "team"
   ],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "additionalProperties": false,
@@ -1581,7 +1622,9 @@
    "reports"
   ],
   "formats": [
-   "pdf"
+   "pdf",
+   "docx",
+   "html"
   ],
   "options_schema": {
    "additionalProperties": false,

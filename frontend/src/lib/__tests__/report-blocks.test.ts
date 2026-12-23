@@ -187,7 +187,7 @@ describe('labels and summary', () => {
 describe('formats and groups', () => {
     it('names the formats that leave a block out', () => {
         expect(missingFormats(kind('finding_details'))).toEqual([]);
-        expect(missingFormats(kind('key_facts'))).toEqual(['docx', 'html', 'markdown']);
+        expect(missingFormats(kind('key_facts'))).toEqual(['markdown']);
         expect(missingFormats(kind('contents'))).toEqual(['markdown']);
     });
 

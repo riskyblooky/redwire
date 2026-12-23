@@ -104,7 +104,7 @@ describe('BlockListEditor', () => {
         expect(html).toContain('Severities: Critical, High');
         expect(html).toContain('S//NF');
         expect(html).toContain('Starts on a new page');
-        expect(html).toContain('PDF only');
+        expect(html).toContain('No Markdown');       // key facts: every format but Markdown
     });
 
     it('shows a save error on its block, and the editor for the selected one', () => {

@@ -96,7 +96,7 @@ def _crit_high():
 def test_the_phase_4_kinds_are_registered_with_their_options():
     for kind in ("retest_results", "detection_results", "attack_coverage"):
         b = blocks.get(kind)
-        assert b is not None and b.formats == ("pdf",), kind
+        assert b is not None and b.formats == ("pdf", "docx", "html"), kind
     assert blocks.validate_options("attack_narrative", {"mode": "timeline"}) == {"mode": "timeline"}
     assert blocks.validate_options("attack_coverage", {"style": "heatmap"}) == {"style": "heatmap"}
     assert blocks.validate_options("retest_results", {"baseline": str(uuid.uuid4())})
@@ -121,8 +121,8 @@ def test_the_narrative_needs_test_cases_only_for_its_timeline():
         from utils.reports.word.context import serialize_report
         assert serialize_report(doc)["counts"]["testcases"]["total"] == 4
     narrative = blocks.get("attack_narrative")
-    assert narrative.formats_of({"mode": "graph"}) == ("pdf", "html")     # no Classic PDF since 2.9
-    assert narrative.formats_of({"mode": "both"}) == ("pdf",)
+    for mode in ("graph", "timeline", "both"):                           # every format since 2.9
+        assert narrative.formats_of({"mode": mode}) == ("pdf", "docx", "html"), mode
 
 
 # ── attack narrative: the timeline ──────────────────────────────────────────
@@ -440,11 +440,12 @@ def test_block_notes_for_the_new_kinds():
     from utils.report_preflight import block_notes
     sections = [_blk("attack_narrative", "Story", {"mode": "both"}), _blk("detection_results", "Detection"),
                 _blk("attack_narrative", "Graph only", {"mode": "graph"})]
-    html = block_notes(sections, "html")
-    assert [n["section_id"] for n in html] == [sections[0].id, sections[1].id]
-    assert "printed in part" in html[0]["message"] and "the timeline is printed only by PDF" in html[0]["message"]
-    assert "left out of the HTML report" in html[1]["message"]
-    assert block_notes(sections, "pdf") == []
+    # Each prints in PDF, Word and HTML now (2.9): only Markdown leaves them out.
+    for fmt in ("pdf", "docx", "html"):
+        assert block_notes(sections, fmt) == [], fmt
+    md = block_notes(sections, "markdown")
+    assert [n["section_id"] for n in md] == [s.id for s in sections]
+    assert "printed in part" not in md[0]["message"]
 
 
 # ── from the database ───────────────────────────────────────────────────────

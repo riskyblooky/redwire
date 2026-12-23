@@ -23,14 +23,14 @@ from typing import Literal
 
 from pydantic import Field
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'attack_coverage'
 label = 'ATT&CK coverage'
 description = ('The MITRE ATT&CK techniques of the findings and test cases, by tactic: a table with counts and '
                'detection, or a heat map.')
 needs = ('findings', 'testcases')
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'attack_coverage'
 
 OTHER = 'Other'

@@ -6,8 +6,9 @@ default is set, and what "Download starter template" hands out as a base to
 customise. It shows every construct the authoring guide describes: a cover,
 a table-of-contents field, a classification header and footer, and the
 layout's sections in the layout's order: text sections, a severity summary
-table and the findings loop with evidence, and the test case and cleanup
-tables.
+table and the findings loop with evidence, the test case and cleanup
+tables, and every other block's body (key facts, detection results,
+document control ...).
 
 It needs python-docx, which the backend image has. From the repo root:
 
@@ -330,6 +331,15 @@ def build(out: Path) -> None:
     _tag(doc, '{%p else %}')
     _p(doc, 'No cleanup artifacts recorded.')
     _tag(doc, '{%p endif %}')
+
+    # ── Every other block (key facts, risk overview, attack narrative,
+    # detection results, retest results, document control ...): its body
+    # holds what the PDF prints, as Word tables, figures and text.
+    _tag(doc, "{%p elif s.kind == 'BLOCK' %}")
+    _tag(doc, '{%p if s.title %}')
+    _p(doc, '{% if s.heading_mark %}{{ s.heading_mark }} {% endif %}{{ s.title }}', 'Heading 1')
+    _tag(doc, '{%p endif %}')
+    _tag(doc, '{{p s.body }}')
     _tag(doc, '{%p endif %}')
     _tag(doc, '{%p endfor %}')
 

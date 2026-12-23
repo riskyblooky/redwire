@@ -85,14 +85,42 @@ class RichField:
         return self.text
 
 
+class BlockBody:
+    """A block's content (``sections[].body``): ``{{p s.body }}`` renders it
+    as Word content (tables, figures, text: ``word/blocks_docx.py``). It has
+    no attribute a template can read, and is falsy when empty."""
+
+    PUBLIC = frozenset()
+    __slots__ = ('_parts', '_tones', '_converter', '_xml')
+
+    def __init__(self, parts, tones, converter):
+        self._parts, self._tones, self._converter = parts, tones, converter
+        self._xml = None
+
+    def __bool__(self):
+        return bool(self._parts)
+
+    def __html__(self):
+        if not self:
+            return ''
+        if self._xml is None:
+            self._xml = self._converter.parts_to_xml(self._parts, self._tones)
+        return self._xml
+
+    def __str__(self):
+        return ''
+
+
 def _materialize(value, tpl, converter, images: dict, box: tuple[int, int]):
     from docxtpl import InlineImage
     from utils.reports.word.markdown_docx import image_size
-    from utils.reports.word.variables import IMAGE, RICH
+    from utils.reports.word.variables import BLOCK, IMAGE, RICH
 
     if isinstance(value, dict):
         if RICH in value:
             return RichField(value.get('key', ''), value.get('label', ''), value.get('text', ''), converter)
+        if BLOCK in value:
+            return BlockBody(list(value.get('parts') or []), dict(value.get('tones') or {}), converter)
         if IMAGE in value:
             blob = images.get(value[IMAGE])
             sized = image_size(blob, box[0], box[1]) if blob else None
@@ -166,6 +194,8 @@ def _make_env(tpl, box):
         def is_safe_attribute(self, obj, attr, value):
             if isinstance(obj, RichField):
                 return attr in RichField.PUBLIC
+            if isinstance(obj, BlockBody):
+                return False
             if isinstance(obj, InlineImage):
                 return False
             return super().is_safe_attribute(obj, attr, value)

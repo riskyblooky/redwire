@@ -18,6 +18,7 @@ logger = logging.getLogger(__name__)
 
 _IMAGE_MIME_RE = re.compile(r'^image/(?:png|jpe?g|gif|webp|bmp)$', re.I)
 _HEX_COLOR_RE = re.compile(r'^#[0-9a-fA-F]{3,8}$')
+_SVG_FONT = re.compile(r'font-family="[^"<>]*"')
 
 # Evidence embedded into one HTML file, in bytes. Images past the budget are
 # listed by name instead of embedded (the ZIP export has the same policy knob).
@@ -370,7 +371,30 @@ class HTMLReportGenerator:
         # section is its own page, in layout order.
         toc, pages, summary = [], [], None
         seen = set()
-        for s in doc.sections:
+        # Blocks the viewer prints from the PDF's view model (key facts,
+        # detection results, document control ...): each a page of parts,
+        # in layout order (utils/reports/portable.py).
+        from utils.reports import blocks as blocks_registry, portable
+        bodies = portable.layout_bodies(doc, self.theme, fmt='html', chain_edges=self.chain_edges,
+                                        chain_vault_items=self.chain_vault_items,
+                                        finding_statuses=self.finding_statuses, layout_name=self.layout_name or '')
+        for entry in doc.layout_entries():
+            if entry[0] == 'block':
+                _kind, i, b = entry
+                body = bodies.get(i)
+                if body is None:
+                    continue
+                title = b.title or getattr(blocks_registry.get(b.kind), 'label', '') or 'Section'
+                if b.kind == 'attack_narrative' and b.options.get('mode') == 'both':
+                    title += ': timeline'     # the viewer's own graph view is the other half
+                page = {'title': title, **_mk(b.heading_mark),
+                        'kind': b.kind, 'parts': self._html_parts(body['parts'])}
+                if body['level']:
+                    page['lv'] = body['level']
+                pages.append(page)
+                toc.append({'view': f'page-{len(pages) - 1}', 'title': page['title']})
+                continue
+            s = entry[1]
             if s.kind == 'TEXT':
                 if not (s.content or '').strip():
                     continue
@@ -427,7 +451,10 @@ class HTMLReportGenerator:
                     if (c := _color(self._theme_set(_SEV_THEME_KEY[k.upper()])))},
             'logo': _logo_data_uri(self._theme_set('logo_base64')),
             # Present in the layout and not switched off in the theme.
-            'graph': _t(self.theme, 'show_attack_graph') is not False and doc.shows('attack_narrative'),
+            # (a narrative block that prints only its timeline asks for no graph)
+            'graph': _t(self.theme, 'show_attack_graph') is not False and any(
+                b.kind == 'attack_narrative' and b.options.get('mode', 'graph') != 'timeline' for b in doc.blocks)
+            if doc.blocks else _t(self.theme, 'show_attack_graph') is not False and doc.shows('attack_narrative'),
             'overview': _t(self.theme, 'show_risk_overview') is not False and doc.shows('risk_overview'),
             'sevbar': _t(self.theme, 'show_finding_severity_bar') is not False,
             # The attack narrative block's "Unlinked findings" (group / show / hide).
@@ -469,6 +496,51 @@ class HTMLReportGenerator:
                 {'id': v['id'], 'label': v['label'], 'itype': v['itype']} for v in cv_nodes
             ]
         return data
+
+    def _html_parts(self, parts: list) -> list:
+        """A block's parts (``portable.py``) as the viewer's ``partsHTML``
+        takes them: markdown rendered and sanitised here (``_md``), each
+        figure as an SVG data: URI (an image: nothing in it can run), marks
+        as ``{mark, mc}``. Every other value is text the viewer escapes."""
+        def mk(m):
+            return {'mark': m['token'], 'mc': _color(m.get('color'))} if m and m.get('token') else {}
+
+        def cell(c):
+            if c is None:
+                return None
+            out = {k: v for k, v in c.items() if k not in ('mark', 'md')}
+            out.update(mk(c.get('mark')))
+            if c.get('md'):
+                out['html'] = self._md(c['md'])
+            return out
+
+        out = []
+        for p in parts:
+            t = p.get('t')
+            if t == 'md':
+                html = self._md(p.get('md'))
+                if html:
+                    out.append({'t': 'md', 'html': html})
+            elif t == 'figure':
+                svg = str(p.get('svg') or '')
+                if svg:
+                    # Shown as an image, the SVG can't reach the report's
+                    # fonts: fall back to the reader's sans-serif (text was
+                    # measured with the theme's, about as wide or wider).
+                    svg = _SVG_FONT.sub(lambda m: m.group(0)[:-1] + ', Arial, Helvetica, sans-serif"', svg, count=1)
+                    out.append({'t': 'figure', 'alt': p.get('alt') or '', 'caption': p.get('caption') or '',
+                                'src': 'data:image/svg+xml;base64,' + base64.b64encode(svg.encode('utf-8')).decode('ascii'),
+                                **mk(p.get('mark'))})
+            elif t == 'table':
+                rows = [r if 'group' in r else {'cells': [cell(c) for c in r['cells']]} for r in p.get('rows') or []]
+                out.append({**{k: v for k, v in p.items() if k not in ('mark', 'rows')}, 'rows': rows,
+                            **mk(p.get('mark'))})
+            elif t == 'heatmap':
+                out.append({**{k: v for k, v in p.items() if k not in ('mark', 'rows')},
+                            'rows': [[cell(c) for c in row] for row in p.get('rows') or []], **mk(p.get('mark'))})
+            else:
+                out.append({**{k: v for k, v in p.items() if k != 'mark'}, **mk(p.get('mark'))})
+        return out
 
     def _manifest(self, data, payload_json, viewer):
         """What the file says about itself: build facts, the SHA-256 of the

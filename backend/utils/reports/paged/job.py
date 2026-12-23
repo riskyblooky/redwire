@@ -131,10 +131,13 @@ _FALLBACK_TITLE = {'text': 'Text', 'findings_summary': 'Findings', 'finding_deta
                    'test_cases': 'Testcases', 'cleanup': 'Cleanup Artifacts'}
 
 
-def block_jobs(doc: ReportDocument, ctx: dict, limit: Optional[int] = None) -> tuple[list, dict]:
+def block_jobs(doc: ReportDocument, ctx: dict, limit: Optional[int] = None,
+               prepare_only: Optional[set] = None) -> tuple[list, dict]:
     """The layout's blocks as plain dicts for the render process, and
     each finding's anchor (the first finding details block that prints it),
-    so a summary earlier in the document can link forward."""
+    so a summary earlier in the document can link forward. ``prepare_only``:
+    the block indexes (into ``doc.blocks``) whose data is worked out; the
+    others get none (the HTML and Word reports build only some blocks)."""
     from utils.reports import blocks as _blocks
     from utils.reports.blocks.filters import admits
     from utils.reports.word.context import _mark_color
@@ -144,7 +147,7 @@ def block_jobs(doc: ReportDocument, ctx: dict, limit: Optional[int] = None) -> t
         if block is None:
             continue
         try:
-            data = block.prepare(doc, item.spec)
+            data = block.prepare(doc, item.spec) if prepare_only is None or i - 1 in prepare_only else {}
         except Exception:
             logger.warning('paged report: block %s could not prepare its data', item.kind, exc_info=True)
             data = {}
@@ -180,9 +183,12 @@ def _findings_with_evidence_shown(doc: ReportDocument, limit) -> list:
     return [f for f in doc.findings if f.id in keep]
 
 
-def build_job(gen, directory: str) -> dict:
+def build_job(gen, directory: Optional[str], prepare_only: Optional[set] = None) -> dict:
     """The render job for ``gen`` (a ``PagedReportGenerator``), staging its
-    images into ``directory`` (the job's private temp dir)."""
+    images into ``directory`` (the job's private temp dir). With no
+    ``directory`` nothing is fetched or staged: the job's data only, for the
+    HTML and Word reports, which build some blocks' view models from it
+    (``utils/reports/portable.py``; ``prepare_only``: see ``block_jobs``)."""
     from utils.reports.word.context import markdown_image_ids, serialize_report
     from utils.timeutil import utcnow
     from version import VERSION
@@ -217,16 +223,19 @@ def build_job(gen, directory: str) -> dict:
             # author gave none (view._Rich).
             if info.get('filename'):
                 md_names[key] = str(info['filename'])[:255]
-    staged, missing = _assets.stage(gen.storage, ev_items + md_items, directory)
+    if directory is None:
+        staged, missing = {}, []
+    else:
+        staged, missing = _assets.stage(gen.storage, ev_items + md_items, directory)
 
     show_cover = bool(_t(theme, 'show_cover_page'))
     # The logo prints on the cover and in the running header.
-    logo = _assets.stage_logo(_t(theme, 'logo_base64'), directory)
+    logo = _assets.stage_logo(_t(theme, 'logo_base64'), directory) if directory is not None else None
     if logo:
         staged['logo'] = logo
     # Cover style (theme v2, section 8.1); the picture only for 'image'.
     cover_style = cover_style_of(theme)
-    if show_cover and cover_style == 'image':
+    if show_cover and cover_style == 'image' and directory is not None:
         import os as _os
         sub = _os.path.join(directory, 'cover')
         _os.makedirs(sub, mode=0o700, exist_ok=True)
@@ -285,7 +294,7 @@ def build_job(gen, directory: str) -> dict:
         """A theme switch that is on unless explicitly off."""
         return _t(theme, key) is not False
 
-    blocks, anchors = block_jobs(doc, ctx, limit=getattr(gen, 'limit_items', None))
+    blocks, anchors = block_jobs(doc, ctx, limit=getattr(gen, 'limit_items', None), prepare_only=prepare_only)
 
     paged = {
         'lang': 'en',

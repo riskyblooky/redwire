@@ -18,7 +18,7 @@ from typing import Optional
 
 from utils.reports.common import _SEV_COLORS, _SEV_THEME_KEY, _t
 from utils.reports.content import SEVERITY_ORDER, ReportDocument
-from utils.reports.word.variables import image_ref, rich
+from utils.reports.word.variables import block_body, image_ref, rich
 
 # Characters XML 1.0 can't carry; a stray one in a finding would make the
 # whole document unreadable to Word.
@@ -162,13 +162,34 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'mark': clean(c.mark.token), 'mark_color': _mark_color(c.mark), 'mark_level': clean(c.mark.level),
         })
 
-    sections = [{
-        'kind': s.kind, 'title': clean(s.title),
-        'content': rich('content', clean(s.title), clean(s.content) if s.kind == 'TEXT' else ''),
-        'mark': clean(s.mark.token), 'mark_color': _mark_color(s.mark),
-        'heading_mark': clean(s.heading_mark.token), 'heading_mark_color': _mark_color(s.heading_mark),
-        'page_break_before': bool(s.page_break_before),
-    } for s in doc.sections]
+    # The layout in order: the four old kinds, and BLOCK for every other
+    # block Word prints (its body is filled in by the generator from the
+    # block's view model: word/generator.py, utils/reports/portable.py).
+    from utils.reports.blocks.base import DOCX
+    from utils.reports.portable import body_title, prints_as_body
+    sections = []
+    for entry in doc.layout_entries():
+        if entry[0] == 'block':
+            b = entry[2]
+            if not prints_as_body(b, DOCX):
+                continue
+            sections.append({
+                'kind': 'BLOCK', 'block': b.kind, 'title': clean(body_title(b)),
+                'content': rich('content', clean(b.title), ''), 'body': block_body([]),
+                'mark': clean(b.mark.token), 'mark_color': _mark_color(b.mark),
+                'heading_mark': clean(b.heading_mark.token), 'heading_mark_color': _mark_color(b.heading_mark),
+                'page_break_before': bool(b.page_break_before),
+            })
+            continue
+        s = entry[1]
+        sections.append({
+            'kind': s.kind, 'block': '', 'title': clean(s.title),
+            'content': rich('content', clean(s.title), clean(s.content) if s.kind == 'TEXT' else ''),
+            'body': block_body([]),
+            'mark': clean(s.mark.token), 'mark_color': _mark_color(s.mark),
+            'heading_mark': clean(s.heading_mark.token), 'heading_mark_color': _mark_color(s.heading_mark),
+            'page_break_before': bool(s.page_break_before),
+        })
 
     # Counts over what this report contains: its findings, or, in a layout
     # with no finding block (count-only), every finding picked for the
@@ -281,14 +302,22 @@ _MD_IMAGE_RE = re.compile(r'/markdown-images/([0-9A-Za-z-]{8,64})')
 
 
 def markdown_image_ids(ctx) -> set[str]:
-    """Ids of every app-hosted markdown image a context's rich fields use."""
-    from utils.reports.word.variables import RICH
+    """Ids of every app-hosted markdown image a context's rich fields (and
+    the markdown in block bodies) use."""
+    from utils.reports.word.variables import BLOCK, RICH
     found: set[str] = set()
 
     def walk(v):
         if isinstance(v, dict):
             if RICH in v:
                 found.update(_MD_IMAGE_RE.findall(v.get('text') or ''))
+                return
+            if BLOCK in v:
+                for part in v.get('parts') or []:
+                    found.update(_MD_IMAGE_RE.findall(part.get('md') or ''))
+                    for row in part.get('rows') or []:
+                        for c in (row.get('cells') or []) if isinstance(row, dict) else []:
+                            found.update(_MD_IMAGE_RE.findall((c or {}).get('md') or ''))
                 return
             for x in v.values():
                 walk(x)

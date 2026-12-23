@@ -197,6 +197,27 @@ def template_has_marking_fields(data: bytes) -> bool:
         return True  # not ours to judge here; the render reports it
 
 
+_BODY_FIELD = re.compile(rb'\.body\b')
+
+
+def template_prints_block_bodies(data: bytes) -> bool:
+    """Whether a .docx template prints the layout's other blocks (a
+    ``sections[].body`` field, as the starter does: key facts, detection
+    results, document control ...). The built-in starter when ``data`` is
+    empty. Blocking: call from a worker thread."""
+    if not data:
+        from utils.reports.word.generator import starter_template_bytes
+        data = starter_template_bytes()
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(data))
+        for n in zf.namelist():
+            if n == 'word/document.xml' and _BODY_FIELD.search(_TAG.sub(b'', zf.read(n))):
+                return True
+        return False
+    except (zipfile.BadZipFile, ValueError, OSError, KeyError, RuntimeError):
+        return True  # not ours to judge here; the render reports it
+
+
 def sample_images() -> dict:
     """The images the sample context refers to: one small PNG."""
     from PIL import Image

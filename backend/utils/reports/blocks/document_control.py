@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'document_control'
 label = 'Document control'
 description = 'Reference, version and date of this document, and the history of issued versions.'
 needs = ('reports',)
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'document_control'
 
 

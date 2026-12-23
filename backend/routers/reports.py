@@ -914,6 +914,22 @@ async def _do_generate_report(
                 report_warnings.insert(0,
                     f"{which} prints no classification markings (no marking.* or .mark field), so this "
                     "report is unmarked although a marking profile applies.")
+        # The layout has blocks Word prints as a section body (key facts,
+        # detection results ...) but the template prints no body: say which
+        # are left out (the starter prints them).
+        from utils.reports import blocks as _blocks
+        from utils.reports.portable import TEMPLATE_KINDS
+        body_blocks = [sp for sp in _blocks.specs(sections)
+                       if sp.kind not in TEMPLATE_KINDS and "docx" in _blocks.get(sp.kind).formats_of(sp.options)]
+        if body_blocks:
+            from utils.reports.word.validate import template_prints_block_bodies
+            if not await asyncio.to_thread(template_prints_block_bodies, template_bytes):
+                which = f"The Word template '{tpl_row.name}'" if tpl_row else "The Word template"
+                names = ", ".join(sp.title or _blocks.get(sp.kind).label for sp in body_blocks[:6])
+                report_warnings.append(
+                    f"{which} prints no block bodies (sections[].body), so these blocks are left out: {names}"
+                    f"{' …' if len(body_blocks) > 6 else ''}. Add {{{{p s.body }}}} for BLOCK sections, "
+                    "as the starter template does.")
         client_row = None
         if engagement.client_id:
             client_row = (await db.execute(select(Client).where(Client.id == engagement.client_id))).scalar_one_or_none()
@@ -922,7 +938,7 @@ async def _do_generate_report(
             markdown_image_map=markdown_image_map, marking_profile=marking_profile,
             finding_custom_fields=finding_custom_fields, finding_statuses=statuses, detection_results=detection,
             layout_name=getattr(layout, "name", None), client=client_row, template_bytes=template_bytes,
-            block_inputs=block_inputs)
+            block_inputs=block_inputs, chain_edges=chain_edges, chain_vault_items=chain_vault_items)
         generator.draft = config.draft
         generator.doc.use_report_identity(config.reference, config.version)
         try:

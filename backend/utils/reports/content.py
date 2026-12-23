@@ -615,6 +615,33 @@ class ReportDocument:
                 best, best_rank = m, r
         return best
 
+    def layout_entries(self) -> list[tuple]:
+        """The layout in order as the HTML and Word reports walk it:
+        ``('section', SectionBlock)`` for the four old kinds (a findings
+        summary and finding details make one FINDINGS section, at the first
+        of them) and ``('block', index, BlockItem)`` for every other block
+        (``index`` into ``blocks``). A document built without blocks gives
+        its sections only."""
+        if not self.blocks:
+            return [('section', s) for s in self.sections]
+        sections = iter(self.sections)
+        out: list = []
+        findings_seen = False
+        for i, b in enumerate(self.blocks):
+            legacy_kind = _LEGACY_KIND.get(b.kind)
+            if legacy_kind is None:
+                out.append(('block', i, b))
+                continue
+            if legacy_kind == 'FINDINGS':
+                if findings_seen:
+                    continue
+                findings_seen = True
+            s = next(sections, None)
+            if s is not None:
+                out.append(('section', s))
+        out.extend(('section', s) for s in sections)
+        return out
+
     def includes(self, kind: str) -> bool:
         """Whether the layout has a section of this kind (TEXT, FINDINGS,
         TESTCASES, CLEANUP_ARTIFACTS)."""

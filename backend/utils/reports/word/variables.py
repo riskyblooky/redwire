@@ -21,7 +21,10 @@ Each entry is ``(path, type, description, example)``. A path is dotted; a
             whether it has any;
 - ``list[rich]``  a list of rich fields;
 - ``image`` an inline image (``{{ e.image }}`` inside a paragraph), or
-            None when there is none.
+            None when there is none;
+- ``block`` a block's content (tables, figures, text) rendered as real Word
+            content with ``{{p x }}`` on a paragraph of its own, as ``rich``;
+            ``{% if x %}`` tests whether it has any.
 """
 
 from __future__ import annotations
@@ -34,12 +37,20 @@ from typing import Any
 # process; the serializer and the sample builder only ever produce dicts.
 RICH = "$rich"
 IMAGE = "$image"
+BLOCK = "$block"
 SAMPLE_IMAGE_KEY = "__sample__"
 
 
 def rich(key: str, label: str, text: str) -> dict:
     """A rich (markdown) field in the plain context."""
     return {RICH: True, "key": key, "label": label, "text": text or ""}
+
+
+def block_body(parts: list, tones: dict | None = None) -> dict:
+    """A block's content in the plain context: its parts
+    (``utils/reports/portable.py``) and the colours its tones print in
+    (hex without '#')."""
+    return {BLOCK: True, "parts": list(parts or []), "tones": dict(tones or {})}
 
 
 def image_ref(key: str | None):
@@ -100,7 +111,11 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
 
     # ── layout sections ─────────────────────────────────────────────────────
     ("sections", "list", "The report layout's sections, in layout order.", None),
-    ("sections[].kind", "text", "TEXT, FINDINGS, TESTCASES or CLEANUP_ARTIFACTS.", "TEXT"),
+    ("sections[].kind", "text", "TEXT, FINDINGS, TESTCASES, CLEANUP_ARTIFACTS, or BLOCK for any other block "
+     "(key facts, risk overview, detection results, document control ...: print its body).", "TEXT"),
+    ("sections[].block", "text", "BLOCK sections: the block type (key_facts, risk_overview, attack_narrative, "
+     "fix_priorities, detection_results, attack_coverage, retest_results, scope_assets, severity_definitions, team, "
+     "document_control); '' for the others.", ""),
     ("sections[].title", "text", "Section title.", "Executive Summary"),
     ("sections[].content", "rich", "Section body (TEXT sections; empty for the others).", "Overall the estate is **well defended**."),
     ("sections[].mark", "text", "Portion mark of the section content ('' when none).", "(U)"),
@@ -108,6 +123,12 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("sections[].heading_mark", "text", "Mark for the section heading ('' when none).", "(U)"),
     ("sections[].heading_mark_color", "text", "Colour of the heading mark's level, hex without '#' ('' when none).", "007A33"),
     ("sections[].page_break_before", "bool", "The layout asks for a page break before this section.", False),
+    ("sections[].body", "block", "BLOCK sections: the block's content as the PDF prints it (figures, tables, charts), "
+     "rendered with {{p s.body }}; empty for the others. The title is '' when the block's heading is switched off.",
+     [{"t": "p", "text": "4 of 9 assessed test cases were detected.", "s": "lead"},
+      {"t": "table", "cols": [{"label": "Test case"}, {"label": "Result"}],
+       "rows": [{"cells": [{"text": "Phishing payload", "code": "1.1"},
+                           {"text": "Not detected", "tone": "out-missed"}]}], "mark": None}]),
 
     # ── findings ────────────────────────────────────────────────────────────
     ("findings", "list", "Findings, most severe first, then highest score, then oldest (the same order every time). Empty when the layout has no Findings section.", None),
@@ -268,7 +289,7 @@ def _snippet(path: str, typ: str) -> str:
     if typ in ("list", "list[rich]"):
         item = var.get(parts[-1], "x") if typ == "list" else "fld"
         return f"{{%p for {item} in {expr} %}}"
-    if typ == "rich":
+    if typ in ("rich", "block"):
         return f"{{{{p {expr} }}}}"
     if typ == "bool":
         return f"{{% if {expr} %}}"
@@ -281,7 +302,8 @@ def reference() -> list[dict]:
     """The variable reference, for the API and the Templates page."""
     out = []
     for path, typ, desc, example in VARIABLES:
-        ex = [f.get("text") for f in example] if typ == "list[rich]" else example
+        ex = ([f.get("text") for f in example] if typ == "list[rich]"
+              else None if typ == "block" else example)
         out.append({"path": path, "type": typ, "description": desc, "example": ex,
                     "snippet": _snippet(path, typ)})
     for sig, desc, snippet in HELPERS:
@@ -318,6 +340,8 @@ def sample_context() -> dict:
             continue
         if typ == "rich":
             value = rich(segs[-1], label, example)
+        elif typ == "block":
+            value = block_body(copy.deepcopy(example), {"out-missed": "DC2626"})
         elif typ == "image":
             value = image_ref(SAMPLE_IMAGE_KEY)
         else:
@@ -330,14 +354,14 @@ def leaf_paths(ctx, prefix: str = "") -> set[str]:
     """The documented-style paths a plain context actually has (lists are
     walked through their first element; rich and image markers are leaves)."""
     out: set[str] = set()
-    if isinstance(ctx, dict) and RICH not in ctx and IMAGE not in ctx:
+    if isinstance(ctx, dict) and RICH not in ctx and IMAGE not in ctx and BLOCK not in ctx:
         for k, v in ctx.items():
             p = f"{prefix}.{k}" if prefix else k
             if isinstance(v, list) and (not v or isinstance(v[0], dict)) and not (v and RICH in v[0]):
                 out.add(p)
                 for item in v[:1]:
                     out |= leaf_paths(item, p + "[]")
-            elif isinstance(v, dict) and RICH not in v and IMAGE not in v and _is_struct(p):
+            elif isinstance(v, dict) and RICH not in v and IMAGE not in v and BLOCK not in v and _is_struct(p):
                 out |= leaf_paths(v, p)
             else:
                 out.add(p)

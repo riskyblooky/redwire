@@ -603,8 +603,9 @@ and what the defenders saw:
   its ATT&CK techniques, the findings it led to (linked test case findings and
   chain links) and the test cases it led on to. Test cases with a result but
   no recorded run time come last, under *Time not recorded*; turn on *Test
-  cases not run yet* to list those too. Only the PDF prints the timeline;
-  the HTML report prints the graph and the pre-flight check says so.
+  cases not run yet* to list those too. The PDF and Word print the graph
+  and the timeline; the HTML report prints the timeline as a page of its own
+  and keeps its interactive attack graph for the graph.
 
   **Graph** picks what the PDF graph shows. **Attack path** (the default)
   draws only the path the attack took: the attack chain (Links & chains), and
@@ -661,7 +662,7 @@ and what the defenders saw:
   with no finding on it (only test steps and credentials) can't be broken by
   a fix, and the headline says so. Findings with an excluded status don't
   count as a fix. With no attack chain it prints "No attack paths recorded";
-  *Hide when empty* leaves it out instead. New PDF only.
+  *Hide when empty* leaves it out instead.
 - **Detection results.** The test cases grouped by detection result (your own
   results, labels and order from Administration), with a headline such as
   "4 of 9 assessed test cases were detected, 2 partially and 3 not at all", a
@@ -717,13 +718,16 @@ its label and reference, and the first 16 characters of the SHA-256 of the
 issued file, so a reader can check their copy is the one issued (*File hash*
 turns it off).
 
-**Formats.** Some blocks print only in some formats: key facts, scope and
-assets, severity definitions, team, document control, detection results,
-ATT&CK coverage, retest results and fixes that break the attack paths only
-in the PDF; the risk overview and
-the attack narrative not in Word or Markdown (and its timeline only in the
-PDF); the contents not in Markdown. When you pick a format in the generator, the blocks
-it leaves out are listed under it (click one to open it); nothing is dropped
+**Formats.** Every block prints in the PDF, Word and the HTML report, with
+the same content, disclosure rule and classification marks as the PDF (the
+look follows each format). Markdown prints the cover, text, findings, test
+cases and cleanup blocks only. In Word, figures (the attack path, the fixes'
+attack graph, the risk overview's charts) are pictures with alt text, and
+tables are Word tables; *Landscape* and *Numbered* apply to the PDF only. In
+the HTML report each of these blocks is a page of its own in the contents;
+the risk overview and the attack graph are the viewer's own interactive
+overview and graph. When you pick a format in the generator, the blocks it
+leaves out are listed under it (click one to open it); nothing is dropped
 silently.
 
 **The layout decides what the client gets.** Findings, test cases and cleanup
@@ -1208,8 +1212,11 @@ headers, footers, logos, page layout and styles all come from the template.
 **Getting started:** on **Templates → Word Templates**, click **Starter
 template** to download a working example (cover, table of contents,
 classification header, then the layout's sections in the layout's order: text
-sections, a severity summary with the findings and their evidence, and the test
-case and cleanup tables). Change it in Word, then **Upload Template**.
+sections, a severity summary with the findings and their evidence, the test
+case and cleanup tables, and every other block of the layout). Change it in
+Word, then **Upload Template**. A template you made from an older starter
+doesn't print key facts, the attack narrative and the other blocks: add the
+`BLOCK` branch (below) or download the starter again.
 Every upload is checked and test-rendered with sample data: a template whose
 tags don't parse is refused with the line it failed on; one that parses but
 trips on the sample data (a misspelt variable, say) is kept with a **Warnings**
@@ -1250,10 +1257,18 @@ test case templates (see *Variables in templates* under Templates).
   and the rich fields `description`, `scope`, `objectives`. `client.name`,
   `client.contact_name`.
 - `sections` — the report layout's sections in order: `kind` (`TEXT`,
-  `FINDINGS`, `TESTCASES`, `CLEANUP_ARTIFACTS`), `title`, `content` (rich),
+  `FINDINGS`, `TESTCASES`, `CLEANUP_ARTIFACTS`, `BLOCK`), `title`, `content` (rich),
   `mark`, `heading_mark`, `page_break_before`. Loop over them with
   `{%p for s in sections %}` and `{%p if s.kind == 'TEXT' %}` … `{%p elif
   s.kind == 'FINDINGS' %}` … to follow the layout's order, as the starter does.
+  Every other block (key facts, risk overview, attack narrative, fixes,
+  detection results, ATT&CK coverage, retest results, scope, severity
+  definitions, team, document control) is a `BLOCK` section: `s.block` is its
+  kind (`key_facts`…), `s.title` its heading (empty when the block's heading
+  is off), and `{{p s.body }}`, on a paragraph of its own, prints the whole
+  block as the PDF does: its tables, figures (pictures with alt text) and
+  marks. A template without `s.body` leaves those blocks out, and generating
+  the report warns you. The cover and contents are the template's own.
 - `findings` — most severe first, then highest score, then oldest: `ref` (F01),
   `title`, `severity`, `severity_label`, `severity_color`, `status_label` (as
   the client reads it: *Open* while in work), `internal_status_label` (*Draft*…),

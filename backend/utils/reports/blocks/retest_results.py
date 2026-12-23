@@ -44,14 +44,14 @@ from typing import Optional
 
 from pydantic import Field
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'retest_results'
 label = 'Retest results'
 description = ('The findings of an earlier issued report compared with now: fixed, partially fixed, still open, '
                'risk accepted, and the findings new since.')
 needs = ('findings', 'reports')
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'retest_results'
 
 LATEST = 'latest_issued'

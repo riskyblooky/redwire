@@ -63,7 +63,7 @@ async def test_block_catalogue(client, make_user, authenticate_as):
     fd = kinds["finding_details"]
     assert fd["options_schema"]["additionalProperties"] is False
     assert fd["default_options"]["layout"] == "page_each" and fd["needs"] == ["findings", "chain"]
-    assert kinds["team"]["formats"] == ["pdf"]
+    assert kinds["team"]["formats"] == ["pdf", "docx", "html"]
 
 
 async def test_block_catalogue_needs_a_login(client):
@@ -293,16 +293,17 @@ async def test_preflight_counts_by_block_filters_and_notes_skipped_blocks(client
         {"block_type": "finding_details", "title": "F", "options": {"severities": ["CRITICAL", "HIGH"]}},
         {"block_type": "key_facts", "title": "Facts"}])).json()
     r = await client.post("/reports/preflight", json={"engagement_id": eng.id, "layout_id": layout["id"],
-                                                      "report_format": "docx"})
+                                                      "report_format": "markdown"})
     assert r.status_code == 200, r.text
     body = r.json()
     assert (body["included"], body["excluded_by_layout"]) == (2, 1)
     notes = [w for w in body["warnings"] if w["kind"] == "block_unsupported"]
     assert [n["section_id"] for n in notes] == [layout["sections"][1]["id"]]
-    assert "Word" in notes[0]["message"]
-    pdf = (await client.post("/reports/preflight", json={"engagement_id": eng.id, "layout_id": layout["id"],
-                                                         "report_format": "pdf"})).json()
-    assert not [w for w in pdf["warnings"] if w["kind"] == "block_unsupported"]
+    assert "Markdown" in notes[0]["message"]
+    for fmt in ("pdf", "docx", "html"):          # key facts print in each since 2.9
+        other = (await client.post("/reports/preflight", json={"engagement_id": eng.id, "layout_id": layout["id"],
+                                                               "report_format": fmt})).json()
+        assert not [w for w in other["warnings"] if w["kind"] == "block_unsupported"], fmt
 
 
 async def test_markdown_generation_honours_block_filters(client, db_session, make_user, authenticate_as):

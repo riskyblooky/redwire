@@ -516,3 +516,37 @@ table.data tbody tr:hover td, table.data tr:hover td{background:var(--surface-2)
   .draftmark{display:block; position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) rotate(-45deg); z-index:0;
     font:800 120pt/1 var(--font-display); letter-spacing:.08em; color:rgba(100,116,139,.13); pointer-events:none; white-space:nowrap}
 }
+/* ---------- blocks printed from parts (key facts, detection results, ...) ---------- */
+.blk>*:first-child{margin-top:0}
+.blk .bp{margin:.45rem 0 .7rem; font-size:14px; line-height:1.55; max-width:82ch}
+.blk .b-lead{font-weight:600; font-size:15px}
+.blk .b-muted{color:var(--ink-muted); font-size:13px}
+.blk .bcap{margin-top:.4rem}
+.blk .bh{font-family:var(--font-display); font-size:15px; margin:1.2rem 0 .5rem}
+.blk .bmark{min-height:0}
+.blk .btiles{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.blk .btiles .tile{cursor:default}
+.blk .btiles .tile:hover{border-color:var(--border)}
+.blk .btbl{margin:.6rem 0 1rem}
+.blk .btbl td{vertical-align:top}
+.blk .btbl .num{text-align:right}
+.blk .bgrp td{background:var(--surface-2); font-weight:600; font-size:12.5px; padding:7px 14px}
+.blk .bsubi{color:var(--ink-faint); font-weight:400; margin-left:6px}
+.blk .bsub{color:var(--ink-muted); font-size:12.5px; margin-top:3px}
+.blk .bcode{font-size:12.5px}
+.blk .bmute{color:var(--ink-muted)}
+.blk .bmd{font-size:13px; margin-top:4px}
+.blk .tone-good{color:var(--ok); font-weight:600} .blk .tone-bad{color:var(--sev-critical); font-weight:600}
+.blk .tone-warn{color:var(--warn); font-weight:600} .blk .tone-mute,.blk .tone-acc{color:var(--ink-muted); font-weight:600}
+.blk .tone-info{color:var(--sev-low); font-weight:600}
+.blk .bheatmap{min-width:0; table-layout:fixed}
+.blk .bheatmap td{padding:6px; border-bottom:0}
+.blk .bheat{background:color-mix(in srgb,var(--tone) 22%,transparent)!important; border:2px solid var(--surface); border-left:3px solid var(--tone); font-size:12px}
+.blk .bheat .bhn{display:block} .blk .bheat .bho{display:block; color:var(--ink-muted); font-size:11px; font-style:italic}
+.blk .bkey{display:inline-block; width:10px; height:10px; border-radius:3px; background:var(--tone); margin:0 5px 0 10px; vertical-align:-1px}
+.blk .bkey:first-child{margin-left:0}
+.blk .bfig{margin:.8rem 0 1rem; text-align:center}
+.blk .bfig img{max-width:100%; height:auto; background:#fff; border-radius:8px; padding:8px}
+.blk .bfig figcaption{color:var(--ink-muted); font-size:12.5px; margin-top:6px; text-align:left}
+@media print{ .blk .btbl{overflow:visible} .blk .bheat{border-color:#fff} }
+.blk .bkv th{width:30%}

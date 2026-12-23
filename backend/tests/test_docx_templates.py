@@ -350,7 +350,12 @@ def test_starter_validates_and_renders():
     text = "\n".join(p.text for p in d.paragraphs)
     assert "SQL injection" in text and "Weak TLS" in text
     assert "Executive Summary" in text
-    assert len(d.inline_shapes) == 1  # the image evidence
+    # The image evidence, and the figures of the risk overview and attack
+    # graph a layout of old sections implies (each with its alt text).
+    alts = [s._inline.docPr.get("descr") for s in d.inline_shapes]
+    assert len(alts) == 4 and alts.count(None) == 1
+    assert any(a and a.startswith("2 findings") for a in alts)
+    assert any(a and a.startswith("Attack path:") for a in alts)
     table_text = " ".join(c.text for t in d.tables for r in t.rows for c in r.cells)
     assert "Phish" in table_text and "Implant" in table_text and "Critical" in table_text
 
@@ -538,6 +543,42 @@ async def test_unmarked_template_under_a_marking_profile_warns(client, db_sessio
     r = await client.post("/reports/generate", json={**body, "docx_template_id": tid})
     assert r.status_code == 200, r.text
     assert "unmarked" in r.headers["x-report-warning"] and "Plain" in r.headers["x-report-warning"]
+
+
+async def test_template_without_block_bodies_warns(client, db_session, make_user, authenticate_as, mem_storage):
+    """A layout with key facts or team (BLOCK sections) and a template that
+    prints no ``s.body``: the blocks are left out, and the response names
+    them. The starter prints them, with no warning."""
+    from models.report_layout import ReportLayout, ReportSection
+    from tests.factories import _make_engagement, _make_finding
+    admin = await make_user(role="admin")
+    eng = await _make_engagement(db_session, created_by=admin.id)
+    await _make_finding(db_session, eng, title="Kerberoastable service account", severity="HIGH")
+    layout = ReportLayout(id=str(uuid.uuid4()), engagement_id=eng.id, name="L")
+    db_session.add(layout)
+    await db_session.flush()
+    for i, (kind, stype, title) in enumerate([("findings_summary", SectionType.FINDINGS, "Summary"),
+                                              ("key_facts", None, "At a glance"),
+                                              ("severity_definitions", None, "Ratings")]):
+        db_session.add(ReportSection(report_layout_id=layout.id, section_type=stype, block_type=kind,
+                                     title=title, sort_order=i))
+    await db_session.flush()
+    authenticate_as(admin)
+    body = {"engagement_id": eng.id, "layout_id": layout.id, "report_format": "docx", "draft": False}
+    r = await client.post("/reports/generate", json=body)
+    assert r.status_code == 200, r.text
+    assert "block bodies" not in r.headers.get("x-report-warning", "")
+    d = Document(io.BytesIO(r.content))
+    text = " ".join([p.text for p in d.paragraphs] + [c.text for t in d.tables for row in t.rows for c in row.cells])
+    assert "At a glance" in text and "Ratings" in text and "Informational" in text
+
+    tid = (await client.post("/report-docx-templates", data={"name": "Old"},
+                             files=_files(_template("{%p for s in sections %}", "{{ s.title }}",
+                                                    "{%p endfor %}")))).json()["id"]
+    r = await client.post("/reports/generate", json={**body, "docx_template_id": tid})
+    assert r.status_code == 200, r.text
+    warning = r.headers["x-report-warning"]
+    assert "Old" in warning and "At a glance" in warning and "Ratings" in warning and "s.body" in warning
 
 
 async def test_save_docx_report_to_engagement(client, db_session, make_user, authenticate_as, mem_storage):

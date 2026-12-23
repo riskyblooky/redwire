@@ -86,7 +86,7 @@ def test_findings_summary_schema_is_the_designs():
 def test_catalogue_lists_schema_and_defaults():
     cat = {c["kind"]: c for c in blocks.catalogue()}
     assert set(cat) == set(blocks.KINDS)
-    assert cat["key_facts"]["formats"] == ["pdf"]
+    assert cat["key_facts"]["formats"] == ["pdf", "docx", "html"]
     assert cat["text"]["needs"] == []
     assert cat["finding_details"]["default_options"]["layout"] == "page_each"
 
@@ -409,10 +409,9 @@ def test_block_notes_name_the_formats_that_skip_a_block():
     sections = [_blk("text", "Letter"), _blk("key_facts", "At a glance"), _blk("contents", "Contents")]
     every = block_notes(sections)
     assert [n["section_id"] for n in every] == [sections[1].id, sections[2].id]
-    assert "Classic" not in every[0]["message"] and "Word" in every[0]["message"]
+    assert "Classic" not in every[0]["message"] and "Markdown" in every[0]["message"]
     assert block_notes(sections, "pdf") == []
-    word = block_notes(sections, "docx")
-    assert [n["section_id"] for n in word] == [sections[1].id]
+    assert block_notes(sections, "docx") == [] and block_notes(sections, "html") == []
     md = block_notes(sections, "markdown")
     assert [n["section_id"] for n in md] == [sections[1].id, sections[2].id]
     assert block_notes(sections, "xlsx") == [] and block_notes(sections, "json_layout_zip") == []

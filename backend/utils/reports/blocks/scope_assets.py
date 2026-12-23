@@ -7,13 +7,13 @@ from typing import Literal
 
 from pydantic import Field, field_validator
 
-from utils.reports.blocks.base import PDF, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'scope_assets'
 label = 'Scope and assets'
 description = 'The assets in scope: name, type and address, and the findings on each.'
 needs = ('assets',)
-formats = (PDF,)
+formats = (PDF, DOCX, HTML)
 template = 'scope_assets'
 
 Column = Literal['name', 'type', 'identifier', 'findings']

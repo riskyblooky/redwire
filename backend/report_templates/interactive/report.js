@@ -98,6 +98,41 @@ const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelect
 const STATUS_GROUPS=['open','progress','remediated','accepted'];
 const pillClass=g=>STATUS_GROUPS.includes(g)?g:'other';
 
+/* ===== blocks printed from the PDF's view model (key facts, detection results,
+   ATT&CK coverage, retest results, document control ...): a list of parts.
+   Every value is text and goes through esc(); 'html' is markdown sanitised
+   server-side; a figure is an SVG data: URI shown as an image. ===== */
+const TONE={'out-detected':'good','out-partial':'warn','out-missed':'bad','out-not_assessed':'mute',
+ 'tc-pass':'bad','tc-fail':'good','tc-exec':'info','tc-none':'mute',
+ 'ret-fixed':'good','ret-open':'bad','ret-partial':'warn','ret-accepted':'acc','ret-removed':'mute','ret-new':'info'};
+const sevOf=t=>{const k=String(t||'').startsWith('sev-')?t.slice(4):''; return SEV[k]?k:'';};
+const toneVar=t=>{const k=sevOf(t); if(k) return `var(--sev-${k})`;
+ return {good:'var(--ok)',bad:'var(--sev-critical)',warn:'var(--warn)',mute:'var(--ink-muted)',acc:'var(--ink-muted)',info:'var(--sev-low)'}[TONE[t]]||'var(--brand-ink)';};
+function bcell(c,col){ if(!c) return '<td></td>';
+ const k=sevOf(c.tone), cls=[col&&col.num?'num':'', c.muted?'bmute':''].filter(Boolean).join(' ');
+ let main=c.code?`<span class="mono bcode">${esc(c.code)}</span>${c.text?' ':''}`:'';
+ if(c.ref&&FMAP[c.ref]&&c.code) main=`<span class="tc-find" role="button" tabindex="0" style="color:var(--sev-${esc(FMAP[c.ref].sev)})" data-open="${esc(c.ref)}">${esc(c.code)}</span>${c.text?' ':''}`;
+ const text=k?`<span class="chip ${k}">${esc(c.text)}</span>`:(c.tone&&TONE[c.tone]?`<span class="tone-${TONE[c.tone]}">${esc(c.text)}</span>`:esc(c.text));
+ const subs=(c.sub||[]).filter(Boolean).map(x=>`<div class="bsub">${esc(x)}</div>`).join('');
+ return `<td${cls?` class="${cls}"`:''}>${pm(c)}${main}${text}${subs}${c.html?`<div class="md bmd">${c.html}</div>`:''}</td>`; }
+function partsHTML(parts){ return (parts||[]).map(p=>{
+ if(p.t==='p') return `<p class="bp${p.s?' b-'+esc(p.s):''}">${esc(p.text)}</p>`;
+ if(p.t==='h') return `<h3 class="bh">${pm(p)}${p.tone&&TONE[p.tone]?`<span class="tone-${TONE[p.tone]}">${esc(p.text)}</span>`:esc(p.text)}</h3>`;
+ if(p.t==='md') return `<div class="md">${p.html||''}</div>`;
+ if(p.t==='tiles') return `<div class="bmark">${pm(p)}</div><div class="tiles btiles">${(p.items||[]).map(t=>`<div class="tile" style="--sev:${toneVar(t.tone)}"><div class="n tnum">${esc(t.value)}</div><div class="l">${esc(t.label)}</div>${t.note?`<div class="bsub">${esc(t.note)}</div>`:''}</div>`).join('')}</div>`;
+ if(p.t==='kv') return `<div class="tbl-wrap btbl"><table class="data bkv"><tbody>${(p.rows||[]).map((r,i)=>`<tr><th scope="row">${i?'':pm(p)}${esc(r[0])}</th><td>${esc(r[1])}</td></tr>`).join('')}</tbody></table></div>`;
+ if(p.t==='table'){ const cols=p.cols||[];
+   const head=cols.map((c,i)=>`<th scope="col"${c.num?' class="num"':''}>${i?'':pm(p)}${esc(c.label)}</th>`).join('');
+   const body=(p.rows||[]).map(r=>r.group!=null?`<tr class="bgrp"><td colspan="${cols.length}">${esc(r.group)}${r.sub?` <span class="bsubi mono">${esc(r.sub)}</span>`:''}</td></tr>`
+     :`<tr>${(r.cells||[]).map((c,i)=>bcell(c,cols[i])).join('')}</tr>`).join('');
+   return `<div class="tbl-wrap btbl"><table class="data"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>${p.caption?`<p class="bp b-muted bcap">${esc(p.caption)}</p>`:''}`; }
+ if(p.t==='heatmap'){ const cols=p.cols||[];
+   const body=(p.rows||[]).map(r=>`<tr>${r.map(c=>c?`<td class="bheat" style="--tone:${toneVar(c.tone)}">${pm(c)}<span class="mono">${esc(c.id)}</span>${c.name?`<span class="bhn">${esc(c.name)}</span>`:''}<span class="bho">${esc(c.label)}</span></td>`:'<td></td>').join('')}</tr>`).join('');
+   return `<div class="tbl-wrap btbl"><table class="data bheatmap"><thead><tr>${cols.map((c,i)=>`<th scope="col">${i?'':pm(p)}${esc(c)}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div><p class="bp b-muted bcap">${(p.legend||[]).map(([t,l])=>`<span class="bkey" style="--tone:${toneVar(t)}"></span>${esc(l)}`).join(' ')}</p>`; }
+ if(p.t==='figure'&&/^data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+$/.test(p.src||'')) return `<figure class="bfig"><img src="${p.src}" alt="${esc(p.alt)}">${p.caption||p.mark?`<figcaption>${pm(p)}${esc(p.caption)}</figcaption>`:''}</figure>`;
+ return '';
+}).join(''); }
+
 /* ===== which views this report has: the layout's order, with the findings-derived
    views (attack graph, assets, evidence) right after the findings ===== */
 const ALL_EV=FINDINGS.flatMap(f=>(f.ev||[]).map((e,i)=>({e,f,i}))), IMAGES=ALL_EV.filter(x=>x.e.img);
@@ -336,8 +371,8 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
 
  // printed table of contents: the document's sections in order
  $('#printcover').insertAdjacentHTML('beforeend',`<div class="pc-toc"><div class="eyebrow">Contents</div><ol>${VIEWS.filter(v=>!['about','evidence'].includes(v.view)).map(v=>`<li>${esc(v.title)}</li>`).join('')}</ol></div>`);
- // text pages from the layout
- $('#pages').outerHTML=PAGES.map((p,i)=>!p?'':`<section class="view" id="page-${i}" aria-labelledby="h-page-${i}"><div class="eyebrow">Section</div><h2 class="page-h" id="h-page-${i}">${pm(p)}${esc(p.title)}</h2><div class="card pad"><div class="md">${p.html}</div></div></section>`).join('');
+ // text pages and the other blocks from the layout
+ $('#pages').outerHTML=PAGES.map((p,i)=>!p?'':`<section class="view" id="page-${i}" aria-labelledby="h-page-${i}"><div class="eyebrow">Section</div><h2 class="page-h" id="h-page-${i}">${pm(p)}${esc(p.title)}</h2><div class="card pad">${p.parts?`<div class="blk">${partsHTML(p.parts)}</div>`:`<div class="md">${p.html}</div>`}</div></section>`).join('');
  // drop views this report doesn't have; order the rest as the nav (print follows DOM order)
  const main=$('#main');
  $$('.view').forEach(v=>{ if(!HAS.has(v.id)) v.remove(); });
