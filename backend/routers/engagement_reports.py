@@ -161,16 +161,18 @@ async def report_review_state(
     """The report review policy for this engagement's next issue: whether a
     final version can be issued now (and why not), the latest issued draft
     and its tally, and whether the caller can review."""
-    from utils.report_review import can_review, final_gate
+    from utils.report_review import FINALIZE_REASON, can_finalize, can_review, final_gate
     await _engagement_or_404(db, engagement_id)
     await require_engagement_perm(current_user, engagement_id, Permission.EVIDENCE_VIEW, db,
                                   action="view this engagement's reports")
     gate = await final_gate(db, engagement_id)
+    finalize = await can_finalize(current_user, engagement_id, db)
     return ReportReviewState(
         required=gate.required, min_approvals=gate.min_approvals,
         draft_id=gate.draft.id if gate.draft else None, approvals=len(gate.approving),
-        changes_requested=gate.changes_requested, final_allowed=gate.allowed,
-        final_blocked_reason=gate.reason, can_review=await can_review(current_user, engagement_id, db))
+        changes_requested=gate.changes_requested, final_allowed=gate.allowed and finalize,
+        final_blocked_reason=gate.reason if not gate.allowed else (None if finalize else FINALIZE_REASON),
+        can_review=await can_review(current_user, engagement_id, db), can_finalize=finalize)
 
 
 @router.post("/{engagement_id}/reports/upload", status_code=status.HTTP_201_CREATED,
@@ -372,7 +374,8 @@ async def issue_engagement_report(
     ``reference`` / ``version`` (sent) record what it went out as; ``pin``
     (default true) makes it the current report. ``status`` says what this
     version is, DRAFT or FINAL (unset: what the file is; a watermarked file
-    can't go out as final, nor a generated final copy as a draft). When
+    can't go out as final, nor a generated final copy as a draft). FINAL
+    needs report_finalize (team leads and admins hold it). When
     report review is required, FINAL is a 409 unless the latest issued
     version is a draft with enough approvals and no reviewer asking for
     changes; a final records the draft it followed and its approvals, and a
@@ -388,6 +391,9 @@ async def issue_engagement_report(
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This report has already been issued")
     watermarked = is_draft(report)
     issue_status = payload.status or (ISSUE_DRAFT if watermarked or payload.issue_draft else ISSUE_FINAL)
+    if issue_status == ISSUE_FINAL:
+        await require_engagement_perm(current_user, engagement_id, Permission.REPORT_FINALIZE, db,
+                                      action="issue a final version of this engagement's reports")
     if issue_status == ISSUE_FINAL and watermarked:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
                             detail="This file was generated as a draft (watermarked): issue it as a draft, or "

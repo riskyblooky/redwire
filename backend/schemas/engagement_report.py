@@ -81,6 +81,8 @@ class ReportReviewState(ResponseModel):
     final_blocked_reason: Optional[str] = None
     # The caller can submit reviews on this engagement (report_generate).
     can_review: bool = False
+    # The caller can issue a final version (report_finalize).
+    can_finalize: bool = False
 
 
 class EngagementReportResponse(ResponseModel, UserRef("generated_by"), UserRef("issued_by")):

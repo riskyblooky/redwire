@@ -516,3 +516,53 @@ async def test_block_inputs_load_status_reviews_and_draft_approvals(db_session, 
     assert extras["reports"][1]["reviews"] == [{"name": "Ann R", "verdict": "Approved", "date": "December 3, 2026"}]
     assert [x["name"] for x in extras["reports"][2]["reviews"]] == ["Bob R"]
     assert [x["name"] for x in extras["draft_approvals"]] == ["Bob R"]
+
+
+# ── who may issue a final ────────────────────────────────────────────────────
+
+async def test_issuing_a_final_needs_report_finalize(client, db_session, make_user, authenticate_as, mem_storage):
+    """report_finalize gates FINAL (review on or off); a draft needs only
+    report_generate. Team leads and admins hold it through their role; an
+    engagement role holds it once granted."""
+    w = await _world(db_session, make_user)
+    authenticate_as(w.admin)
+    draft = await _save(client, w.eng, w.layout, draft=True, version="0.9")
+    final = await _save(client, w.eng, w.layout, draft=False, version="1.0")
+
+    # A member who can issue reports but not finalise: drafts yes, finals no.
+    authenticate_as(w.ann)
+    st = await _state(client, w.eng)
+    assert st["can_finalize"] is False and st["final_allowed"] is False
+    assert "report_finalize" in st["final_blocked_reason"]
+    r = await _issue(client, w.eng, final, status="FINAL")
+    assert r.status_code == 403 and "report_finalize" in r.text
+    assert (await _report(db_session, final)).issued_at is None
+    assert (await _issue(client, w.eng, draft, status="DRAFT")).status_code == 200
+
+    # A team lead has it through their role, with no grant.
+    lead = await make_user(role="team_lead")
+    authenticate_as(lead)
+    st = await _state(client, w.eng)
+    assert st["can_finalize"] is True and st["final_allowed"] is True
+
+    # Granted to an engagement role: its members can issue the final.
+    finalizer = await _make_engagement_role(db_session, [
+        Permission.REPORT_GENERATE.value, Permission.EVIDENCE_VIEW.value, Permission.REPORT_FINALIZE.value])
+    fin = await make_user(role="operator")
+    await _assign(db_session, fin, SimpleNamespace(id=w.eng), finalizer)
+    authenticate_as(fin)
+    r = await _issue(client, w.eng, final, status="FINAL")
+    assert r.status_code == 200, r.text
+    assert r.json()["report"]["issue_status"] == "FINAL"
+
+
+async def test_preflight_warns_a_final_copy_the_caller_cannot_issue(client, db_session, make_user, authenticate_as,
+                                                                    mem_storage):
+    w = await _world(db_session, make_user)
+    body = {"engagement_id": w.eng, "layout_id": w.layout, "report_format": "pdf", "draft": False}
+    authenticate_as(w.ann)
+    kinds = [x["kind"] for x in (await client.post("/reports/preflight", json=body)).json()["warnings"]]
+    assert "final_blocked" in kinds
+    authenticate_as(w.admin)
+    kinds = [x["kind"] for x in (await client.post("/reports/preflight", json=body)).json()["warnings"]]
+    assert "final_blocked" not in kinds

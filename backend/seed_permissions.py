@@ -168,6 +168,7 @@ async def seed_default_groups_and_roles():
                     Permission.DISCUSSION_DELETE_ANY.value,
                     Permission.REPORT_VIEW.value,
                     Permission.REPORT_GENERATE.value,
+                    Permission.REPORT_FINALIZE.value,
                     Permission.NOTE_VIEW.value,
                     Permission.NOTE_CREATE.value,
                     Permission.NOTE_EDIT.value,
@@ -416,6 +417,14 @@ SEED_REVISIONS: list[dict] = [
             "Team Leads": [Permission.AUTOMATION_DELETE.value, Permission.OVERRIDE_ENGAGEMENT_WORKFLOW.value],
         },
         "roles": {},
+    },
+    {
+        # 2.9: issuing a final report version needs report_finalize. The
+        # Engagement Lead role holds every engagement permission; nobody
+        # else gets it by default (team leads and admins bypass).
+        "revision": 4,
+        "groups": {},
+        "roles": {"Engagement Lead": [Permission.REPORT_FINALIZE.value]},
     },
 ]
 

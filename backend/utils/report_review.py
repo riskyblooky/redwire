@@ -165,6 +165,18 @@ async def can_review(user, engagement_id: str, db: AsyncSession) -> bool:
             and await has_engagement_perm(user, engagement_id, Permission.EVIDENCE_VIEW, db))
 
 
+FINALIZE_REASON = ("Issuing a final version needs the report_finalize permission on this engagement "
+                   "(team leads and admins have it).")
+
+
+async def can_finalize(user, engagement_id: str, db: AsyncSession) -> bool:
+    """Who may issue a final version: ``report_finalize`` (team leads and
+    admins through their role; an admin can grant it to an engagement role)."""
+    from auth.rbac import has_engagement_perm
+    from models.permission import Permission
+    return await has_engagement_perm(user, engagement_id, Permission.REPORT_FINALIZE, db)
+
+
 def review_block_reason(report: EngagementReport, latest: Optional[EngagementReport], user_id: str) -> Optional[str]:
     """Why ``user_id`` can't review ``report`` now (None: they can)."""
     if report.issued_at is None or report.issue_status != ISSUE_DRAFT:

@@ -738,12 +738,12 @@ function IssueReportDialog({ engagementId, report, reviewState, onClose }: {
     const [reference, setReference] = useState('');
     const [version, setVersion] = useState('');
     const [pin, setPin] = useState(true);
-    const choice = report ? issueStatusChoice(report, !!reviewState?.required) : null;
+    const choice = report ? issueStatusChoice(report, !!reviewState?.required || reviewState?.can_finalize === false) : null;
     const [issueStatus, setIssueStatus] = useState<IssueStatus>('FINAL');
     useEffect(() => {
         setLabel(report?.label ?? ''); setReference(report?.reference ?? ''); setVersion(report?.version ?? '');
         setPin(true);
-        if (report) setIssueStatus(issueStatusChoice(report, !!reviewState?.required).initial);
+        if (report) setIssueStatus(issueStatusChoice(report, !!reviewState?.required || reviewState?.can_finalize === false).initial);
         // Re-seed when another report is opened, not when the review state refetches.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [report]);

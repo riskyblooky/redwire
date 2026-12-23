@@ -905,7 +905,10 @@ card, or *Issue…* in a previous report's menu). You can set its label
 **Reference** and **Version** it went out as, and choose **Draft** (for review
 or comment) or **Final** (the document as delivered). The file decides when
 it can: a draft copy (watermarked) can only be issued as a draft and a
-generated final copy only as final; an uploaded report can be either. An
+generated final copy only as final; an uploaded report can be either.
+Issuing **Final** needs the `report_finalize` permission (team leads, admins and
+the *Engagement Lead* role have it; an admin can grant it to other roles); without it the dialog
+starts on Draft and says why Final isn't available. An
 issued report carries an **Issued draft** or **Issued final** badge with who
 issued it and when. Issuing can't be undone.
 

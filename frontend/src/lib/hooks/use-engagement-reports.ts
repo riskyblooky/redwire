@@ -97,6 +97,8 @@ export interface ReportReviewState {
     final_blocked_reason: string | null;
     /** The caller can review this engagement's drafts (report_generate). */
     can_review: boolean;
+    /** The caller can issue a final version (report_finalize). */
+    can_finalize: boolean;
 }
 
 /** POST …/reports/{id}/issue: the issued report and what happened to the numbers. */

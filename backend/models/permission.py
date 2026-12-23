@@ -108,6 +108,9 @@ class Permission(str, enum.Enum):
     # Reports
     REPORT_VIEW = "report_view"
     REPORT_GENERATE = "report_generate"
+    # Issue a report as the final version (team leads and admins hold it
+    # through their role; grant it to an engagement role to widen it).
+    REPORT_FINALIZE = "report_finalize"
     
     # Notes
     NOTE_VIEW = "note_view"
@@ -304,6 +307,7 @@ PERMISSION_CATEGORIES = {
     "Reports & Templates": [
         Permission.REPORT_VIEW,
         Permission.REPORT_GENERATE,
+        Permission.REPORT_FINALIZE,
         Permission.TEMPLATE_VIEW,
         Permission.MANAGE_FINDING_TEMPLATES,
         Permission.MANAGE_TESTCASE_TEMPLATES,
@@ -510,6 +514,7 @@ ENGAGEMENT_PERMISSIONS = [
     Permission.DISCUSSION_DELETE_ANY,
     Permission.REPORT_VIEW,
     Permission.REPORT_GENERATE,
+    Permission.REPORT_FINALIZE,
     Permission.NOTE_VIEW,
     Permission.NOTE_CREATE,
     Permission.NOTE_EDIT,

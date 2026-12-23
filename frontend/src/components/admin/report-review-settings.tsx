@@ -115,13 +115,15 @@ export function ReportReviewSettings() {
                         <p>
                             A final needs a draft with <strong className="text-emerald-400">{clamped}</strong>{' '}
                             {clamped === 1 ? 'approval' : 'approvals'} from someone other than its author. Members
-                            who can issue the engagement&apos;s reports (report_generate) review it, and are
-                            notified when a draft is issued.
+                            who can issue and open the engagement&apos;s reports (report_generate and evidence_view)
+                            review it, and are notified when a draft is issued.
                         </p>
                     ) : (
-                        <p>Report review is <strong>optional</strong>. Anyone who can issue reports can issue a
-                            final directly.</p>
+                        <p>Report review is <strong>optional</strong>: a final can be issued without approvals.</p>
                     )}
+                    <p className="mt-2">Issuing a final version always needs the <strong>report_finalize</strong>{' '}
+                        permission: team leads and admins have it, and you can grant it to any engagement role
+                        under Roles.</p>
                 </div>
                 </>)}
             </CardContent>

@@ -296,12 +296,18 @@ async def report_preflight(
         from utils.engagement_reports import DRAFT_FORMATS
         if body.report_format is None or body.report_format.value in DRAFT_FORMATS:
             from utils.report_review import final_gate
+            from utils.report_review import FINALIZE_REASON, can_finalize
             gate = await final_gate(db, body.engagement_id)
             if not gate.allowed:
                 warnings.append(PreflightWarning(
                     kind="final_blocked",
                     message=f"This final copy can't be issued yet. {gate.reason} "
                             "Generate it as a draft (watermarked) to issue it for review."))
+            elif not await can_finalize(current_user, body.engagement_id, db):
+                warnings.append(PreflightWarning(
+                    kind="final_blocked",
+                    message=f"You can't issue this final copy yourself. {FINALIZE_REASON} "
+                            "Generate it as a draft to issue it, or ask someone who has it."))
     # The PDF engine has a memory ceiling: warn when this report is near it.
     if body.report_format in (None, ReportFormat.PDF):
         from utils.report_preflight import size_warning

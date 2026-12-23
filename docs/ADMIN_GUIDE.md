@@ -942,10 +942,14 @@ the save buttons).
   the engagement's latest issued version must be a draft with the minimum
   number of approvals (default 1) and no reviewer asking for changes before
   a final can be issued. Reviewers are the engagement's members with
-  `report_generate`, never whoever generated or issued the draft, and they
-  are notified when a draft is issued. The gate applies to everyone, team
-  leads and admins included. Off, a final can be issued at any time and
-  drafts can still be reviewed.
+  `report_generate` and `evidence_view`, never whoever generated or issued
+  the draft, and they are notified when a draft is issued. The gate applies
+  to everyone, team leads and admins included. Off, a final can be issued at
+  any time and drafts can still be reviewed. Either way, issuing a final
+  version needs the `report_finalize` engagement permission: team leads and
+  admins hold it through their role, the default *Engagement Lead* role has
+  it, and granting it to (or revoking it from) an engagement role changes
+  who can finalise.
 - **Finding scoring models** — which scoring models are available, the
   default for new findings, and optionally one model locked site-wide
   (engagements can narrow the set unless a model is locked).

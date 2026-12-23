@@ -22,7 +22,7 @@ describe('issueStatusChoice', () => {
 describe('issueBlockedReason', () => {
     const state = (final_allowed: boolean): ReportReviewState => ({
         required: true, min_approvals: 2, draft_id: null, approvals: 0, changes_requested: 0,
-        final_allowed, final_blocked_reason: final_allowed ? null : 'Needs 2 approvals.', can_review: true,
+        final_allowed, final_blocked_reason: final_allowed ? null : 'Needs 2 approvals.', can_review: true, can_finalize: true,
     });
     it('only a final can be blocked', () => {
         expect(issueBlockedReason('DRAFT', state(false))).toBeNull();

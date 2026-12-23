@@ -19,15 +19,16 @@ export interface IssueStatusChoice {
 
 /** A watermarked file can only be a draft; a generated final copy (in a
  *  format that prints the watermark) only final. Anything else can be
- *  either: Draft first when review is required, else Final. */
-export function issueStatusChoice(r: Pick<EngagementReport, 'draft' | 'source' | 'format'>, reviewRequired: boolean): IssueStatusChoice {
+ *  either: Draft first when review is required or the caller can't issue a
+ *  final (`draftFirst`), else Final. */
+export function issueStatusChoice(r: Pick<EngagementReport, 'draft' | 'source' | 'format'>, draftFirst: boolean): IssueStatusChoice {
     if (r.draft) {
         return { allowed: ['DRAFT'], initial: 'DRAFT', lockedReason: 'This file was generated as a draft (watermarked), so it can only be issued as a draft. Generate it with Draft turned off for the final version.' };
     }
     if (r.source === 'GENERATED' && DRAFT_FORMATS.includes(r.format)) {
         return { allowed: ['FINAL'], initial: 'FINAL', lockedReason: 'This file was generated as a final copy (no draft watermark), so it can only be issued as final. Generate it with Draft turned on to issue a draft.' };
     }
-    return { allowed: ['DRAFT', 'FINAL'], initial: reviewRequired ? 'DRAFT' : 'FINAL', lockedReason: null };
+    return { allowed: ['DRAFT', 'FINAL'], initial: draftFirst ? 'DRAFT' : 'FINAL', lockedReason: null };
 }
 
 /** Why the chosen status can't be issued now (null: it can). */
@@ -67,7 +68,7 @@ export function reviewBlockedReason(
 ): string | null {
     if (r.issue_status !== 'DRAFT') return 'Only an issued draft can be reviewed.';
     if (!r.review_open) return 'A newer version has been issued since this draft: its reviews are closed.';
-    if (!canReview) return 'Reviewing needs the report_generate permission on this engagement.';
+    if (!canReview) return 'Reviewing needs the report_generate and evidence_view permissions on this engagement.';
     if (userId && (r.generated_by === userId || r.issued_by === userId)) return 'You generated or issued this draft, so someone else must review it.';
     return null;
 }
