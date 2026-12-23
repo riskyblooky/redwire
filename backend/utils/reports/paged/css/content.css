@@ -2,7 +2,7 @@
    attack graph, test case and cleanup detail entries, figures inside author
    text, marks stamped over images, keep-with-next rules and markdown lists.
    Loaded after blocks.css. Colours come only from --rw-* tokens, except the
-   fixed verdict and entity colours the ReportLab engine also uses. */
+   fixed verdict and entity colours. */
 /* ── keeping things together (docs/report-engine-weasyprint.md section 7) ─
    Headings, labels and strips above an object stay with what follows;
    small boxes never split. Paragraph orphans / widows are in base.css. */
@@ -48,6 +48,12 @@
 .rw-evidence-head { font-size: 7.5pt; font-weight: 700; color: var(--rw-mute); letter-spacing: 0.08em;
   border-top: 0.5pt solid var(--rw-rule); padding-top: 1.5mm; margin: 6mm 0 2mm; }
 .rw-path svg { max-width: 100%; }
+/* Attack path figures (blocks/attack_narrative.py): drawn at their printed
+   size, never shrunk; the figure and its caption stay together. */
+.rw-path-chart { break-inside: avoid; margin: 2mm 0 5mm; }
+.rw-path-chart svg { max-width: none; }
+.rw-doc .rw-path-caption { font-size: 9pt; line-height: 1.35; color: var(--rw-body); margin: 2.5mm 0 0; }
+.rw-doc .rw-path-others { margin-top: 1mm; break-after: auto; }
 
 /* ── test cases and cleanup: detail entries ────────────────────────── */
 .rw-summary-line { color: var(--rw-mute); font-size: 9pt; margin: 0 0 3mm; }
@@ -65,7 +71,7 @@
 .rw-detail .rw-field { padding-left: 3mm; }
 .rw-detail-depth-1 { margin-left: 5mm; } .rw-detail-depth-2 { margin-left: 10mm; }
 .rw-detail-depth-3, .rw-detail-depth-4, .rw-detail-depth-5, .rw-detail-depth-6 { margin-left: 15mm; }
-/* Verdicts (pdf/sections.py colours): an attack that worked is the problem. */
+/* Verdicts: an attack that worked is the problem. */
 .rw-tc-pass { color: #DC2626; } .rw-tc-fail { color: #16A34A; } .rw-tc-exec { color: #2563EB; } .rw-tc-none { color: #64748B; }
 .rw-detail-head.rw-tc { color: inherit; }
 .rw-detail-head.rw-tc-pass { border-left-color: #DC2626; } .rw-detail-head.rw-tc-fail { border-left-color: #16A34A; }

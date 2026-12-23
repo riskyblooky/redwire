@@ -27,17 +27,16 @@ from pydantic import BaseModel, ConfigDict, Field
 
 # Output formats, as pre-flight and the registry name them.
 PDF = 'pdf'                  # the paged engine (WeasyPrint): prints every kind
-PDF_CLASSIC = 'pdf_classic'  # ReportLab, until it is deleted
 DOCX = 'docx'
 HTML = 'html'
 MARKDOWN = 'markdown'
-FORMAT_LABELS = {PDF: 'PDF', PDF_CLASSIC: 'Classic PDF', DOCX: 'Word', HTML: 'HTML', MARKDOWN: 'Markdown'}
+FORMAT_LABELS = {PDF: 'PDF', DOCX: 'Word', HTML: 'HTML', MARKDOWN: 'Markdown'}
 # Formats that lay out a layout's blocks (xlsx and the JSON exports are data,
 # not documents: they take only the disclosure rule from the layout).
-DOCUMENT_FORMATS = (PDF, PDF_CLASSIC, DOCX, HTML, MARKDOWN)
+DOCUMENT_FORMATS = (PDF, DOCX, HTML, MARKDOWN)
 # What the formats built before blocks print: the four old section kinds,
 # plus the parts they always printed in their own fixed place.
-OLD_FORMATS = (PDF_CLASSIC, DOCX, HTML, MARKDOWN)
+OLD_FORMATS = (DOCX, HTML, MARKDOWN)
 
 
 class CommonOptions(BaseModel):

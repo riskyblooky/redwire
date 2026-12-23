@@ -1,5 +1,5 @@
-"""The paged PDF engine prints what the ReportLab engine prints (milestone
-M2 of docs/report-engine-weasyprint.md): one test per parity item, read back
+"""The paged PDF engine prints what the removed ReportLab engine printed
+(milestone M2 of docs/report-engine-weasyprint.md): one test per parity item, read back
 with pypdf text extraction (``report_factories.pdf_pages_text``) or, where
 the item is about layout, from WeasyPrint's own page boxes.
 
@@ -104,19 +104,6 @@ def _golden(scheme, **profile):
     if profile:
         kw["marking_profile"] = SimpleNamespace(**{**vars(kw["marking_profile"]), **profile})
     return kw
-
-
-# ── the engine's test hook ──────────────────────────────────────────────────
-
-def test_paged_generator_takes_the_reportlab_constructor():
-    import inspect
-    from utils.reports import PDFReportGenerator
-    from utils.reports.paged import PagedReportGenerator
-    old = inspect.signature(PDFReportGenerator.__init__).parameters
-    new = inspect.signature(PagedReportGenerator.__init__).parameters
-    assert list(old)[:len(old)] == [p for p in new if p in old]
-    pdf = PagedReportGenerator(**golden_report("unmarked")).generate()
-    assert isinstance(pdf, bytes) and pdf.startswith(b"%PDF")
 
 
 # ── risk overview ───────────────────────────────────────────────────────────

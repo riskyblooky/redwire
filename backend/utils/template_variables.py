@@ -136,13 +136,18 @@ def _norm(inner: str) -> str:
 
 
 def resolve_text(text: Optional[str], values: dict[str, Optional[str]], *, rich: bool,
-                 max_len: Optional[int] = None, names: Optional[frozenset] = None) -> Resolution:
+                 max_len: Optional[int] = None, names: Optional[frozenset] = None,
+                 blank_unresolved: bool = False) -> Resolution:
     """Replace the whitelisted tokens in ``text``.
 
     ``values`` maps a variable name to its value, or None when it has none
     here. ``rich`` escapes values for a markdown field. ``names``: the
     whitelist (default: the template variables, ``NAMES``; report text
-    passes the report-scoped list, ``utils/reports/variables.py``)."""
+    passes the report-scoped list, ``utils/reports/variables.py``).
+    ``blank_unresolved``: a token shaped like a variable name that is
+    unknown or has no value becomes '' instead of staying as typed (a
+    document that goes to a client); anything else in braces (``{{7*7}}``
+    in a write-up) is always kept. Either way it is listed."""
     names = NAMES if names is None else names
     if not text:
         return Resolution(text)
@@ -153,11 +158,11 @@ def resolve_text(text: Optional[str], values: dict[str, Optional[str]], *, rich:
         name = _norm(m.group(1))
         if not _NAME.fullmatch(name) or name not in names:
             unknown.append(name)
-            return m.group(0)
+            return '' if blank_unresolved and _NAME.fullmatch(name) else m.group(0)
         value = values.get(name)
         if value is None:
             unavailable.append(name)
-            return m.group(0)
+            return '' if blank_unresolved else m.group(0)
         if not rich:
             return _plain(value)
         before = text[text.rfind("\n", 0, m.start()) + 1:m.start()]

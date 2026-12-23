@@ -3,8 +3,7 @@
 Reads a MarkingProfile (the ladder + scheme + placement policy) and an
 Engagement (document-wide default + ceiling). Pure logic, no rendering library:
 the report engines own all layout decisions and call in here for
-resolution, roll-up, and mark formatting. (The ReportLab image flowable that
-stamps a mark lives in ``utils/reports/pdf/marked_image.py``.)
+resolution, roll-up, and mark formatting.
 
 Design (see docs/report-generation-and-portion-marking.md):
   - Inheritance (top-down): a portion with no explicit level inherits the

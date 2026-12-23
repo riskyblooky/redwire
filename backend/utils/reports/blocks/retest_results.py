@@ -4,8 +4,10 @@ engagement (the baseline) compared with where they stand now.
 The baseline is the option ``baseline``: ``latest_issued`` (default) is the
 most recently issued report that recorded the finding numbers it printed
 (``EngagementReport.finding_numbers``; uploaded reports record none), or
-the id of one issued report. With none, the block prints "No issued report
-to compare with" and pre-flight says so.
+the id of one issued report. With none, pre-flight says why (for the
+author); the document leaves the block out, or prints its heading and "There
+is no earlier report to compare with" when it has a heading and
+``hide_when_empty`` is off.
 
 One row per finding the baseline printed, in its number order, then the
 findings new since:
@@ -57,6 +59,8 @@ OUTCOME_LABELS = {'fixed': 'Fixed', 'partial': 'Partially fixed', 'open': 'Still
                   'accepted': 'Risk accepted', 'removed': 'No longer reported', 'new': 'New since the baseline'}
 SUMMARY_ORDER = ('fixed', 'partial', 'open', 'accepted', 'removed', 'new')
 NO_BASELINE = 'No issued report to compare with.'
+# What the document prints instead (a heading of its own, hide_when_empty off).
+CLIENT_NO_BASELINE = 'There is no earlier report to compare with.'
 
 
 class Options(CommonOptions):
@@ -219,9 +223,13 @@ def build(v, b):
     opts = b.get('options') or {}
     data = b.get('data') or {}
     if not data.get('baseline'):
-        if opts.get('hide_when_empty'):
+        # Why there is none ("Issue a report of this engagement first") is
+        # for the author: pre-flight says it (no_baseline). The client's
+        # document never carries it: the block is left out, or, when it
+        # prints its heading and hide_when_empty is off, a neutral line.
+        if opts.get('hide_when_empty') or not opts.get('show_title', True):
             return None
-        return v.frame(b, template, baseline=None, message=data.get('message') or NO_BASELINE, rows=[],
+        return v.frame(b, template, baseline=None, message=CLIENT_NO_BASELINE, rows=[],
                        tiles=[], above=[], below=[], agg_above=[], agg_below=[])
     raw = v.limited(data.get('rows') or [])
     mark, above, below = v.table_mark(raw)

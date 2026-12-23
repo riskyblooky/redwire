@@ -43,8 +43,6 @@ from schemas.admin import (
     ScoringPolicyModelInfo,
     ScoringPolicyResponse,
     ScoringPolicyUpdate,
-    ReportEngineSetting,
-    ReportEngineSettingUpdate,
     DeletedEngagementLogGroupResponse,
     DeletedEngagementLogEntryResponse,
     AdminUserBulkAction,
@@ -833,44 +831,6 @@ async def update_scoring_policy(
         user_id=current_user.id,
     )
     return _scoring_policy_response(await get_site_policy(db))
-
-
-# ─── PDF report engine (site default while both engines exist) ───────────────
-
-
-@router.get(
-    "/settings/report-engine",
-    response_model=ReportEngineSetting,
-    dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))],
-)
-async def read_report_engine(db: AsyncSession = Depends(get_db)):
-    """The PDF engine reports use by default (`weasyprint` unless set to
-    `reportlab`, the Classic engine kept for one release as a rollback), and
-    PDF_ENGINE_FORCE when the operator set it."""
-    from utils.reports.paged.engine import forced_engine, site_engine
-    return ReportEngineSetting(pdf_engine=await site_engine(db), forced=forced_engine())
-
-
-@router.put(
-    "/settings/report-engine",
-    response_model=ReportEngineSetting,
-    dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))],
-)
-async def update_report_engine(
-    payload: ReportEngineSettingUpdate,
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Set the default PDF engine for every report (`reportlab` or `weasyprint`)."""
-    from utils.collaboration import create_activity_log
-    from utils.reports.paged.engine import forced_engine, set_site_engine, site_engine
-    await set_site_engine(db, payload.pdf_engine, current_user.id)
-    await db.commit()
-    await create_activity_log(
-        db, engagement_id=None, user_id=current_user.id, action="updated_settings",
-        resource_type="auth_setting", resource_id="report.pdf_engine", resource_name="PDF report engine",
-        details=f"Default PDF engine set to {payload.pdf_engine}")
-    return ReportEngineSetting(pdf_engine=await site_engine(db), forced=forced_engine())
 
 
 # ── Deleted-engagement audit logs ──────────────────────────────────────────

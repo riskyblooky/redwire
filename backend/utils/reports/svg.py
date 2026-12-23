@@ -709,7 +709,7 @@ def attack_graph_svg(ctx: Mapping[str, Any], *, chain=None, tokens: Optional[Map
                      width: float = CONTENT_WIDTH_PT, unlinked: str = 'show') -> Optional[str]:
     """The full-engagement graph, or None when it is too small (under three
     nodes) or too big to read on paper (a column taller than twelve). The
-    per-finding paths carry a large engagement, as in the ReportLab engine.
+    per-finding paths carry a large engagement.
     ``unlinked``: see ``build_attack_graph``."""
     nodes, edges = fit_attack_graph(ctx, chain, unlinked=unlinked)
     if not graph_is_drawable(nodes, edges):
@@ -727,3 +727,341 @@ def finding_graph_svg(ctx: Mapping[str, Any], ref: str, *, chain=None,
         return None
     return graph_svg(nodes, edges, tokens=tokens, width=width, compact=True, legend=False,
                      title=f"Attack path for {ref}")
+
+
+# ── Attack path (the attack narrative's default view, fix priorities) ──
+#
+# Boxes for the steps of an attack path, never scaled: text is set at its
+# printed size (labels at least ``PATH_META_PT``), titles wrap over up to
+# ``PATH_TITLE_LINES`` lines measured with the theme's own font metrics, and
+# the figure is fitted by layout instead: the caller picks the width (a
+# portrait or a landscape page) and a path wider than the page wraps onto
+# further rows ("bands"), an edge into the next band routed through the gap
+# between them. ``path_figure`` returns None when it cannot be drawn within
+# the height given (the caller splits the path or leaves it out).
+#
+# Nodes (plain dicts): ``id``, ``type`` (testcase | finding | vault_item),
+# ``ref`` (T3 / F01), ``title``, ``sev`` (findings), ``assets`` (names),
+# ``time`` (printed as is), ``detection`` (the configured result's label) and
+# ``outcome`` (detected | partial | missed | not_assessed), ``role`` (start |
+# objective | ''), ``hl`` (a finding to fix: "FIX"), ``led`` (refs of findings
+# folded into the box: "Led to F03, F04"). Edges: ``s``, ``t``,
+# ``kind`` (chain | discovered).
+
+PATH_TITLE_PT = 9.0
+PATH_META_PT = 8.5            # the smallest text a path figure prints
+PATH_LINE = 11.2
+PATH_META_LINE = 11.0
+PATH_TITLE_LINES = 3
+PATH_MIN_W = 118.0            # narrowest box: ~22 characters a line at 9 pt
+PATH_MAX_W = 172.0
+PATH_HGAP = 24.0
+PATH_VGAP = 12.0
+PATH_BAND_GAP = 30.0
+PATH_TAG_H = 13.0
+PATH_PAD_X = 8.0              # text inset from the box's left (after its colour bar)
+PATH_OUTCOME = {"detected": "#16A34A", "partial": None, "missed": "#DC2626"}
+PATH_EDGE = {"chain": ("#6366F1", 1.5, None), "discovered": ("#7C3AED", 1.0, "3 2")}
+
+_RW_FAMILY = re.compile(r"'(RW [A-Za-z ]+)'")
+
+
+def _face_file(stack: str, weight: int) -> Optional[str]:
+    """The bundled font file the stack's first family prints ``weight`` in."""
+    from utils.reports import font_catalog as _fc
+    for name in _RW_FAMILY.findall(stack or ""):
+        fam = _fc.FAMILIES.get(name)
+        if fam is None:
+            continue
+        faces = [f for f in fam.faces if f.style == "normal" and f.file.endswith(".ttf")]
+        if faces:
+            return min(faces, key=lambda f: (abs(f.weight - weight), -f.weight)).file
+    return None
+
+
+_WIDTHS: dict = {}
+
+
+def _advances(file: Optional[str]) -> Optional[dict]:
+    """Code point → advance width in em, from the font file (cached)."""
+    if file is None:
+        return None
+    if file not in _WIDTHS:
+        try:
+            from fontTools.ttLib import TTFont
+            from utils.reports.font_catalog import FONT_DIR
+            font = TTFont(str(FONT_DIR / file), lazy=True)
+            upem = float(font["head"].unitsPerEm)
+            hmtx = font["hmtx"].metrics
+            _WIDTHS[file] = {cp: hmtx[g][0] / upem for cp, g in font.getBestCmap().items() if g in hmtx}
+            font.close()
+        except Exception:      # silent: no fontTools or an unreadable font file; text_width estimates instead
+            _WIDTHS[file] = None
+    return _WIDTHS[file]
+
+
+def text_width(text: str, size: float, font: str = "", weight: int = 400) -> float:
+    """The printed width of ``text`` in points, from the theme font's own
+    metrics (a character the face lacks, or no metrics at all: 0.62 em, a
+    wide-ideograph 1 em), with 2 % to spare."""
+    adv = _advances(_face_file(font, weight))
+    total = 0.0
+    for ch in text or "":
+        w = adv.get(ord(ch)) if adv else None
+        if w is None:
+            w = 1.0 if ord(ch) >= 0x2E80 else 0.62
+        total += w
+    return total * size * 1.02
+
+
+def ellipsize(text: str, width: float, size: float, font: str = "", weight: int = 400) -> str:
+    """``text``, shortened with an ellipsis until it fits ``width``."""
+    s = " ".join(str(text or "").split())
+    if text_width(s, size, font, weight) <= width:
+        return s
+    while s and text_width(s.rstrip() + "…", size, font, weight) > width:
+        s = s[:-1]
+    return (s.rstrip() + "…") if s.strip() else "…"
+
+
+def wrap_text(text: str, width: float, size: float, font: str = "", weight: int = 400,
+              max_lines: int = PATH_TITLE_LINES) -> list[str]:
+    """``text`` broken into lines no wider than ``width`` (at word breaks; a
+    word too long for a line is split), at most ``max_lines``: the last one
+    ends in an ellipsis when the text runs on."""
+    def fits(s: str) -> bool:
+        return text_width(s, size, font, weight) <= width
+    lines: list[str] = []
+    cur = ""
+    for word in str(text or "").split():
+        cand = f"{cur} {word}" if cur else word
+        if fits(cand):
+            cur = cand
+            continue
+        if cur:
+            lines.append(cur)
+            cur = ""
+        while not fits(word) and len(word) > 1:
+            k = len(word) - 1
+            while k > 1 and not fits(word[:k]):
+                k -= 1
+            lines.append(word[:k])
+            word = word[k:]
+        cur = word
+    if cur:
+        lines.append(cur)
+    if len(lines) > max_lines:
+        rest = " ".join(lines[max_lines - 1:])
+        lines = lines[:max_lines - 1] + [ellipsize(rest, width, size, font, weight)]
+    return lines or [""]
+
+
+def order_columns(nodes: list[dict], edges: list[dict], layer: dict, sweeps: int = 2) -> dict[int, list]:
+    """Column → its nodes, ordered to cut edge crossings: each column sorted
+    by the mean position of its neighbours in the columns before (then
+    after), a few sweeps (the barycentre heuristic). Ties keep the order
+    before; deterministic."""
+    cols: dict[int, list] = {}
+    for n in nodes:
+        cols.setdefault(layer[n["id"]], []).append(n["id"])
+    preds: dict = {n["id"]: [] for n in nodes}
+    succs: dict = {n["id"]: [] for n in nodes}
+    for e in edges:
+        if e["s"] in preds and e["t"] in preds:
+            succs[e["s"]].append(e["t"])
+            preds[e["t"]].append(e["s"])
+
+    def pos() -> dict:
+        out = {}
+        for ids in cols.values():
+            span = max(len(ids) - 1, 1)
+            for i, nid in enumerate(ids):
+                out[nid] = i / span if len(ids) > 1 else 0.5
+        return out
+
+    order = sorted(cols)
+    for _ in range(max(sweeps, 0)):
+        for direction, nbrs in ((order[1:], preds), (list(reversed(order[:-1])), succs)):
+            for c in direction:
+                p = pos()
+                ids = cols[c]
+                keyed = []
+                for i, nid in enumerate(ids):
+                    ns = [p[m] for m in nbrs[nid] if m in p]
+                    keyed.append((sum(ns) / len(ns) if ns else p[nid], i, nid))
+                cols[c] = [nid for _b, _i, nid in sorted(keyed)]
+    return cols
+
+
+def path_columns(nodes: list[dict], edges: list[dict]) -> int:
+    """How many columns a path figure of these nodes has."""
+    if not nodes:
+        return 0
+    return max(layer_nodes(nodes, edges).values()) + 1
+
+
+def per_band(width: float) -> int:
+    """How many columns of boxes fit across ``width`` points."""
+    return max(1, int((width + PATH_HGAP) // (PATH_MIN_W + PATH_HGAP)))
+
+
+def _crossings(cols: dict, edges: list[dict]) -> int:
+    """Edge crossings between neighbouring columns (for the tests)."""
+    idx = {nid: (c, i) for c, ids in cols.items() for i, nid in enumerate(ids)}
+    pairs = [(idx[e["s"]], idx[e["t"]]) for e in edges if e["s"] in idx and e["t"] in idx]
+    n = 0
+    for a in range(len(pairs)):
+        for b in range(a + 1, len(pairs)):
+            (sa, ta), (sb, tb) = pairs[a], pairs[b]
+            if sa[0] == sb[0] and ta[0] == tb[0] and (sa[1] - sb[1]) * (ta[1] - tb[1]) < 0:
+                n += 1
+    return n
+
+
+def _node_colour(n: Mapping[str, Any], pal: _Palette) -> str:
+    if n.get("type") == "finding":
+        return pal.sev(n.get("sev"))
+    return ENTITY_COLOURS.get(n.get("type"), ENTITY_COLOURS["vault_item"])
+
+
+def path_figure(nodes: list[dict], edges: list[dict], *, tokens: Optional[Mapping[str, str]] = None,
+                width: float = CONTENT_WIDTH_PT, max_height: Optional[float] = None,
+                title: str = "Attack path") -> Optional[tuple[str, float, float]]:
+    """(svg, width, height) of an attack path figure no wider than
+    ``width`` (wrapped onto further rows when wider) and, when given, no
+    taller than ``max_height``; None when there is nothing to draw or it
+    would be taller. ``title`` is the figure's text alternative."""
+    if not nodes:
+        return None
+    pal = _Palette(tokens)
+    font = pal.font
+    nodes = [dict(n) for n in nodes]
+    by_id = {n["id"]: n for n in nodes}
+    edges = [e for e in edges if e["s"] in by_id and e["t"] in by_id and e["s"] != e["t"]]
+    layer = layer_nodes(nodes, edges)
+    cols = order_columns(nodes, edges, layer)
+    ncols = max(cols) + 1
+    bands = -(-ncols // per_band(width))
+    per = -(-ncols // bands)                       # balanced: 7 columns → 4 + 3
+    pad = PATH_HGAP / 2 + 2 if bands > 1 else 2.0
+    box_w = min(PATH_MAX_W, (width - 2 * pad - (per - 1) * PATH_HGAP) / per)
+    inner = box_w - PATH_PAD_X - 6
+
+    # Each box's lines, then one height for every box of the figure.
+    for n in nodes:
+        head = " · ".join(p for p in (n.get("ref"), n.get("time") or (
+            str(n.get("sev") or "").title() if n.get("type") == "finding" else "")) if p)
+        chip = text_width("FIX", PATH_META_PT, font, 700) + 8 if n.get("hl") else 0
+        n["_head"] = ellipsize(head, inner - chip - (4 if chip else 0), PATH_META_PT, font, 600) if head else ""
+        n["_chip"] = chip
+        n["_title"] = wrap_text(n.get("title") or "", inner, PATH_TITLE_PT, font)
+        assets = [a for a in (n.get("assets") or []) if a]
+        on = ""
+        if assets:
+            on = "on " + assets[0] + (f" +{len(assets) - 1}" if len(assets) > 1 else "")
+            if text_width(on, PATH_META_PT, font) > inner and len(assets) > 1:
+                more = f" +{len(assets) - 1}"
+                on = ellipsize("on " + assets[0], inner - text_width(more, PATH_META_PT, font),
+                               PATH_META_PT, font) + more
+            else:
+                on = ellipsize(on, inner, PATH_META_PT, font)
+        n["_on"] = on
+        led = [r for r in (n.get("led") or []) if r]
+        n["_led"] = ellipsize("Led to " + ", ".join(led), inner, PATH_META_PT, font) if led else ""
+        outcome = n.get("outcome") or "not_assessed"
+        n["_det"] = (ellipsize(n.get("detection") or "", inner - 9, PATH_META_PT, font, 600)
+                     if n.get("detection") and outcome in PATH_OUTCOME else "")
+    lines_t = max(len(n["_title"]) for n in nodes)
+    meta = max(int(bool(n["_on"])) + int(bool(n["_led"])) + int(bool(n["_det"])) for n in nodes)
+    box_h = 7 + PATH_META_LINE + lines_t * PATH_LINE + meta * PATH_META_LINE + 5
+    tagged = any(n.get("role") for n in nodes)
+    tag_h = PATH_TAG_H if tagged else 0.0
+    vgap = PATH_VGAP + (5.0 if tagged else 0.0)      # room for a tag over a lower box
+
+    # Positions, band by band.
+    y0 = 0.0
+    band_bottom: dict[int, float] = {}
+    for b in range(bands):
+        cs = [c for c in range(b * per, min((b + 1) * per, ncols)) if c in cols]
+        rows = max((len(cols[c]) for c in cs), default=1)
+        band_h = tag_h + rows * box_h + (rows - 1) * vgap
+        for c in cs:
+            ids = cols[c]
+            col_h = len(ids) * box_h + (len(ids) - 1) * vgap
+            top = y0 + tag_h + (band_h - tag_h - col_h) / 2
+            for i, nid in enumerate(ids):
+                n = by_id[nid]
+                n["x"] = pad + (c - b * per) * (box_w + PATH_HGAP)
+                n["y"] = top + i * (box_h + vgap)
+                n["band"] = b
+        band_bottom[b] = y0 + band_h
+        y0 += band_h + PATH_BAND_GAP
+    height = y0 - PATH_BAND_GAP + 2
+    out_w = 2 * pad + per * box_w + (per - 1) * PATH_HGAP
+    if max_height is not None and height > max_height:
+        return None
+
+    out = _svg_open(out_w, height, title, pal, "rw-attack-path")
+    # Edges first, under the boxes; each ends in an arrowhead at the box's left.
+    lane: dict[int, int] = {}
+    for e in edges:
+        a, t = by_id[e["s"]], by_id[e["t"]]
+        colour, sw, dash = PATH_EDGE.get(e.get("kind"), PATH_EDGE["chain"])
+        d = f' stroke-dasharray="{dash}"' if dash else ""
+        sx, sy = a["x"] + box_w, a["y"] + box_h / 2
+        tx, ty = t["x"], t["y"] + box_h / 2
+        if t["band"] > a["band"]:
+            # Into a later band: out to the column gap, down to the gap under
+            # this band, across, down beside the target, in.
+            k = lane.get(a["band"], 0)
+            lane[a["band"]] = k + 1
+            gy = band_bottom[a["band"]] + PATH_BAND_GAP / 2 + (k % 4) * 3 - 4.5
+            gx1 = sx + PATH_HGAP / 2
+            gx2 = tx - PATH_HGAP / 2
+            pts = [(sx, sy), (gx1, sy), (gx1, gy), (gx2, gy), (gx2, ty), (tx - 4, ty)]
+            path = "M" + "L".join(f"{_n(x)} {_n(y)}" for x, y in pts)
+        else:
+            mx = (sx + tx) / 2
+            path = f"M{_n(sx)} {_n(sy)}C{_n(mx)} {_n(sy)} {_n(mx)} {_n(ty)} {_n(tx - 4)} {_n(ty)}"
+        out.append(f'<path d="{path}" fill="none" stroke="{colour}" stroke-width="{_n(sw)}"{d}/>')
+        out.append(f'<path d="M{_n(tx)} {_n(ty)}L{_n(tx - 5.5)} {_n(ty - 3.2)}L{_n(tx - 5.5)} {_n(ty + 3.2)}Z" '
+                   f'fill="{colour}"/>')
+    for n in nodes:
+        colour = _node_colour(n, pal)
+        x, y = n["x"], n["y"]
+        hl = bool(n.get("hl"))
+        role = {"start": "START", "objective": "OBJECTIVE"}.get(n.get("role") or "")
+        if role:
+            out.append(_text(x, y - 3.5, role, size=PATH_META_PT, fill=pal["rw-ink"], weight=700))
+        out.append(f'<rect x="{_n(x)}" y="{_n(y)}" width="{_n(box_w)}" height="{_n(box_h)}" rx="3" '
+                   f'fill="#ffffff" stroke="{colour}" stroke-width="{"2.4" if hl else "1"}"/>')
+        out.append(f'<rect x="{_n(x)}" y="{_n(y)}" width="3.2" height="{_n(box_h)}" fill="{colour}"/>')
+        ly = y + 7 + PATH_META_PT
+        if n["_head"]:
+            out.append(_text(x + PATH_PAD_X, ly, n["_head"], size=PATH_META_PT, fill=pal["rw-mute"], weight=600))
+        if hl:
+            cw = n["_chip"]
+            cx = x + box_w - 4 - cw
+            out.append(f'<rect x="{_n(cx)}" y="{_n(ly - PATH_META_PT + 0.2)}" width="{_n(cw)}" '
+                       f'height="{_n(PATH_META_PT + 2)}" '
+                       f'rx="2" fill="{pal.sev("CRITICAL")}"/>')
+            out.append(_text(cx + cw / 2, ly, "FIX", size=PATH_META_PT, fill="#ffffff", weight=700,
+                             anchor="middle"))
+        if n["_head"] or hl:
+            ly += PATH_LINE + 0.5
+        for line in n["_title"]:
+            out.append(_text(x + PATH_PAD_X, ly, line, size=PATH_TITLE_PT, fill=pal["rw-ink"]))
+            ly += PATH_LINE
+        ly += 0.5 - PATH_LINE + PATH_META_LINE
+        if n["_on"]:
+            out.append(_text(x + PATH_PAD_X, ly, n["_on"], size=PATH_META_PT, fill=pal["rw-mute"]))
+            ly += PATH_META_LINE
+        if n["_led"]:
+            out.append(_text(x + PATH_PAD_X, ly, n["_led"], size=PATH_META_PT, fill=pal["rw-body"]))
+            ly += PATH_META_LINE
+        if n["_det"]:
+            oc = PATH_OUTCOME.get(n.get("outcome")) or pal["rw-medium"]
+            out.append(f'<circle cx="{_n(x + PATH_PAD_X + 3)}" cy="{_n(ly - 3)}" r="2.6" fill="{oc}"/>')
+            out.append(_text(x + PATH_PAD_X + 9, ly, n["_det"], size=PATH_META_PT, fill=oc, weight=600))
+    out.append("</svg>")
+    return "\n".join(out), out_w, height

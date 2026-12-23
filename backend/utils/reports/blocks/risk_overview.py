@@ -4,18 +4,20 @@ In a layout with no findings block it is drawn from counts alone (every
 finding picked for the report; ``blocks/filters.py``): rating, donut and
 figures, no score and no exposure by asset.
 It prints when the layout has this block, the report has findings and the
-theme's ``show_risk_overview`` is not off (9.1's overlap rule)."""
+theme's ``show_risk_overview`` is not off (9.1's overlap rule). The test
+cases figure prints only when the report holds test cases (some block of
+the layout needs them: ``counts.shows_testcases``)."""
 from __future__ import annotations
 
 from pydantic import Field
 
-from utils.reports.blocks.base import HTML, PDF, PDF_CLASSIC, CommonOptions
+from utils.reports.blocks.base import HTML, PDF, CommonOptions
 
 kind = 'risk_overview'
 label = 'Risk overview'
 description = 'Overall rating, severity chart and key figures, and exposure by asset.'
 needs = ('findings',)
-formats = (PDF, PDF_CLASSIC, HTML)
+formats = (PDF, HTML)
 template = 'overview'
 
 
@@ -44,7 +46,8 @@ def build(v, b):
     return v.frame(
         b, template,
         rating=rating['value'], rating_sev=rating['severity'].lower(), rating_note=rating['note'],
-        tiles=[{'value': f['value'], 'label': f['label'], 'key': f['key']} for f in figs[1:]],
+        tiles=[{'value': f['value'], 'label': f['label'], 'key': f['key']} for f in figs[1:]
+               if f['key'] != 'testcases' or ctx['counts'].get('shows_testcases')],
         donut=_svg(_svgmod.severity_donut_svg(ctx['counts']['severity_rows'], total,
                                               tokens=v.tokens, size=104.0)),
         legend=sev_rows, exposure=exposure, above=v.agg_above, below=v.agg_below)

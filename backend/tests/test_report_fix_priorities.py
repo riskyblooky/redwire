@@ -331,7 +331,7 @@ def test_other_formats_get_a_preflight_note():
     from utils.report_preflight import block_notes
     notes = block_notes([_blk("fix_priorities", "Fixes")], "docx")
     assert notes and notes[0]["kind"] == "block_unsupported" and "Fixes" in notes[0]["message"]
-    assert block_notes([_blk("fix_priorities", "Fixes")], "pdf", "weasyprint") == []
+    assert block_notes([_blk("fix_priorities", "Fixes")], "pdf") == []
 
 
 def test_starting_layouts_put_it_after_the_attack_narrative():

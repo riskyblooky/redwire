@@ -213,7 +213,10 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
         'report': {
             'title': clean(doc.title),
             # Variables filled in (content.ReportDocument.resolve_variables).
-            'subtitle': clean(getattr(doc, 'subtitle', '') or (getattr(theme, 'cover_subtitle', None) if theme else None)),
+            # A document's own subtitle, even empty (a subtitle made only of
+            # variables with no value prints nothing, never the raw text).
+            'subtitle': clean(doc.subtitle if hasattr(doc, 'subtitle')
+                              else (getattr(theme, 'cover_subtitle', None) if theme else None)),
             'date': _long_date(doc.generated_on), 'date_iso': doc.generated_on.isoformat(),
             # The report's own (generate request), else the theme's (deprecated).
             'version': clean(doc.version),
@@ -265,6 +268,10 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
                 'missed': tc_out.count('missed'),
             },
             'shows_detection': any(o != 'not_assessed' for o in tc_out),
+            # Whether the report holds test cases at all (some block needs
+            # them): a figure of test cases prints only then, so a layout
+            # without one never shows "0 test cases".
+            'shows_testcases': 'TESTCASES' in kinds,
             'cleanup': len(cleanup),
         },
     }

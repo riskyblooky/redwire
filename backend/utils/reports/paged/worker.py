@@ -12,7 +12,7 @@ logged). In order:
 4. WeasyPrint lays it out, with ``JobFetcher`` as its only way to load
    anything and ``rw-none:/`` as the base URL, and writes a tagged PDF
    (``PDF_VARIANT``);
-5. optionally encrypt (AES-256, pypdf, as the ReportLab engine does);
+5. optionally encrypt (AES-256, pypdf: ``utils/reports/pdf_security.py``);
 6. write the PDF to the job directory and report back a small dict.
 
 This module imports no database, object-store or rendering code at import

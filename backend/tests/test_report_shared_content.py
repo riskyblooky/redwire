@@ -25,7 +25,7 @@ from types import SimpleNamespace
 import pytest
 
 from models.report_layout import SectionType
-from utils.reports import HTMLReportGenerator, MarkdownReportGenerator, PDFReportGenerator
+from utils.reports import HTMLReportGenerator, MarkdownReportGenerator, PagedReportGenerator
 from utils.reports.content import build_report_document, has_placeholder
 from tests.report_factories import _engagement, _finding, _payload, _section, _tc, pdf_pages_text
 
@@ -134,7 +134,7 @@ def _docx_text(sections, findings, testcases, cleanup):
 
 
 def _all_formats(sections, findings, testcases, cleanup, chain):
-    pdf = "\n".join(pdf_pages_text(PDFReportGenerator(
+    pdf = "\n".join(pdf_pages_text(PagedReportGenerator(
         _engagement(), sections, findings, testcases, cleanup, chain_edges=chain).generate()))
     html = HTMLReportGenerator(_engagement(), sections, findings, testcases, cleanup,
                                chain_edges=chain).generate()
@@ -151,7 +151,7 @@ def test_text_only_layout_delivers_no_finding_content():
         for leak in (SECRET_TITLE, SECRET_ASSET, "Recon sweep", "Implant"):
             assert leak not in text, (fmt, leak)
     # No overview or graph pages in the PDF either.
-    for heading in ("ATTACK GRAPH", "EXPOSURE BY ASSET", "FINDINGS"):
+    for heading in ("Attack narrative", "EXPOSURE BY ASSET", "Findings Summary"):
         assert heading not in outputs["pdf"], heading
     doc = build_report_document(_engagement(), [_text_section()], [f], [tc], [ca])
     assert (doc.findings, doc.testcases, doc.cleanup) == ([], [], [])
@@ -163,7 +163,7 @@ def test_testcase_layout_does_not_name_findings_it_leaves_out():
     for fmt, text in outputs.items():
         assert "Recon sweep" in text, fmt
         assert SECRET_TITLE not in text and SECRET_ASSET not in text, fmt
-    assert "ATTACK GRAPH" not in outputs["pdf"]
+    assert "Attack narrative" not in outputs["pdf"]
 
 
 def test_testcase_links_only_findings_in_the_report():
@@ -180,11 +180,18 @@ def test_testcase_links_only_findings_in_the_report():
 
 
 def test_findings_layout_still_has_overview_and_graph():
+    from types import SimpleNamespace as NS
     f, tc, ca, chain = _leaky_engagement()
-    sections = [_section(SectionType.FINDINGS, "Findings"), _section(SectionType.TESTCASES, "Tests")]
-    pdf = "\n".join(pdf_pages_text(PDFReportGenerator(
+
+    def blk(kind, title):
+        return NS(id=None, block_type=kind, section_type=None, title=title, content="", options=None,
+                  content_ref_id=None, page_break_before=False, classification_level=None,
+                  classification_suffix=None)
+    sections = [blk("risk_overview", "Risk overview"), blk("attack_narrative", "Attack narrative"),
+                blk("finding_details", "Findings"), blk("test_cases", "Tests")]
+    pdf = "\n".join(pdf_pages_text(PagedReportGenerator(
         _engagement(), sections, [f], [tc], [ca], chain_edges=chain).generate()))
-    assert SECRET_TITLE in pdf and "EXPOSURE BY ASSET" in pdf
+    assert SECRET_TITLE in pdf and "EXPOSURE BY ASSET" in pdf and "Attack narrative" in pdf
 
 
 # ── R8: verdict wording ──────────────────────────────────────────────────────
@@ -196,7 +203,7 @@ def test_testcase_verdicts_read_from_the_clients_side():
     doc = build_report_document(_engagement(), sections, [], [ok, blocked])
     assert {t.title: t.status_label for t in doc.testcases} == {
         "Phish": "Attack succeeded", "Kerberoast": "Attack blocked"}
-    pdf = "\n".join(pdf_pages_text(PDFReportGenerator(_engagement(), sections, [], [ok, blocked]).generate()))
+    pdf = "\n".join(pdf_pages_text(PagedReportGenerator(_engagement(), sections, [], [ok, blocked]).generate()))
     assert "Attack succeeded" in pdf and "Attack blocked" in pdf
     assert "1 attack succeeded" in pdf and "1 blocked" in pdf
     assert "Pass" not in pdf and "passed" not in pdf

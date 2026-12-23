@@ -205,7 +205,7 @@ def test_key_figures_empty():
 
 # ── Attack graph ──────────────────────────────────────────────────────
 
-def test_graph_model_matches_the_reportlab_engine():
+def test_graph_model_has_every_entity_and_edge_kind():
     nodes, edges = S.build_attack_graph(_ctx())
     ids = {n["id"] for n in nodes}
     assert {"T1", "T2", "T3", "F01", "F02", "F03", "asset:0", "cleanup:0", "cleanup:1"} <= ids

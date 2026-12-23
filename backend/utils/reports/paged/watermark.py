@@ -1,6 +1,6 @@
 """The draft watermark as an SVG page background.
 
-"DRAFT" is drawn from the glyph outlines the ReportLab engine uses
+"DRAFT" is drawn from glyph outlines
 (``utils/reports/draft_outline.py``), not as text: copying text out of a
 draft, a screen reader and the tests' text extraction never meet a stray
 word. The SVG's view box is the page in points and the page background is

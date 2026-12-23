@@ -2,13 +2,13 @@
 this block and the theme's ``show_cover_page`` is on (9.1's overlap rule)."""
 from __future__ import annotations
 
-from utils.reports.blocks.base import DOCX, HTML, MARKDOWN, PDF, PDF_CLASSIC, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, MARKDOWN, PDF, CommonOptions
 
 kind = 'cover'
 label = 'Cover'
 description = "The title page, in the theme's cover style: title, client, reference, version, date and marking."
 needs = ()
-formats = (PDF, PDF_CLASSIC, DOCX, HTML, MARKDOWN)
+formats = (PDF, DOCX, HTML, MARKDOWN)
 template = 'cover'
 
 

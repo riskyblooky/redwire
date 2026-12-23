@@ -346,8 +346,8 @@ _DEFAULT_REPORT_THEME = {
     "is_default":         True,
     "is_system":          True,
     # The new look (paged engine; docs/report-engine-weasyprint.md 8.4). The
-    # old colour columns above stay as they were: the ReportLab engine reads
-    # them, and utils/reports/tokens.py treats them as "never customised".
+    # old colour columns above stay as they were: utils/reports/tokens.py
+    # treats them as "never customised".
     "brand_color":        "#b3202a",
     "font_pair":          "modern",
     "cover_style":        "dark",

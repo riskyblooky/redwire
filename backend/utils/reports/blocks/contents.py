@@ -5,13 +5,13 @@ from typing import Literal
 
 from pydantic import Field
 
-from utils.reports.blocks.base import DOCX, HTML, PDF, PDF_CLASSIC, CommonOptions
+from utils.reports.blocks.base import DOCX, HTML, PDF, CommonOptions
 
 kind = 'contents'
 label = 'Contents'
 description = 'Table of contents with page numbers: chapter headings, and findings under them.'
 needs = ()
-formats = (PDF, PDF_CLASSIC, DOCX, HTML)
+formats = (PDF, DOCX, HTML)
 template = 'contents'
 
 

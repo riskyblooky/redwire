@@ -18,7 +18,7 @@ report never prints it. At generation:
   sanitiser: an internal link ``<a class="rw-xref" href="#F03">`` in the new
   PDF ("Figure 4" for figures, numbered as ``paged/view.py`` numbers images),
   the viewer's own route (``#findings/F03``) in the interactive report, and
-  the plain label everywhere else (Word, Markdown, the Classic PDF).
+  the plain label everywhere else (Word, Markdown).
 
 Only the two forms are mentions: ``rw:`` followed by ``finding/`` or
 ``figure/`` and a UUID, nothing else (no path, query or fragment). Any other
@@ -116,8 +116,8 @@ def normalise(text: Optional[str], targets: Targets) -> Optional[str]:
 
 def to_text(text: Optional[str]) -> Optional[str]:
     """Markdown with each mention replaced by its label (already markdown
-    text), for formats that print the markdown as text (Markdown export,
-    the Classic PDF)."""
+    text), for formats that print the markdown as text (the Markdown
+    export)."""
     if not text or 'rw:' not in text:
         return text
     return MD_MENTION.sub(lambda m: m.group(1), text)

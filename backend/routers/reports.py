@@ -84,7 +84,7 @@ from schemas.report_content import MentionFigureResponse, MentionFindingResponse
 from auth.dependencies import get_current_user
 from auth.rbac import require_engagement_perm
 from models.permission import Permission
-from utils.reports import PDFReportGenerator, MarkdownReportGenerator, HTMLReportGenerator
+from utils.reports import MarkdownReportGenerator, HTMLReportGenerator, PagedReportGenerator
 from utils.storage import storage_service
 from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES, REPORT_EXPORT_MAX_EVIDENCE_BYTES
 
@@ -101,7 +101,7 @@ REPORT_SETTINGS_MAX_CHARS = 256 * 1024
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 
-# Rendering is CPU-bound (ReportLab layout, image decoding) and the PDF/HTML
+# Rendering is CPU-bound (layout, image decoding) and the PDF/HTML
 # generators fetch evidence images with blocking boto3 calls, so it runs in a
 # thread rather than stalling every request on this worker. The semaphore
 # bounds concurrent renders per worker: each can hold a whole report's
@@ -284,18 +284,15 @@ async def report_preflight(
         included, {f.id: finding_ref(numbers[f.id], width) for f in included},
         [f for f in findings if f.id not in included_ids], storage=storage_service,
         figures=figures, variable_values=await _preflight_variable_values(db, engagement))]
-    # The new PDF engine has a memory ceiling: warn when this report is near it.
-    from utils.reports.paged.engine import WEASYPRINT, forced_engine, resolve_engine
-    engine_default = await resolve_engine(None, db)
-    engine_used = await resolve_engine(body.pdf_engine, db)
     # Blocks the chosen format (or, with none chosen, some format) leaves out.
     from utils.report_preflight import block_notes
     warnings += [PreflightWarning(**w) for w in block_notes(
-        sections, body.report_format.value if body.report_format else None, engine_used)]
+        sections, body.report_format.value if body.report_format else None)]
     # A retest comparison with no issued report to compare with.
     from utils.report_preflight import retest_notes
     warnings += [PreflightWarning(**w) for w in await retest_notes(db, body.engagement_id, specs)]
-    if engine_used == WEASYPRINT:
+    # The PDF engine has a memory ceiling: warn when this report is near it.
+    if body.report_format in (None, ReportFormat.PDF):
         from utils.report_preflight import size_warning
         w = size_warning(sections, included)
         if w:
@@ -309,8 +306,7 @@ async def report_preflight(
         numbers_fixed=engagement.last_report_number is not None,
         numbers_permanent=len(included) - len(new_numbers), numbers_new=len(new_numbers),
         numbers_new_first=finding_ref(new_numbers[0], width) if new_numbers else None,
-        numbers_new_last=finding_ref(new_numbers[-1], width) if new_numbers else None,
-        pdf_engine_default=engine_default, pdf_engine_forced=forced_engine() is not None)
+        numbers_new_last=finding_ref(new_numbers[-1], width) if new_numbers else None)
 
 
 @router.get("/mention-targets", response_model=MentionTargetsResponse)
@@ -436,7 +432,7 @@ async def preview_block(
         section = SimpleNamespace(**{**d, "id": None})
 
     config = ReportConfiguration(engagement_id=body.engagement_id, layout_id=body.layout_id,
-                                 report_format=ReportFormat.PDF, pdf_engine="weasyprint", theme_id=body.theme_id,
+                                 report_format=ReportFormat.PDF, theme_id=body.theme_id,
                                  marking_profile_id=body.marking_profile_id, draft=False)
     generator = await _do_generate_report(config, db, current_user, preview_sections=[section])
 
@@ -500,8 +496,7 @@ async def _do_generate_report(
 ):
     """Build the report ``config`` asks for and return it. With
     ``preview_sections`` (the block preview): the layout's sections are
-    replaced by those, the paged PDF engine is used whatever the settings,
-    nothing is logged or announced, and the PagedReportGenerator is returned
+    replaced by those, nothing is logged or announced, and the PagedReportGenerator is returned
     unrendered for ``utils/reports/block_preview.py`` to render."""
 
     # 1. Fetch Engagement
@@ -822,16 +817,12 @@ async def _do_generate_report(
             logger.warning("report.generated event emit error (non-fatal): %s", _e)
 
     if config.report_format == ReportFormat.PDF:
-        # Engine: the operator's kill switch, else the request's (anyone who
-        # may generate: "Classic" is the per-generation fallback), else the
-        # site default (WeasyPrint unless an administrator set ReportLab).
-        from utils.reports.paged.engine import WEASYPRINT, resolve_engine
-        engine = WEASYPRINT if preview_sections is not None else await resolve_engine(config.pdf_engine, db)
-        if engine == WEASYPRINT:
-            from utils.reports import PagedReportGenerator
-            generator = PagedReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None), block_inputs=block_inputs)
-        else:
-            generator = PDFReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, block_inputs=block_inputs)
+        if config.pdf_engine == "reportlab" and preview_sections is None:
+            # The Classic engine is gone (2.9): an old script or saved
+            # setting that still asks for it gets the PDF engine, and is told.
+            report_warnings.append("The Classic PDF engine was removed in RedWire 2.9; this report was built "
+                                   "with the PDF engine. Stop sending pdf_engine.")
+        generator = PagedReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None), block_inputs=block_inputs)
         # PDF Author metadata: who generated it (was "(anonymous)").
         generator.author = current_user.full_name or current_user.username
         generator.draft = config.draft
@@ -839,23 +830,24 @@ async def _do_generate_report(
         generator.pdf_password = config.pdf_password.get_secret_value() if config.pdf_password else None
         generator.doc.use_report_identity(config.reference, config.version)
         if preview_sections is not None:
+            # The author's preview: an unknown or empty variable stays as
+            # typed so it shows (the generated document prints nothing).
+            generator.doc.show_unresolved = True
+            generator.doc.resolve_variables()
             return generator
-        if engine == WEASYPRINT:
-            pdf_content = await _render_isolated(generator)
-            if generator.result.get("dropped"):
-                n = len(generator.result["dropped"])
-                report_warnings.append(f"{n} image{'s' if n != 1 else ''} could not be read and "
-                                       f"{'were' if n != 1 else 'was'} left out (caption only).")
-            report_warnings.extend(generator.result.get("notes") or [])
-        else:
-            pdf_content = await _render(generator)
+        pdf_content = await _render_isolated(generator)
+        if generator.result.get("dropped"):
+            n = len(generator.result["dropped"])
+            report_warnings.append(f"{n} image{'s' if n != 1 else ''} could not be read and "
+                                   f"{'were' if n != 1 else 'was'} left out (caption only).")
+        report_warnings.extend(generator.result.get("notes") or [])
         await _announce_generated(pdf_content)
         filename = _filename("pdf")
         return Response(
             content=pdf_content,
             media_type="application/pdf",
             headers={"Content-Disposition": content_disposition_attachment(filename),
-                     "X-Report-SHA256": _sha(pdf_content), "X-Report-Engine": engine,
+                     "X-Report-SHA256": _sha(pdf_content),
                      **marking_warning_headers, **_warning_headers()}
         )
 
@@ -1465,17 +1457,10 @@ async def _generated_report_fields(db: AsyncSession, engagement: Engagement, set
     from utils.report_issue import report_finding_numbers
     # The PDF password is write-only: the settings record only that the file
     # was protected (the client sends that flag rather than the password).
-    stored = config.model_dump(mode="json", exclude={"engagement_id", "pdf_password"})
+    # pdf_engine: ignored since the Classic engine was removed (2.9), not recorded.
+    stored = config.model_dump(mode="json", exclude={"engagement_id", "pdf_password", "pdf_engine"})
     if config.pdf_password is not None or raw.get("password_protected") is True:
         stored["password_protected"] = True
-    # The PDF engine the file was built with, resolved as generation resolves
-    # it, and the one the request asked for (None = the site default).
-    # "Regenerate with the same settings" restores the request's choice: an
-    # explicit Classic fallback stays Classic, a default stays the default.
-    if config.report_format == ReportFormat.PDF:
-        from utils.reports.paged.engine import resolve_engine
-        stored["pdf_engine_requested"] = config.pdf_engine
-        stored["pdf_engine"] = await resolve_engine(config.pdf_engine, db)
     out = {
         "format": config.report_format.value,
         "settings": stored,

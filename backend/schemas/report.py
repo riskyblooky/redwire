@@ -53,12 +53,11 @@ class ReportConfiguration(BaseModel):
     # never logged. The PDF's standard security handler reads at most 32
     # characters, from the Latin-1 range a viewer can type.
     pdf_password: Optional[SecretStr] = Field(None, min_length=1, max_length=PDF_PASSWORD_MAX)
-    # PDF only: which engine builds the file while both exist
-    # (docs/report-engine-weasyprint.md 10.1): anyone who may generate may
-    # ask for "reportlab" (the Classic fallback) or "weasyprint" for one
-    # generation; PDF_ENGINE_FORCE still wins (utils/reports/paged/engine.py).
-    # None → the site default. A saved report's settings record the engine
-    # actually used (pdf_engine) and the one asked for (pdf_engine_requested).
+    # Ignored: the Classic (ReportLab) PDF engine was removed in 2.9 and
+    # every PDF is built by the one engine. Still accepted for one release so
+    # an old script, or a report saved before 2.9 regenerated with its
+    # settings, keeps working; "reportlab" adds an X-Report-Warning. Not
+    # recorded in a saved report's settings.
     pdf_engine: Optional[Literal["reportlab", "weasyprint"]] = None
 
     @field_validator('pdf_password')
@@ -99,9 +98,7 @@ class ReportPreflightRequest(BaseModel):
     layout_id: str = Field(..., max_length=UUID_FIELD)
     exclude_severities: List[str] = []
     finding_ids: Optional[List[str]] = None      # None = all
-    # The PDF engine the report would be built with (as on the generate
-    # request): the new engine adds a size warning when the report is near
-    # its memory ceiling.
+    # Ignored since 2.9 (one PDF engine); accepted for one release.
     pdf_engine: Optional[Literal["reportlab", "weasyprint"]] = None
     # The format about to be generated: block notes (block_unsupported) then
     # name only the blocks it leaves out. None: every block some document
@@ -155,12 +152,6 @@ class ReportPreflight(ResponseModel):
     numbers_new: int = 0
     numbers_new_first: Optional[str] = None
     numbers_new_last: Optional[str] = None
-    # The PDF engines (docs/report-engine-weasyprint.md 10.1), so the
-    # generator can label its engine choice: the one used when the request
-    # names none (the operator's forced engine, else the site default), and
-    # whether the operator forced it (then the choice changes nothing).
-    pdf_engine_default: Literal["reportlab", "weasyprint"] = "weasyprint"
-    pdf_engine_forced: bool = False
 
 
 class BlockPreviewBlock(BaseModel):

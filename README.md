@@ -48,7 +48,7 @@ RedWire centralizes the operational side of an engagement: who is doing what, wh
 **Backend**
 - Python FastAPI (async), SQLAlchemy 2.x, Alembic
 - PostgreSQL 15, Redis, SeaweedFS (S3-compatible)
-- ReportLab for PDF reports, docxtpl / python-docx for Word reports
+- WeasyPrint for PDF reports, docxtpl / python-docx for Word reports
 
 **Infrastructure**
 - Docker and Docker Compose

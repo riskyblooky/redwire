@@ -38,14 +38,13 @@ redis==5.0.1
 boto3==1.34.34
 
 # Report Generation
-reportlab==4.0.9
-# AES-256 password protection for PDF reports (ReportLab only offers RC4 / beta AES)
+# AES-256 password protection for PDF reports
 pypdf==7.2.0
-# Evidence EXIF / image handling (also pulled in by reportlab and qrcode)
+# Evidence EXIF / image handling (also pulled in by qrcode)
 pillow==13.0.0
 markdown==3.11.3
-# PDF reports from HTML and CSS (utils/reports/paged; the engine that replaces
-# ReportLab in stages, docs/report-engine-weasyprint.md). Needs Pango and
+# PDF reports from HTML and CSS (utils/reports/paged;
+# docs/report-engine-weasyprint.md). Needs Pango and
 # HarfBuzz from apt (backend/Dockerfile, CI). Pinned exactly: an upgrade can
 # move line breaks, so it is a deliberate step with the golden diffs reviewed.
 weasyprint==70.0

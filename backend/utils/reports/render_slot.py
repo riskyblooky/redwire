@@ -20,7 +20,7 @@ share one slot:
 A request waits up to ``PDF_RENDER_QUEUE_WAIT_S`` (120 s) for the slot, then
 gets ``SlotBusy`` (the route answers 503 with ``Retry-After``).
 
-The light formats (Markdown, interactive HTML, ReportLab PDF, xlsx) keep the
+The light formats (Markdown, interactive HTML, xlsx) keep the
 per-worker ``_RENDER_SLOTS`` semaphore in ``routers/reports.py`` and don't
 take this slot.
 

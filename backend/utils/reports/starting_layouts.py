@@ -28,7 +28,10 @@ what an administrator did to it:
 - layout-wide ``settings`` gain the keys the seed sets and the template
   lacks (``kind`` for the letters, ``cover_title`` for the executive
   brief), existing values are kept (a cover title cleared in the editor
-  is stored as null and stays cleared);
+  is stored as null and stays cleared). The other layouts' cover titles
+  (2.9, ``ledger_settings``) are applied once, ledger key
+  ``<slug>@settings.cover_title``, and only while the template's title is
+  unset (missing, null or empty), so an administrator's title is kept;
   ``engagement_types`` is filled only when it was never set (NULL; an
   emptied list is a choice).
 
@@ -43,7 +46,12 @@ option *defaulted to in the seed*, a block whose options are still exactly
 the old seed's gets the new ones, once (ledger key
 ``<slug>/<key>@<name>``). A block whose options were edited is left
 alone. M10: the red team layout's attack narrative, seeded as the graph
-before the timeline existed, becomes ``mode: both``.
+before the timeline existed, becomes ``mode: both``. ``TEXT_UPGRADES`` does
+the same for a seed text block's text (2.9: counts worded to read right for
+any number), when the text is still exactly the old seed's.
+
+A layout imported into an engagement is a copy (``report_layouts.py``
+``import_layout_from_template``): no repair reaches it.
 """
 from __future__ import annotations
 
@@ -87,17 +95,25 @@ class SeedLayout:
     # and words that pick the installation's own names for the same types.
     engagement_types: tuple = ()
     type_words: tuple = ()
+    # Settings keys a repair applies once (ledger key ``<slug>@settings.<key>``)
+    # and only while the template's own value is unset (missing, null or
+    # empty: the editor stores every key, null when blank). Other keys are
+    # merged in whenever the template lacks them.
+    ledger_settings: tuple = ()
 
 
 # ── text ────────────────────────────────────────────────────────────────────
 
-_COUNTS = ('{{ counts.findings }} findings: {{ counts.critical }} critical, {{ counts.high }} high, '
-           '{{ counts.medium }} medium, {{ counts.low }} low and {{ counts.info }} informational')
+# Counts read right for any number (2.9: "1 were detected", "1 findings"):
+# a figure follows a label or stands as an adjective, never before a noun
+# or verb that would have to agree with it.
+_COUNTS = ('Findings by severity: {{ counts.critical }} critical, {{ counts.high }} high, {{ counts.medium }} '
+           'medium, {{ counts.low }} low and {{ counts.info }} informational ({{ counts.findings }} in total)')
 
 _EXEC_SUMMARY = (
     '{{ client.name }} engaged the assessment team to carry out the assessment {{ engagement.name }} '
     '({{ engagement.type }}) between {{ engagement.start_date }} and {{ engagement.end_date }}.\n\n'
-    'The assessment identified ' + _COUNTS + '. {{ counts.open }} remain open.\n\n'
+    + _COUNTS + '. Still open: {{ counts.open }}.\n\n'
     '**[PLACEHOLDER: the overall conclusion in two or three sentences, for a non-technical reader: how '
     'exposed the organisation is, the risks that matter most, and what to do first.]**')
 
@@ -105,9 +121,9 @@ _RED_TEAM_SUMMARY = (
     '{{ client.name }} engaged the red team to emulate a determined adversary against its organisation '
     'between {{ engagement.start_date }} and {{ engagement.end_date }}, and to measure how far an attacker '
     'could get and how much of it was detected.\n\n'
-    'The team ran {{ counts.testcases.total }} test cases: {{ counts.testcases.passed }} attacks succeeded, '
-    '{{ counts.testcases.detected }} were detected and {{ counts.testcases.missed }} were not. '
-    'The exercise identified ' + _COUNTS + '.\n\n'
+    'Test cases run: {{ counts.testcases.total }}. Attacks that succeeded: {{ counts.testcases.passed }}; '
+    'detected: {{ counts.testcases.detected }}; not detected: {{ counts.testcases.missed }}. '
+    + _COUNTS + '.\n\n'
     '**[PLACEHOLDER: the objectives, whether they were reached, and the defensive gaps that mattered most.]**')
 
 _BRIEF_ANSWER = (
@@ -126,8 +142,8 @@ _RETEST_OPENING = (
     'Dear {{ client.contact_name }},\n\n'
     'Following the assessment {{ engagement.name }} ({{ engagement.type }}), the assessment team retested '
     'the findings reported to {{ client.name }} to confirm whether they have been fixed. '
-    'The table below gives each finding its status after the retest: {{ counts.remediated }} of '
-    '{{ counts.findings }} are now remediated.')
+    'The table below gives each finding its status after the retest. Remediated now: '
+    '{{ counts.remediated }} of {{ counts.findings }}.')
 
 _SIGN_OFF = ('Yours sincerely,\n\n'
              '**[PLACEHOLDER: name, role and organisation of the signatory.]**')
@@ -141,11 +157,54 @@ _ATTESTATION_OPENING = (
     'and the approach.]**')
 
 _ATTESTATION_STATEMENT = (
-    'The assessment identified ' + _COUNTS + '. Of these, {{ counts.remediated }} are recorded as '
+    _COUNTS + '. Recorded as remediated: {{ counts.remediated }}.\n\n'
+    'This letter confirms that the assessment described above took place. It does not describe individual '
+    'findings, which have been reported to {{ client.name }} separately, and it does not certify that the '
+    'systems tested are free of vulnerabilities.\n\n' + _SIGN_OFF)
+
+
+# The seed texts of 2.8, before the counts read right for any number: a
+# seeded block still holding exactly one of these gets the new text, once
+# (TEXT_UPGRADES).
+_OLD_COUNTS = ('{{ counts.findings }} findings: {{ counts.critical }} critical, {{ counts.high }} high, '
+               '{{ counts.medium }} medium, {{ counts.low }} low and {{ counts.info }} informational')
+_OLD_EXEC_SUMMARY = (
+    '{{ client.name }} engaged the assessment team to carry out the assessment {{ engagement.name }} '
+    '({{ engagement.type }}) between {{ engagement.start_date }} and {{ engagement.end_date }}.\n\n'
+    'The assessment identified ' + _OLD_COUNTS + '. {{ counts.open }} remain open.\n\n'
+    '**[PLACEHOLDER: the overall conclusion in two or three sentences, for a non-technical reader: how '
+    'exposed the organisation is, the risks that matter most, and what to do first.]**')
+_OLD_RED_TEAM_SUMMARY = (
+    '{{ client.name }} engaged the red team to emulate a determined adversary against its organisation '
+    'between {{ engagement.start_date }} and {{ engagement.end_date }}, and to measure how far an attacker '
+    'could get and how much of it was detected.\n\n'
+    'The team ran {{ counts.testcases.total }} test cases: {{ counts.testcases.passed }} attacks succeeded, '
+    '{{ counts.testcases.detected }} were detected and {{ counts.testcases.missed }} were not. '
+    'The exercise identified ' + _OLD_COUNTS + '.\n\n'
+    '**[PLACEHOLDER: the objectives, whether they were reached, and the defensive gaps that mattered most.]**')
+_OLD_RETEST_OPENING = (
+    'Dear {{ client.contact_name }},\n\n'
+    'Following the assessment {{ engagement.name }} ({{ engagement.type }}), the assessment team retested '
+    'the findings reported to {{ client.name }} to confirm whether they have been fixed. '
+    'The table below gives each finding its status after the retest: {{ counts.remediated }} of '
+    '{{ counts.findings }} are now remediated.')
+_OLD_ATTESTATION_STATEMENT = (
+    'The assessment identified ' + _OLD_COUNTS + '. Of these, {{ counts.remediated }} are recorded as '
     'remediated.\n\n'
     'This letter confirms that the assessment described above took place. It does not describe individual '
     'findings, which have been reported to {{ client.name }} separately, and it does not certify that the '
     'systems tested are free of vulnerabilities.\n\n' + _SIGN_OFF)
+
+# (slug, block key, name, the text the seed used to store, the new one): a
+# block still holding exactly the old seed text gets the new one once
+# (ledger key ``<slug>/<key>@<name>``); an edited text is left alone.
+TEXT_UPGRADES = (
+    *((slug, 'summary', 'counts-wording', _OLD_EXEC_SUMMARY, _EXEC_SUMMARY)
+      for slug in ('external-pentest', 'internal-pentest', 'web-application')),
+    ('red-team', 'summary', 'counts-wording', _OLD_RED_TEAM_SUMMARY, _RED_TEAM_SUMMARY),
+    ('retest-letter', 'opening', 'counts-wording', _OLD_RETEST_OPENING, _RETEST_OPENING),
+    ('attestation-letter', 'statement', 'counts-wording', _OLD_ATTESTATION_STATEMENT, _ATTESTATION_STATEMENT),
+)
 
 
 def _t(key, title, content='', ref=None, show_title=True, page_break=False):
@@ -171,7 +230,9 @@ def _pentest_blocks(*, internal: bool) -> tuple:
         _COVER, _CONTENTS,
         _t('summary', 'Executive summary', _EXEC_SUMMARY),
         _b('key_facts', 'key_facts', 'Key facts'),
-        _b('risk_overview', 'risk_overview', 'Risk overview'),
+        # Its own page (until 2.9 the overview always took one; the
+        # 2.9 migration gave every existing overview this page break).
+        _b('risk_overview', 'risk_overview', 'Risk overview', page_break=True),
         _b('findings_summary', 'findings_summary', 'Summary of findings', page_break=True),
     ]
     if internal:
@@ -195,12 +256,14 @@ STARTING_LAYOUTS: tuple = (
         'Starting layout for an external (internet-facing) penetration test: summary, key facts, risk '
         'overview, findings, scope and method, each finding on its own page.',
         _pentest_blocks(internal=False),
+        settings={'cover_title': 'External Penetration Test Report'}, ledger_settings=('cover_title',),
         engagement_types=('External Penetration Test',), type_words=('external',)),
     SeedLayout(
         'internal-pentest', 'Internal penetration test',
         'As the external layout, with the attack narrative after the findings summary and the test cases '
         'as an appendix.',
         _pentest_blocks(internal=True),
+        settings={'cover_title': 'Internal Penetration Test Report'}, ledger_settings=('cover_title',),
         engagement_types=('Internal Penetration Test',), type_words=('internal',)),
     SeedLayout(
         'web-application', 'Web application test',
@@ -208,7 +271,7 @@ STARTING_LAYOUTS: tuple = (
         (
             _COVER, _CONTENTS,
             _t('summary', 'Summary', _EXEC_SUMMARY),
-            _b('risk_overview', 'risk_overview', 'Risk overview'),
+            _b('risk_overview', 'risk_overview', 'Risk overview', page_break=True),
             _b('findings_summary', 'findings_summary', 'Summary of findings', page_break=True),
             _b('scope_assets', 'scope_assets', 'Applications in scope'),
             _t('method', 'Method', ref='methodology', page_break=True),
@@ -218,6 +281,7 @@ STARTING_LAYOUTS: tuple = (
                 'field_labels': {'mitigations': 'How to fix'}}, page_break=True),
             _SEVERITY,
         ),
+        settings={'cover_title': 'Web Application Security Assessment'}, ledger_settings=('cover_title',),
         engagement_types=('Web Application Test',), type_words=('web app',)),
     SeedLayout(
         'red-team', 'Red team',
@@ -240,6 +304,7 @@ STARTING_LAYOUTS: tuple = (
             _b('cleanup', 'cleanup', 'Cleanup', page_break=True),
             _DOC_CONTROL,
         ),
+        settings={'cover_title': 'Red Team Assessment Report'}, ledger_settings=('cover_title',),
         engagement_types=('Red Team', 'Purple Team'), type_words=('red team', 'purple team')),
     SeedLayout(
         'retest-letter', 'Retest letter',
@@ -254,7 +319,8 @@ STARTING_LAYOUTS: tuple = (
                 'show_title': False}),
             _t('sign_off', 'Sign-off', _SIGN_OFF, show_title=False),
         ),
-        settings={'kind': 'letter'}),
+        # A letter prints no cover: the title is the PDF's Title and Subject.
+        settings={'kind': 'letter', 'cover_title': 'Retest Letter'}, ledger_settings=('cover_title',)),
     SeedLayout(
         'executive-brief', 'Executive brief',
         'Two pages for leadership: the answer, key facts, the risk overview, the critical and high findings '
@@ -269,8 +335,10 @@ STARTING_LAYOUTS: tuple = (
                 'show_distribution': False}),
             _t('next_steps', 'Next steps', _BRIEF_NEXT),
         ),
-        # The cover reads "Executive brief" whatever the theme's title is.
-        settings={'cover_title': 'Executive brief'}),
+        # The title is "Executive brief" whatever the theme's title is. Two
+        # pages: a letterhead on the first page in place of a full-page cover
+        # (2.9; applied once to a seeded brief whose kind was never set).
+        settings={'cover_title': 'Executive brief', 'kind': 'letter'}, ledger_settings=('kind',)),
     SeedLayout(
         'attestation-letter', 'Attestation letter',
         'A letter confirming the testing took place, for third parties: who tested what and when, and the '
@@ -285,7 +353,7 @@ STARTING_LAYOUTS: tuple = (
                 {'figure': 'remediated', 'label': 'Fixed'}]}),
             _t('statement', 'Statement', _ATTESTATION_STATEMENT, show_title=False),
         ),
-        settings={'kind': 'letter'}),
+        settings={'kind': 'letter', 'cover_title': 'Attestation Letter'}, ledger_settings=('cover_title',)),
 )
 
 SLUGS = tuple(layout.slug for layout in STARTING_LAYOUTS)
@@ -369,9 +437,12 @@ class SeedResult:
     added_blocks: list = field(default_factory=list)  # "<slug>/<key>"
     fixed_blocks: int = 0
     upgraded_options: list = field(default_factory=list)  # "<slug>/<key>@<name>"
+    upgraded_texts: list = field(default_factory=list)    # "<slug>/<key>@<name>"
+    settings_added: list = field(default_factory=list)    # "<slug>@<setting>"
 
     def __bool__(self):
-        return bool(self.created or self.added_blocks or self.fixed_blocks or self.upgraded_options)
+        return bool(self.created or self.added_blocks or self.fixed_blocks or self.upgraded_options
+                    or self.upgraded_texts or self.settings_added)
 
     def summary(self) -> str:
         parts = []
@@ -383,6 +454,10 @@ class SeedResult:
             parts.append(f'{self.fixed_blocks} blocks repaired')
         if self.upgraded_options:
             parts.append(f"options updated ({', '.join(self.upgraded_options)})")
+        if self.upgraded_texts:
+            parts.append(f"texts updated ({', '.join(self.upgraded_texts)})")
+        if self.settings_added:
+            parts.append(f"settings added ({', '.join(self.settings_added)})")
         return '; '.join(parts)
 
 
@@ -421,9 +496,11 @@ async def ensure_starting_layouts(db) -> SeedResult:
                                                    **_row_fields(sb, library)))
                 n += 1
                 ledger.mark(f'{layout.slug}/{sb.key}')
-            for slug, key, name, _old, _new in OPTION_UPGRADES:
+            for slug, key, name, *_ in (*OPTION_UPGRADES, *TEXT_UPGRADES):
                 if slug == layout.slug:
                     ledger.mark(f'{slug}/{key}@{name}')
+            for key in layout.ledger_settings:
+                ledger.mark(f'{layout.slug}@settings.{key}')
             result.created.append(layout.slug)
             continue
 
@@ -431,10 +508,21 @@ async def ensure_starting_layouts(db) -> SeedResult:
         # administrator may have edited.
         if not tpl.is_system:
             tpl.is_system = True
-        if layout.settings:
-            merged = {**layout.settings, **(tpl.settings or {})}
-            if merged != (tpl.settings or {}):
-                tpl.settings = merged
+        merged = dict(tpl.settings or {})
+        for key, value in layout.settings.items():
+            if key not in layout.ledger_settings:
+                merged.setdefault(key, value)
+                continue
+            lkey = f'{layout.slug}@settings.{key}'
+            if ledger.has(lkey):
+                continue
+            current = merged.get(key)
+            if not (isinstance(current, str) and current.strip()):
+                merged[key] = value
+                result.settings_added.append(f'{layout.slug}@{key}')
+            ledger.mark(lkey)
+        if merged != (tpl.settings or {}):
+            tpl.settings = merged
         if tpl.engagement_types is None and layout.engagement_types:
             tpl.engagement_types = engagement_types_for(layout, installed)
         rows = sorted(tpl.sections, key=lambda r: r.sort_order)
@@ -482,6 +570,16 @@ async def ensure_starting_layouts(db) -> SeedResult:
             if match is not None and dict(match.options or {}) == old:
                 match.options = dict(new)
                 result.upgraded_options.append(ukey)
+            ledger.mark(ukey)
+        for slug, key, name, old, new in TEXT_UPGRADES:
+            ukey = f'{slug}/{key}@{name}'
+            sb = next((b for b in layout.blocks if b.key == key), None)
+            if slug != layout.slug or sb is None or ledger.has(ukey):
+                continue
+            match = next((r for r in rows if _matches(r, sb, library)), None)
+            if match is not None and not match.content_ref_id and (match.content or '').strip() == old.strip():
+                match.content = new
+                result.upgraded_texts.append(ukey)
             ledger.mark(ukey)
     await ledger.save()
     await db.flush()

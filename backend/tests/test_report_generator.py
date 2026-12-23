@@ -5,7 +5,6 @@ titles / descriptions / evidence captions are author-controlled markdown and
 must never reach the rendered HTML as live markup. These tests pin the
 escaping/sanitisation contract on the security-critical surfaces:
 
-  - ``_escape_xml``           — the low-level element/attribute escaper
   - ``HTMLReportGenerator._md`` — markdown fields: raw HTML escaped, and
                                   javascript:/vbscript:/data: link schemes
                                   neutralised
@@ -33,7 +32,6 @@ from models.report_layout import SectionType
 
 import utils.reports.html_report as html_report
 from utils.reports import HTMLReportGenerator, MarkdownReportGenerator
-from utils.reports.common import _escape_xml
 from utils.reports.content import _v, _format_report_cf_value, _report_cf_rows
 from utils.reports.markdown_report import _markdown_from_html
 from tests.report_factories import _payload
@@ -103,32 +101,6 @@ def _html_gen(findings=None, sections=None, testcases=None, cleanup=None, engage
         storage=None,
         marking_profile=None,
     )
-
-
-# ═══════════════════════════════════════════════════════════════════
-# _escape_xml — the escaping primitive
-# ═══════════════════════════════════════════════════════════════════
-
-
-def test_escape_xml_escapes_all_five_metacharacters():
-    assert _escape_xml('<a href="x">& \'') == "&lt;a href=&quot;x&quot;&gt;&amp; &#39;"
-
-
-def test_escape_xml_ampersand_first_no_double_escape():
-    # & must be replaced before < / > so we don't produce &amp;lt;.
-    assert _escape_xml("<") == "&lt;"
-    assert _escape_xml("&lt;") == "&amp;lt;"
-
-
-def test_escape_xml_none_and_non_str():
-    assert _escape_xml(None) == ""
-    assert _escape_xml(123) == "123"
-
-
-def test_escape_xml_neutralises_script_tag():
-    out = _escape_xml("<script>alert(1)</script>")
-    assert "<script>" not in out
-    assert out == "&lt;script&gt;alert(1)&lt;/script&gt;"
 
 
 # ═══════════════════════════════════════════════════════════════════

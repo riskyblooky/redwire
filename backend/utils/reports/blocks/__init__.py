@@ -41,6 +41,11 @@ KINDS = (
 STRUCTURAL = ('cover', 'contents', 'risk_overview', 'attack_narrative')
 
 
+def _known(formats) -> tuple:
+    from utils.reports.blocks.base import DOCUMENT_FORMATS
+    return tuple(f for f in formats if f in DOCUMENT_FORMATS)
+
+
 class Block:
     """A kind, read from its module (``blocks/<kind>.py``)."""
 
@@ -50,7 +55,8 @@ class Block:
         self.label: str = module.label
         self.description: str = module.description
         self.needs: tuple = tuple(module.needs)
-        self.formats: tuple = tuple(module.formats)
+        # Only formats that exist (the Classic PDF was removed in 2.9).
+        self.formats: tuple = _known(module.formats)
         self.template: str = getattr(module, 'template', module.kind)
         self.Options = module.Options
 
@@ -67,7 +73,7 @@ class Block:
         ``formats_for(options)`` when an option is printed by fewer formats
         than the kind (the timeline is new-PDF only), else ``formats``."""
         fn = getattr(self.module, 'formats_for', None)
-        return tuple(fn(options or {})) if fn else self.formats
+        return _known(fn(options or {})) if fn else self.formats
 
     def defaults(self) -> dict:
         return self.Options().model_dump(mode='json')

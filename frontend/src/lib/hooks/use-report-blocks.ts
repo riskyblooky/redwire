@@ -37,9 +37,8 @@ export interface JsonSchema {
     $defs?: Record<string, JsonSchema>;
 }
 
-/** Outputs a block can print in: the new PDF engine, the Classic one, Word,
- *  HTML, Markdown. The spreadsheet and JSON exports lay out no blocks. */
-export type DocumentFormat = 'pdf' | 'pdf_classic' | 'docx' | 'html' | 'markdown';
+/** Outputs a block can print in: PDF, Word, HTML, Markdown. The spreadsheet and JSON exports lay out no blocks. */
+export type DocumentFormat = 'pdf' | 'docx' | 'html' | 'markdown';
 
 export interface ReportBlockKind {
     kind: string;

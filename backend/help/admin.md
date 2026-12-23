@@ -655,7 +655,7 @@ Keep the key with `VAULT_ENCRYPTION_KEY` and out of backups, because a leaked ke
 
 ### Accessible PDF reports
 
-PDFs from the new engine are **tagged PDFs**: they carry a structure tree (headings, paragraphs, lists, tables with their header cells, figures with alternative text, links), the document language and title, so screen readers and reflow work. Every image has alternative text: an evidence item's description (else "Screenshot: *file name*"), a pasted image's alt text (else "Image: *file name*"), the logo, and a summary of each chart's numbers. When a theme hides evidence file names, the fallback is the figure number instead. A password-protected PDF keeps the accessibility and copy permissions, so assistive technology can still read it once opened. The Classic engine's PDFs are not tagged.
+PDF reports are **tagged PDFs**: they carry a structure tree (headings, paragraphs, lists, tables with their header cells, figures with alternative text, links), the document language and title, so screen readers and reflow work. Every image has alternative text: an evidence item's description (else "Screenshot: *file name*"), a pasted image's alt text (else "Image: *file name*"), the logo, and a summary of each chart's numbers. When a theme hides evidence file names, the fallback is the figure number instead. A password-protected PDF keeps the accessibility and copy permissions, so assistive technology can still read it once opened.
 
 Tagged PDF, validated against the PDF/UA-1 rules by an automated check: every change to RedWire renders sample reports (each marking profile, every block and image kind, a letter, a draft) and runs veraPDF on them, and the build fails on any rule failure. The PDF/UA claim itself follows a manual check, which a validator cannot do. Until that check has been done and recorded, RedWire does not describe its PDFs as PDF/UA.
 
@@ -941,15 +941,6 @@ the save buttons).
 - **Finding scoring models** — which scoring models are available, the
   default for new findings, and optionally one model locked site-wide
   (engagements can narrow the set unless a model is locked).
-- **Default PDF engine** — which engine builds PDF reports. *New* (the
-  default) is the current engine with the new look; *Classic* is the
-  previous engine, kept for one release as a fallback and then removed.
-  Anyone generating a report can also pick *Classic* for that one report.
-  If the new engine gets a report wrong, set *Classic* here to switch
-  everyone back; nothing in the data changes, so switching again is safe.
-  The server setting `PDF_ENGINE_FORCE=reportlab` (or `weasyprint`) in `.env`
-  overrides both this card and the per-report choice (recreate the backend
-  after changing it); the card says so when it is set.
 - **Infrastructure** — allow on-demand DNS checks (A / AAAA / CNAME, run
   from the RedWire server only when someone clicks *Check now*; off by
   default) and the currency for server and domain costs (changing it

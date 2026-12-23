@@ -3,7 +3,7 @@
 Plain data, no rendering library: the paged engine's ``@font-face`` writer,
 its URL fetcher's ``rw-font:`` allowlist, the theme token writer
 (``tokens.py``) and the tests all read from here, so a family exists in one
-place. The ReportLab engine keeps its own table in ``pdf/fonts.py``.
+place.
 
 Every family name is ours (``RW ...``), so a stylesheet can never pick up a
 system font by accident: fontconfig only ever sees names we registered.
@@ -162,7 +162,7 @@ def font_face_css(families: Optional[Iterable[str]] = None, *, cjk: bool = True,
     return "\n".join(rules)
 
 
-# Same ranges as pdf/fonts._is_cjk: Hangul Jamo, CJK radicals to CJK
+# Hangul Jamo, CJK radicals to CJK
 # Unified Ideographs (incl. kana and CJK punctuation), Hangul syllables,
 # compatibility forms, half/full-width forms, and the supplementary planes.
 _CJK_RE = re.compile(

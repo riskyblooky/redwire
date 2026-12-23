@@ -3,7 +3,8 @@ variables in report text (9.4), finding and figure mentions (7.3) and the
 content library (9.5).
 
 - the resolver: whitelist only, one pass, values escaped, unknown / empty
-  left as typed, dotted names; values equal to the Word context's; counts
+  printed as nothing in the document (as typed in the author's preview),
+  dotted names; values equal to the Word context's; counts
   of what the document holds (the disclosure rule); re-resolved when the
   report's reference is set; cover and zones;
 - mentions: current and frozen references in every format, excluded
@@ -147,14 +148,20 @@ def test_title_subtitle_and_reference_are_resolved_and_re_resolved():
     doc = _doc([_blk("text", "T", "Ref {{ report.ref }} for {{ report.title }}; contact {{ client.contact_name }}")],
                theme=theme, client=client)
     assert doc.title == "Op assessment" and doc.subtitle == "For ACME Ltd"
-    assert doc.blocks[0].content == ("Ref {{ report.ref }} for Op assessment; contact {{ client.contact_name }}")
+    # No value yet: nothing in the document, listed for pre-flight.
+    assert doc.blocks[0].content == "Ref  for Op assessment; contact "
     issue = doc.variable_issues[0]
     assert issue["section_id"] == doc.blocks[0].section_id
     assert set(issue["unavailable"]) == {"report.ref", "client.contact_name"}
     doc.use_report_identity("RT-9", "1.0")
     assert doc.blocks[0].content.startswith("Ref RT-9 for Op assessment")
     assert doc.sections[0].content == doc.blocks[0].content
-    assert doc.resolve_plain("{{ report.ref }} v{{ report.version }} {{ nope }}") == "RT-9 v1.0 {{ nope }}"
+    assert doc.resolve_plain("{{ report.ref }} v{{ report.version }} {{ nope }}") == "RT-9 v1.0 "
+    # The author's preview keeps what could not be filled in as typed.
+    doc.show_unresolved = True
+    doc.resolve_variables()
+    assert doc.blocks[0].content == "Ref RT-9 for Op assessment; contact {{ client.contact_name }}"
+    assert doc.resolve_plain("v{{ report.version }} {{ nope }}") == "v1.0 {{ nope }}"
 
 
 def test_library_text_takes_variables_too():
@@ -170,7 +177,7 @@ def test_zones_are_resolved_in_the_paged_job(tmp_path):
     gen = PagedReportGenerator(_eng(), [_blk("text", "T", "x")], [], [], theme=theme)
     gen.doc.use_report_identity("RT-1", None)
     zones = build_job(gen, str(tmp_path))["paged"]["theme"]["zones"]
-    assert zones["hl"] == "Op · RT-1" and zones["fc"] == "{{ bad }}"
+    assert zones["hl"] == "Op · RT-1" and zones["fc"] == ""
 
 
 # ── mentions ────────────────────────────────────────────────────────────────
@@ -281,16 +288,13 @@ def test_html_report_mentions_open_the_finding_in_the_viewer():
     assert "rw:finding" not in blob
 
 
-def test_markdown_word_and_classic_print_plain_references():
+def test_markdown_and_word_print_plain_references():
     from docx import Document
     from utils.reports.markdown_report import MarkdownReportGenerator
-    from utils.reports.pdf.generator import PDFReportGenerator
     from utils.reports.word.generator import DocxReportGenerator, starter_template_bytes
     sections, findings, _ = _mention_fixture()
     md = MarkdownReportGenerator(_eng(), sections, findings, []).generate()
     assert "Worst is F01, then F02" in md and "rw:" not in md and "finding not in this report" in md
-    pdf = " ".join(pdf_pages_text(PDFReportGenerator(_eng(), sections, findings, []).generate()))
-    assert "Worst is F01, then F02" in pdf and "rw:" not in pdf
     gen = DocxReportGenerator(_eng(), sections, findings, [], template_bytes=starter_template_bytes(),
                               storage=_Storage({"k1": _png()}))
     d = Document(io.BytesIO(gen.generate()))

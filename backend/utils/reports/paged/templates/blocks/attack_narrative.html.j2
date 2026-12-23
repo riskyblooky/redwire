@@ -1,16 +1,35 @@
 {%- from 'macros/block.html.j2' import cls, title -%}
 {%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
-{#- The attack narrative. Graph: the whole engagement's attack graph, on its
-    own page (only built when small enough to read on paper,
+{#- The attack narrative. Path view: one numbered figure per attack path,
+    each with its caption (marked, and mark strips at the table anchors:
+    the highest mark of what it names), on a landscape page of its own when
+    wide (the block's heading goes with the first one, and the line about
+    the other findings with the last). Everything view: the whole engagement's attack graph, on its own
+    page (only built when small enough to read on paper,
     svg.graph_is_drawable). Timeline: the steps in the order they were run,
     a table marked like the others (its highest row mark; a row carries the
     highest of its test case and the findings it names). -#}
-<section class="rw-block rw-block-narrative{{ ' rw-block-graph rw-break' if b.svg else '' }}{{ cls(b) }}" id="{{ b.id }}">
-{{ title(b) }}
+{%- macro others(b) -%}
+{% if b.others %}<p class="rw-summary-line rw-path-others">{{ b.others }}{% if b.others_link %} See <a href="{{ b.others_link.href }}">{{ b.others_link.title }}</a>.{% endif %}</p>{% endif %}
+{%- endmacro -%}
+<section class="rw-block rw-block-narrative{{ ' rw-block-graph rw-break' if b.svg else '' }}{{ cls(b) }}"{% if not b.lead_landscape %} id="{{ b.id }}"{% endif %}>
+{% if not b.lead_landscape %}{{ title(b) }}{% endif %}
 {% if b.svg %}<div class="rw-chart rw-graph">{{ b.svg }}</div>{% endif %}
 {% if b.preview_note %}<p class="rw-preview-note">{{ b.preview_note }}</p>{% endif %}
+{% if b.no_path %}<p class="rw-summary-line">{{ b.no_path }}</p>{{ others(b) }}{% endif %}
+{% for fig in b.figures %}
+<div class="rw-path-fig{{ ' rw-landscape' if fig.landscape else '' }}"{% if loop.first and b.lead_landscape %} id="{{ b.id }}"{% endif %}>
+{% if loop.first and b.lead_landscape %}{{ title(b) }}{% endif %}
+{% if loop.first and b.intro %}<p class="rw-summary-line">{{ b.intro }}</p>{% endif %}
+{{ strips(fig.above) }}
+<div class="rw-chart rw-path-chart">{{ fig.svg }}
+<p class="rw-caption rw-path-caption">{{ pm(fig.mark) }}<span class="rw-figno">Figure {{ fig.number }}.</span>{% if fig.label %} {{ fig.label }}{% endif %} {{ fig.caption }}</p></div>
+{{ strips(fig.below) }}
+{% if loop.last %}{{ others(b) }}{% endif %}
+</div>
+{% endfor %}
 {% if b.timeline %}
-{% if b.svg %}<h2 class="rw-subhead rw-timeline-head">{{ pm(v.structural_mark) }}Timeline</h2>{% endif %}
+{% if b.svg or b.figures %}<h2 class="rw-subhead rw-timeline-head">{{ pm(v.structural_mark) }}Timeline</h2>{% endif %}
 {% if not b.rows %}<p class="rw-empty">No steps recorded: no test case has a result yet.</p>
 {% else %}
 <p class="rw-summary-line">{{ b.summary }}</p>

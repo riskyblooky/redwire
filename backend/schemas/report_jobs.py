@@ -17,12 +17,13 @@ MAX_BUNDLE_ITEMS = 6
 
 class ReportJobItem(BaseModel):
     """One file of a bundle. Omitted fields take the request's top-level
-    value (``layout_id``, ``report_format``, ``docx_template_id``,
-    ``pdf_engine``); everything else (engagement, theme, marking profile,
+    value (``layout_id``, ``report_format``, ``docx_template_id``);
+    everything else (engagement, theme, marking profile,
     selection, reference / version, draft, PDF password) is shared."""
     layout_id: Optional[str] = Field(None, max_length=UUID_FIELD)
     report_format: Optional[ReportFormat] = None
     docx_template_id: Optional[str] = Field(None, max_length=UUID_FIELD)
+    # Ignored since 2.9 (one PDF engine); accepted for one release.
     pdf_engine: Optional[Literal["reportlab", "weasyprint"]] = None
     # What the file is ("Executive brief"); default: the layout's name.
     label: Optional[str] = Field(None, max_length=80)

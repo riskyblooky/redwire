@@ -8,7 +8,7 @@ attack chain (attack_narrative's timeline), the issued reports a retest
 compares with and the state of their findings (retest_results), the
 evidence attached to test cases (a test cases block printing evidence),
 the attack chain with its entry points and its findings' severity
-(fix_priorities), the layout's settings and the linked client (the
+(fix_priorities, attack_narrative's attack path view), the layout's settings and the linked client (the
 ``client.*`` variables in report text).
 
 Loaded only for the blocks the layout has, then passed to every generator
@@ -92,7 +92,7 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
     if testcase_evidence_wanted(specs):
         extras['testcase_evidence'] = await _testcase_evidence(db, engagement.id)
 
-    if 'fix_priorities' in kinds:
+    if kinds & {'fix_priorities', 'attack_narrative'}:
         extras['attack_paths'] = await _attack_path_inputs(db, engagement.id)
 
     # The linked client, for the client.* variables in report text

@@ -1,6 +1,5 @@
-"""The word "DRAFT" as glyph outlines, for the draft watermark of both PDF
-engines (``pdf/watermark.py`` draws it on a ReportLab canvas,
-``paged/watermark.py`` writes it as SVG). Liberation Sans Bold, the
+"""The word "DRAFT" as glyph outlines, for the PDF's draft watermark
+(``paged/watermark.py`` writes it as SVG). Liberation Sans Bold, the
 bundled sans (SIL OFL 1.1). Plain data: no rendering library."""
 
 # Glyph outlines in font units (units per em 2048): M x y / L x y /

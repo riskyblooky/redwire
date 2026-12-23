@@ -92,8 +92,7 @@ class ReportTheme(Base, AuditMixin):
 
     # ── v2: the paged engine's theme (docs/report-engine-weasyprint.md 8.1).
     # Five choices plus token overrides; utils/reports/tokens.py derives the
-    # look from them. The ReportLab engine never reads these: it keeps the
-    # columns above until it is deleted. Values are validated at the API.
+    # look from them. Values are validated at the API.
     brand_color = Column(String(9), nullable=True)           # hex
     font_pair = Column(String(20), nullable=True)            # classic | formal | modern
     cover_style = Column(String(20), nullable=True)          # dark | light | band | image

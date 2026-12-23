@@ -242,6 +242,7 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("counts.testcases.partial", "number", "Partially detected.", 2),
     ("counts.testcases.missed", "number", "Not detected.", 4),
     ("counts.shows_detection", "bool", "True once any test case has a detection verdict.", True),
+    ("counts.shows_testcases", "bool", "True when the layout brings test cases into the report.", True),
     ("counts.cleanup", "number", "Cleanup artifacts in the report.", 3),
 ]
 

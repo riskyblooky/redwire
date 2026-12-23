@@ -219,7 +219,7 @@ def _filtered_layout():
 
 
 def _outputs(sections, findings, testcases, cleanup):
-    from utils.reports import HTMLReportGenerator, MarkdownReportGenerator, PDFReportGenerator
+    from utils.reports import HTMLReportGenerator, MarkdownReportGenerator
     from utils.reports.paged import PagedReportGenerator
     from utils.reports.word.generator import DocxReportGenerator
     args = (_engagement(), sections, findings, testcases, cleanup)
@@ -228,7 +228,6 @@ def _outputs(sections, findings, testcases, cleanup):
         docx_xml = z.read("word/document.xml").decode("utf-8")
     return {
         "pdf": "\n".join(pdf_pages_text(PagedReportGenerator(*args).generate())),
-        "pdf_classic": "\n".join(pdf_pages_text(PDFReportGenerator(*args).generate())),
         "html": HTMLReportGenerator(*args).generate(),
         "markdown": MarkdownReportGenerator(*args).generate(),
         "docx": docx_xml,
@@ -357,13 +356,12 @@ def test_summary_without_details_carries_no_finding_body():
 def test_structural_parts_print_only_when_the_layout_has_them():
     findings, _, _ = _data()
     bare = [_blk("finding_details", "Details")]
-    classic = "\n".join(pdf_pages_text(__import__("utils.reports", fromlist=["PDFReportGenerator"])
-                                       .PDFReportGenerator(_engagement(), bare, findings, []).generate()))
-    assert "TABLE OF CONTENTS" not in classic and "EXPOSURE BY ASSET" not in classic
+    from utils.reports.paged import PagedReportGenerator
+    pdf = "\n".join(pdf_pages_text(PagedReportGenerator(_engagement(), bare, findings, []).generate()))
+    assert "Contents" not in pdf and "EXPOSURE BY ASSET" not in pdf
     full = [_blk("contents", "Contents"), _blk("risk_overview", "Overview")] + bare
-    classic = "\n".join(pdf_pages_text(__import__("utils.reports", fromlist=["PDFReportGenerator"])
-                                       .PDFReportGenerator(_engagement(), full, findings, []).generate()))
-    assert "TABLE OF CONTENTS" in classic and "EXPOSURE BY ASSET" in classic
+    pdf = "\n".join(pdf_pages_text(PagedReportGenerator(_engagement(), full, findings, []).generate()))
+    assert "Contents" in pdf and "EXPOSURE BY ASSET" in pdf
     from utils.reports import HTMLReportGenerator
     meta = _payload(HTMLReportGenerator(_engagement(), bare, findings, []).generate())
     assert meta["theme"]["overview"] is False and meta["theme"]["graph"] is False
@@ -411,10 +409,10 @@ def test_block_notes_name_the_formats_that_skip_a_block():
     sections = [_blk("text", "Letter"), _blk("key_facts", "At a glance"), _blk("contents", "Contents")]
     every = block_notes(sections)
     assert [n["section_id"] for n in every] == [sections[1].id, sections[2].id]
-    assert "Classic PDF" in every[0]["message"] and "Word" in every[0]["message"]
-    assert block_notes(sections, "pdf", "weasyprint") == []
-    classic = block_notes(sections, "pdf", "reportlab")
-    assert [n["section_id"] for n in classic] == [sections[1].id]
+    assert "Classic" not in every[0]["message"] and "Word" in every[0]["message"]
+    assert block_notes(sections, "pdf") == []
+    word = block_notes(sections, "docx")
+    assert [n["section_id"] for n in word] == [sections[1].id]
     md = block_notes(sections, "markdown")
     assert [n["section_id"] for n in md] == [sections[1].id, sections[2].id]
     assert block_notes(sections, "xlsx") == [] and block_notes(sections, "json_layout_zip") == []

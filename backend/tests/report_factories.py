@@ -83,8 +83,7 @@ _SECTIONS = [
 
 def pdf_pages_text(pdf: bytes) -> list[str]:
     """Text on each page, in page order, extracted with pypdf, so it reads
-    both PDF engines (ReportLab's plain content streams and WeasyPrint's
-    subset fonts). Whitespace is collapsed to single spaces. A file that
+    WeasyPrint's subset fonts. Whitespace is collapsed to single spaces. A file that
     needs a password to open yields no pages.
 
     pypdf can return very small text letter-spaced ("D i s t r i b u t e");

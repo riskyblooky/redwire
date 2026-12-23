@@ -133,18 +133,15 @@ def test_paged_count_only_overview_and_key_facts(tmp_path):
     assert [t["value"] for t in facts["tiles"]] == ["1", "2", "2", "6"]
     ov = next(b for b in view["blocks"] if b["kind"] == "overview")
     assert ov["rating"] == "Critical" and ov["exposure"] is None
-    assert [t["label"] for t in ov["tiles"]] == ["Findings", "Test cases", "Fixed"]
+    # No block brings test cases in: no "0 test cases" figure.
+    assert [t["label"] for t in ov["tiles"]] == ["Findings", "Fixed"]
     for leak in ("Crit title", "secret-asset", "crit.pdf"):
         assert leak not in html
 
 
-def test_classic_pdf_and_html_count_only_overview():
+def test_html_count_only_overview():
     from utils.reports.html_report import HTMLReportGenerator
-    from utils.reports.pdf.generator import PDFReportGenerator
     sections = [_blk("text", "Intro", "Body"), _blk("risk_overview", "Overview")]
-    text = " ".join(pdf_pages_text(PDFReportGenerator(_eng(), sections, _mixed(), []).generate()))
-    assert "RISK OVERVIEW" in text and "6 findings rated" in text and "Crit title" not in text
-    assert "secret-asset" not in text
     data = _payload(HTMLReportGenerator(_eng(), sections, _mixed(), []).generate())
     assert data["findings"] == [] and sum(r["n"] for r in data["tally"]) == 6
     assert {r["sev"] for r in data["tally"]} == {"critical", "high", "medium", "low", "info"}
@@ -232,7 +229,8 @@ async def test_the_seven_are_seeded_once_with_their_blocks(db_session):
     from utils.reports.blocks import FINDING_BLOCKS, get
     assert not any(k in FINDING_BLOCKS or "findings" in get(k).needs and k not in ("key_facts",)
                    for k in _kinds(t["attestation-letter"]))
-    assert t["attestation-letter"].settings == {"kind": "letter"} and t["retest-letter"].settings["kind"] == "letter"
+    assert t["attestation-letter"].settings == {"kind": "letter", "cover_title": "Attestation Letter"}
+    assert t["retest-letter"].settings["kind"] == "letter"
     assert t["external-pentest"].engagement_types == ["External Penetration Test", "External Pentest"]
     assert t["red-team"].engagement_types == ["Red Team", "Purple Team"]
     assert t["executive-brief"].engagement_types == [] and t["attestation-letter"].engagement_types == []
@@ -425,7 +423,7 @@ async def _fixture(db):
 
 
 def _text_of(fmt: str, content: bytes) -> str:
-    if fmt in ("pdf", "pdf_classic"):
+    if fmt == "pdf":
         return " ".join(pdf_pages_text(content))
     if fmt == "docx":
         from docx import Document
@@ -441,8 +439,7 @@ def _text_of(fmt: str, content: bytes) -> str:
     return content.decode("utf-8")
 
 
-_FORMATS = [("pdf", {"report_format": "pdf", "pdf_engine": "weasyprint"}),
-            ("pdf_classic", {"report_format": "pdf", "pdf_engine": "reportlab"}),
+_FORMATS = [("pdf", {"report_format": "pdf"}),
             ("docx", {"report_format": "docx"}), ("html", {"report_format": "html"}),
             ("markdown", {"report_format": "markdown"}), ("xlsx", {"report_format": "xlsx"})]
 
@@ -456,7 +453,6 @@ async def _layout_from(client, db, eng, slug):
 
 async def test_attestation_letter_prints_counts_and_nothing_about_a_finding(client, db_session, make_user,
                                                                           authenticate_as, monkeypatch):
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
     await _seed(db_session)
     admin = await make_user(role="admin", username=f"m9_{uuid.uuid4().hex[:6]}")
     authenticate_as(admin)
@@ -471,8 +467,8 @@ async def test_attestation_letter_prints_counts_and_nothing_about_a_finding(clie
     assert pf["excluded_by_layout"] == 0 and pf["numbers_new"] == 0
     assert sum(x["count"] for x in pf["excluded_by_status"]) == 1
 
-    statement = ("The assessment identified 7 findings: 1 critical, 2 high, 1 medium, 2 low and 1 informational. "
-                 "Of these, 2 are recorded as remediated.")
+    statement = ("Findings by severity: 1 critical, 2 high, 1 medium, 2 low and 1 informational (7 in total). "
+                 "Recorded as remediated: 2.")
     for fmt, extra in _FORMATS:
         r = await client.post("/reports/generate", json={**body, **extra})
         if fmt == "xlsx":
@@ -503,7 +499,6 @@ async def test_attestation_letter_prints_counts_and_nothing_about_a_finding(clie
 
 async def test_executive_brief_prints_no_medium_finding(client, db_session, make_user, authenticate_as,
                                                          monkeypatch):
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
     await _seed(db_session)
     admin = await make_user(role="admin", username=f"m9_{uuid.uuid4().hex[:6]}")
     authenticate_as(admin)
@@ -518,7 +513,7 @@ async def test_executive_brief_prints_no_medium_finding(client, db_session, make
         text = _text_of(fmt, r.content)
         found = [s for s in absent if s.lower() in text.lower()]
         assert not found, (fmt, found)
-        if fmt in ("pdf", "pdf_classic", "docx", "markdown", "xlsx"):
+        if fmt in ("pdf", "docx", "markdown", "xlsx"):
             assert "ZQ crit title" in text and "ZQ high fixed title" in text, fmt
         if fmt == "html":
             titles = {f["title"] for f in _payload(r.content.decode())["findings"]}
@@ -537,7 +532,7 @@ async def test_an_install_seeded_before_2_8_gains_fix_priorities_and_the_brief_c
     from utils.seed_ledger import SeedLedger
     await _seed(db_session)
     t = await _templates(db_session)
-    assert t["executive-brief"].settings == {"cover_title": "Executive brief"}
+    assert t["executive-brief"].settings == {"cover_title": "Executive brief", "kind": "letter"}
     for slug in ("internal-pentest", "red-team"):
         for row in list(t[slug].sections):
             if row.block_type == "fix_priorities":

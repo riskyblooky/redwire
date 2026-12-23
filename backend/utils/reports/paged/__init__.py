@@ -1,8 +1,7 @@
 """PDF reports from HTML and CSS (WeasyPrint): the paged engine.
 
-Design: ``docs/report-engine-weasyprint.md``. It replaces the ReportLab
-engine (``utils/reports/pdf/``) in stages; until the switch it is chosen per
-generation by administrators (``utils/reports/paged/engine.py``).
+Design: ``docs/report-engine-weasyprint.md``. The only PDF engine since 2.9
+(the ReportLab "Classic" engine it replaced was removed).
 
 - ``job.py``       web worker: the render job (serialised context, tokens,
                    page options) and image staging
@@ -60,13 +59,11 @@ def estimate_pages(findings: int, images: int = 0, text_sections: int = 0, table
 
 
 TOO_LARGE_ADVICE = ('To make it smaller: leave evidence images out (they can go in an appendix '
-                    'report), split it by severity into two reports with the severity filter, or '
-                    'generate this one with the current PDF engine.')
+                    'report), or split it by severity into two reports with the severity filter.')
 
 
 class PagedReportGenerator:
-    """Same constructor and attributes as ``PDFReportGenerator``, so the
-    route chooses between the engines in one place."""
+    """The PDF generator: the same constructor as the other formats'."""
 
     # Who generated the report, for the PDF's Author field.
     author: Optional[str] = None

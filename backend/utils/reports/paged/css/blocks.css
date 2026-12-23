@@ -113,6 +113,11 @@
 
 /* ── finding details: one finding per page ─────────────────────────── */
 .rw-finding { break-before: page; }
+/* The first finding follows the block's heading on the same page (the
+   heading and the block's own page break start the page); the others
+   each start a new one. */
+.rw-finding.rw-lead { break-before: auto; }
+.rw-doc .rw-block-details > .rw-chapter { break-after: avoid; }
 .rw-doc .rw-finding-title { font-size: 16pt; font-weight: 600; margin: 1mm 0 calc(4mm * var(--rw-space));
   bookmark-level: 2; bookmark-label: attr(data-bm); }
 .rw-doc .rw-finding-title { bookmark-level: 2; }

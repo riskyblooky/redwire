@@ -455,7 +455,7 @@ def _unique_name(name: str, layout_name: str, taken: set) -> str:
 def _settings_json(config) -> str:
     """The request as saved with a report (``store_generated_report``): the
     password replaced by ``password_protected``."""
-    stored = config.model_dump(mode='json', exclude={'pdf_password'})
+    stored = config.model_dump(mode='json', exclude={'pdf_password', 'pdf_engine'})
     if config.pdf_password is not None:
         stored['password_protected'] = True
     return json.dumps(stored)

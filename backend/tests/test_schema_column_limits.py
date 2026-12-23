@@ -112,7 +112,6 @@ NO_MODEL = {
     "QueryFilter": "query preview, not persisted",
     "QueryPreviewRequest": "query preview, not persisted",
     "RecoveryCodesRegenerateRequest": "password + TOTP check",
-    "ReportEngineSettingUpdate": "site setting (a fixed choice)",
     "ReportConfiguration": "report request, not persisted",
     "ReportJobRequest": "render job request (a report request plus a bundle), kept in Redis, not a table",
     "ReportJobItem": "one file of a render job bundle, kept in Redis, not a table",

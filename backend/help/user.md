@@ -462,24 +462,18 @@ copied, and screen readers can read it. RedWire never stores the password, only 
 protected, so send it to the client separately (not in the same email). The
 preview shows the protected file, so your browser asks for the password too.
 
-**Accessible PDFs.** PDFs from the new engine are tagged PDFs: screen readers
+**Accessible PDFs.** PDF reports are tagged PDFs: screen readers
 follow their headings, tables and links, and every image has a text
 alternative. Give evidence a description: it is the caption and what a screen
 reader says for the picture (without one it says "Screenshot" and the file's
 name). A pasted image is described by its alt text, the text in `![...](...)`
 in Markdown; the editor fills in the file's name when you paste one, so
-replace it with a short description of what the image shows. The Classic
-engine's PDFs are not tagged.
+replace it with a short description of what the image shows.
 
-**PDF engine.** PDFs are built by a new engine with the new look (see
-*Report themes* under [Templates](#templates)). For one release the previous
-engine stays available: pick **Classic (fallback)** under **PDF Engine** in the
-generator to build one report with it, for example if something prints wrong
-in the new one (and please tell your administrator). The saved report
-remembers the choice, so *Regenerate with the same settings* uses Classic
-again; a report made with the default keeps following the default. An
-administrator can change the default under **Admin › Policies**, and the
-server can force one engine, in which case the choice is greyed out.
+**One PDF engine.** RedWire 2.9 removed the Classic PDF engine: every PDF is
+built with the look set by the report theme (see *Report themes* under
+[Templates](#templates)). Regenerating a report saved with Classic builds it
+with the same engine as every other PDF.
 
 **Findings spreadsheet.** The *Findings Spreadsheet (.xlsx)* format writes one
 row per finding the report includes, with the same selection, order and
@@ -532,7 +526,7 @@ reusable layout, under Templates › Report Layouts):
   block there, and **Save Layout** is in the header. Several text blocks can
   be edited live with others at once. **Close** or Esc goes back to the list.
 - **Preview** (with `report_generate`) shows the selected block beside the
-  editor as the new PDF engine prints it, with this engagement's data and the
+  editor as the PDF prints it, with this engagement's data and the
   theme and marking chosen in the generator, about a second after you stop
   editing, unsaved changes included. A long block shows its first pages and
   first few findings, test cases or cleanup items. If someone else's preview
@@ -565,17 +559,18 @@ example of each; every format fills them in when the report is generated.
 Counts are of what the report holds: a finding no block lets in isn't
 counted, and test case counts are zero without a test cases block. A value is
 printed as text, never as formatting. A variable that RedWire doesn't know,
-or that has no value (no client contact, no reference set), is printed as
-typed, and the pre-flight check lists it.
+or that has no value (no client contact, no reference set), prints as
+nothing in the report; the block preview shows it as typed so you can spot
+it, and the pre-flight check lists it.
 
 **Mentioning findings and figures.** In an engagement's layout, **Mention
 finding** above a text block lists the engagement's findings with the number
 each has in this layout ("—" for one the layout leaves out); picking one
 inserts a link such as *F03*. The report always prints the finding's current
 number, or its permanent number once a report holding it was issued, so
-renumbering never leaves a stale reference. In the new PDF engine it is a link
-to the finding's page; the HTML report opens the finding; Word, Markdown and
-the Classic PDF print the number. **Mention figure** links to an evidence
+renumbering never leaves a stale reference. In the PDF it is a link
+to the finding's page; the HTML report opens the finding; Word and Markdown
+print the number. **Mention figure** links to an evidence
 image the report prints: the new PDF prints *Figure N* (numbered as the
 figures are) linked to it; the other formats print its caption and finding,
 e.g. “Login page” (F03). A mention of a finding or figure the report leaves
@@ -608,11 +603,39 @@ and what the defenders saw:
   its ATT&CK techniques, the findings it led to (linked test case findings and
   chain links) and the test cases it led on to. Test cases with a result but
   no recorded run time come last, under *Time not recorded*; turn on *Test
-  cases not run yet* to list those too. Only the new PDF prints the timeline;
-  the Classic PDF and the HTML report print the graph and the pre-flight
-  check says so.
+  cases not run yet* to list those too. Only the PDF prints the timeline;
+  the HTML report prints the graph and the pre-flight check says so.
 
-  **Unlinked findings** decides what the graph does with findings linked only
+  **Graph** picks what the PDF graph shows. **Attack path** (the default)
+  draws only the path the attack took: the attack chain (Links & chains), and
+  beside each test case on it the findings it led to. Each separate part of
+  the chain is one numbered figure. The box where it started is marked
+  *Start* (where the attacker node points in, else the step nothing leads
+  to) and the box where it stopped *Objective*. Each test case shows the time
+  it ran and whether it was detected (your detection results' names), each
+  finding its severity and the asset it is on, and the finding whose fix
+  breaks the path (the one *Fixes that break the attack paths* picks) is
+  marked *FIX*. The caption under the figure is worked out from the data:
+  where it started and ended, how long it took from the first to the last
+  timed step, how many steps were not detected and which fix breaks it. One
+  line under the figures says how many other findings are not on a path,
+  with a link to the findings summary (or finding details) block that lists
+  them all, when there is one. Text is never shrunk: titles wrap over up to
+  three lines, a path more than three boxes wide gets a landscape page of
+  its own, and one wider than five continues on a second row. A path too big
+  for a page is split into one figure per objective; at most six paths are
+  drawn and the rest are counted in that line. With no attack chain, each
+  test case and the findings it led to is a path. With nothing to draw the
+  block is left out of the report, as the old graph was (with the timeline,
+  one line above it says why; the block's preview says why too). A finding
+  the report leaves out never appears: the path joins over it. Test cases
+  appear as steps only when the report includes test cases (a test cases
+  block, the timeline, detection results); without them the path runs
+  through its findings alone. **Everything** is the whole engagement's
+  attack graph: every finding, test case and asset.
+
+  **Unlinked findings** (the *Everything* graph only) decides what the graph
+  does with findings linked only
   to their assets (no test case led to them and they aren't in the attack
   chain), typically a scanner import. **Group by asset** (the default) draws
   more than three of them on one asset as a single *N findings* box, as the
@@ -675,8 +698,10 @@ and what the defenders saw:
   Figures for each outcome head the table; the table lists each asset's
   state (*Affected assets*). The status *then* is worked out from the finding's history, and
   shows "—" when it can't be. With no issued report to compare with, the
-  block prints "No issued report to compare with" and the pre-flight check
-  warns. Issue the first report before generating the retest letter.
+  pre-flight check warns and the document leaves the block out (with its
+  heading shown and *Hide when empty* off, it prints the heading and "There
+  is no earlier report to compare with"). Issue the first report before
+  generating the retest letter.
 
 The disclosure rule holds in all five: a finding the layout leaves out is
 never named; in the fixes block a path through one shows "…", and a fix that
@@ -728,12 +753,17 @@ layout has a finding block, counts follow that block's filters instead.
 | Web application test | Web application tests | Cover, contents, summary, risk overview, findings summary, scope, method, finding details (description, impact, steps, "How to fix", references), severity definitions |
 | Red team | Red team and purple team | Cover, contents, executive summary, key facts on attacks, attack narrative (graph and timeline), fixes that break the attack paths, detection results, ATT&CK coverage, findings, test cases, cleanup, document control |
 | Retest letter | — | A letter: opening, retest results against the last issued report, a table of findings with their status after the retest, sign-off |
-| Executive brief | — | Cover (titled "Executive brief"), the answer in one paragraph, key facts, risk overview, Critical and High findings only, next steps |
+| Executive brief | — | A two-page letter (titled "Executive brief"): the answer in one paragraph, key facts, risk overview, Critical and High findings only, next steps |
 | Attestation letter | — | A letter that confirms testing took place: counts by severity and fixed, no finding detail |
 
-Their text uses variables and `[PLACEHOLDER: …]` guidance to replace. Edit
-them as you like: RedWire never deletes or rewrites a block you changed; after
-an upgrade it only adds a new block it ships that the layout doesn't have yet.
+Each has its own cover title (*External Penetration Test Report*, *Retest
+Letter* and so on). Their text uses variables and `[PLACEHOLDER: …]` guidance
+to replace. Edit them as you like: RedWire never deletes or rewrites a block
+you changed; after an upgrade it only adds a new block it ships that the
+layout doesn't have yet, updates the wording of a block you left as shipped,
+and sets a cover title you left empty. Layouts already made from a template
+are yours and are not changed. Key facts and the risk overview show test case
+figures only when the layout has a test cases block.
 
 **A new engagement's layout.** When an engagement has no report layout, the
 Report Builder offers the template whose *Starting layout for* names the
@@ -756,8 +786,8 @@ to use the theme's.
 in report* prints with the test case, with its own classification marking or
 the test case's. The test cases block's **Evidence** option puts it under
 each test case (the default), in an appendix after the block, or leaves it
-out. In the new PDF screenshots are numbered figures that **Mention figure**
-can link to; the Classic PDF, Word, HTML and Markdown print it too.
+out. In the PDF screenshots are numbered figures that **Mention figure**
+can link to; Word, HTML and Markdown print it too.
 
 **What the client reads:**
 
@@ -1004,12 +1034,9 @@ The **Templates** hub has a tab per kind:
   sets the cover title, page size, header and footer zones, page numbers, and
   whether the PDF has its **Risk overview** charts page and **Attack graph**
   (switch either off; they only ever appear with a finding block).
-  The new look is what PDF reports print by default. The **Classic** PDF
-  engine (the fallback, kept for one release) keeps the old look, set by the
-  fields under **Legacy (old engine)** (collapsed): colours, table header
-  colours, font, cover template and the severity bar beside each finding's
-  title. New-engine PDFs ignore those fields; the HTML and Word reports still
-  take their brand and severity colours from them.
+  The fields under **Legacy (old engine)** (collapsed) belonged to the
+  Classic PDF engine, removed in 2.9: PDFs ignore them, and the HTML and Word
+  reports still take their brand and severity colours from them.
 - <span class="rw-icon rw-icon-FileText text-sky-400"></span> **Word templates**
   — your own .docx report designs for the Word format (below).
 - <span class="rw-icon rw-icon-Shield text-violet-400"></span> **Marking profiles**

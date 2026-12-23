@@ -70,7 +70,7 @@ def test_seeded_system_theme_is_the_new_look():
     from seed_defaults import _DEFAULT_REPORT_THEME as seed
     new_look = _migration().NEW_LOOK
     assert {k: seed[k] for k in new_look} == new_look and seed["schema_version"] == 2
-    # The old columns stay as they were: the ReportLab engine reads them.
+    # The old columns stay as they were (the HTML and Word reports read them).
     assert seed["primary_color"] == "#DC2626" and seed["font_family"] == "Helvetica"
 
 

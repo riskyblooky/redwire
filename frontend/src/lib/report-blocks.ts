@@ -14,9 +14,9 @@ import type { JsonSchema, ReportBlockKind } from '@/lib/hooks/use-report-blocks'
 
 // ── Formats ──
 
-export const DOCUMENT_FORMATS = ['pdf', 'pdf_classic', 'docx', 'html', 'markdown'] as const;
+export const DOCUMENT_FORMATS = ['pdf', 'docx', 'html', 'markdown'] as const;
 export const FORMAT_LABELS: Record<string, string> = {
-    pdf: 'PDF', pdf_classic: 'Classic PDF', docx: 'Word', html: 'HTML', markdown: 'Markdown',
+    pdf: 'PDF', docx: 'Word', html: 'HTML', markdown: 'Markdown',
 };
 
 /** Document formats that leave this block out. */
@@ -208,6 +208,7 @@ const KEY_LABELS: Record<string, string> = {
     show_refs: 'Findings and test cases', all_tactics: 'Every tactic', baseline: 'Compare with',
     show_new: 'New findings', only_in_document: 'Only findings in this report',
     show_paths: 'Paths each fix breaks', paths_each: 'Paths listed per fix', show_graph: 'Attack graph with the fixes',
+    view: 'Graph',
 };
 
 function sentenceCase(s: string): string {
@@ -250,6 +251,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
         attacks_blocked: 'Attacks blocked', detected: 'Detected', missed: 'Missed', custom: 'Custom value',
     },
     mode: { graph: 'Attack graph', timeline: 'Timeline', both: 'Graph and timeline' },
+    view: { path: 'Attack path', everything: 'Everything' },
     unlinked_findings: { group: 'Group by asset', show: 'Show each one', hide: 'Leave out' },
     outcomes: { detected: 'Detected', partial: 'Partially detected', missed: 'Not detected', not_assessed: 'Not assessed' },
     style: { table: 'Table', heatmap: 'Heat map' },

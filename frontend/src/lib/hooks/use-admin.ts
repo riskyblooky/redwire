@@ -315,36 +315,6 @@ export function useUpdatePeerReviewConfig() {
     });
 }
 
-// ── PDF report engine (site default while both engines exist) ──
-
-export interface ReportEngineSetting {
-    /** The site default: `weasyprint` (new) or `reportlab` (Classic, the rollback). */
-    pdf_engine: 'weasyprint' | 'reportlab';
-    /** PDF_ENGINE_FORCE on the server, which overrides everything (read-only). */
-    forced: 'weasyprint' | 'reportlab' | null;
-}
-
-export function useReportEngineSetting() {
-    return useQuery<ReportEngineSetting>({
-        queryKey: ['admin', 'report-engine'],
-        queryFn: async () => (await api.get('/admin/settings/report-engine')).data,
-        staleTime: 60_000,
-    });
-}
-
-export function useUpdateReportEngineSetting() {
-    const queryClient = useQueryClient();
-    return useMutation({
-        mutationFn: async (pdf_engine: ReportEngineSetting['pdf_engine']) =>
-            (await api.put('/admin/settings/report-engine', { pdf_engine })).data as ReportEngineSetting,
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['admin', 'report-engine'] });
-            // The Reporting tab labels its engine choice from the preflight.
-            queryClient.invalidateQueries({ queryKey: ['report-preflight'] });
-        },
-    });
-}
-
 // ── Scoring policy (which scoring models may be used, site-wide) ──
 
 export interface ScoringPolicyModelInfo { id: string; label: string; }

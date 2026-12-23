@@ -110,8 +110,10 @@ def test_the_phase_4_kinds_are_registered_with_their_options():
 
 def test_the_narrative_needs_test_cases_only_for_its_timeline():
     findings, tcs, extras = _world()
-    graph = _doc([_blk("attack_narrative", options={"mode": "graph"}), _crit_high()], list(findings), list(tcs))
-    assert graph.testcases == []
+    for view in ("path", "everything"):
+        graph = _doc([_blk("attack_narrative", options={"mode": "graph", "view": view}), _crit_high()],
+                     list(findings), list(tcs))
+        assert graph.testcases == [], view
     for mode in ("timeline", "both"):
         doc = _doc([_blk("attack_narrative", options={"mode": mode}), _crit_high()], list(findings), list(tcs))
         assert len(doc.testcases) == 4, mode
@@ -119,7 +121,7 @@ def test_the_narrative_needs_test_cases_only_for_its_timeline():
         from utils.reports.word.context import serialize_report
         assert serialize_report(doc)["counts"]["testcases"]["total"] == 4
     narrative = blocks.get("attack_narrative")
-    assert narrative.formats_of({"mode": "graph"}) == ("pdf", "pdf_classic", "html")
+    assert narrative.formats_of({"mode": "graph"}) == ("pdf", "html")     # no Classic PDF since 2.9
     assert narrative.formats_of({"mode": "both"}) == ("pdf",)
 
 
@@ -378,9 +380,20 @@ def test_retest_chosen_baseline_and_no_baseline():
     assert data["baseline"]["name"] == "Draft for review"
     assert [r["outcome"] for r in data["rows"]][:1] == ["partial"]
     assert sum(1 for r in data["rows"] if r["outcome"] == "new") == 3          # F02, F03 and F07 are new since
-    # Nothing issued at all.
-    text = _pdf_text(_letter(_crit_high()), findings, [], {"retest": {"baselines": [], "findings": {}}})
-    assert "No issued report to compare with. Issue a report of this engagement first." in text
+    # Nothing issued at all: why is for the author (pre-flight, prepare's
+    # message); the client's document never carries an instruction. With
+    # its heading and hide_when_empty off, a neutral line under it.
+    none = {"retest": {"baselines": [], "findings": {}}}
+    doc = _doc(_letter(_crit_high()), findings, [], none)
+    assert _prepare(doc, "retest_results")["message"].endswith("Issue a report of this engagement first.")
+    text = _pdf_text(_letter(_crit_high()), findings, [], none)
+    assert "Issue a report" not in text and "No issued report" not in text
+    assert "RETEST RESULTS" in text.upper() and "There is no earlier report to compare with." in text
+    # Without a heading (the retest letter's seed) or with hide_when_empty:
+    # the block is left out entirely.
+    for opts in ({"show_title": False}, {"hide_when_empty": True}):
+        text = _pdf_text(_letter(_crit_high(), retest_opts=opts), findings, [], none)
+        assert "compare with" not in text and "Retest results" not in text, opts
     from utils.reports.blocks.retest_results import choose_baseline
     assert choose_baseline([{"id": "u", "numbers": {}}], None)[1].endswith("before numbers were kept).")
 
@@ -431,7 +444,7 @@ def test_block_notes_for_the_new_kinds():
     assert [n["section_id"] for n in html] == [sections[0].id, sections[1].id]
     assert "printed in part" in html[0]["message"] and "the timeline is printed only by PDF" in html[0]["message"]
     assert "left out of the HTML report" in html[1]["message"]
-    assert block_notes(sections, "pdf", "weasyprint") == []
+    assert block_notes(sections, "pdf") == []
 
 
 # ── from the database ───────────────────────────────────────────────────────
@@ -537,7 +550,7 @@ def _scanner_world(n=20):
 
 
 def _graph_layout(unlinked=None):
-    opts = {"mode": "graph", **({"unlinked_findings": unlinked} if unlinked else {})}
+    opts = {"mode": "graph", "view": "everything", **({"unlinked_findings": unlinked} if unlinked else {})}
     return [_blk("attack_narrative", "Attack narrative", opts), _blk("findings_summary", "Summary")]
 
 
@@ -590,7 +603,7 @@ async def test_generation_returns_the_left_out_graph_as_a_report_warning(client,
     await db_session.flush()
     db_session.add_all([
         ReportSection(report_layout_id=layout.id, block_type="attack_narrative", title="Attack narrative",
-                      options={"mode": "graph", "unlinked_findings": "show"}, sort_order=0),
+                      options={"mode": "graph", "view": "everything", "unlinked_findings": "show"}, sort_order=0),
         ReportSection(report_layout_id=layout.id, block_type="findings_summary", title="Findings", sort_order=1),
     ])
     # Fourteen findings nothing links: one column of fourteen boxes.

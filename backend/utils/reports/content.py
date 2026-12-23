@@ -13,7 +13,7 @@ decision about *content* from it:
   some finding block's filters admit it (the disclosure rule,
   ``blocks/filters.py``), and it carries only the fields and evidence some
   finding details block prints, so a format that lays findings out its own
-  way (Word, Markdown, HTML, the Classic PDF, the spreadsheet) can't print
+  way (Word, Markdown, HTML, the spreadsheet) can't print
   more than the layout asks for;
 - what is counted: a layout with no finding block at all (a letter, a
   brief made of text and key facts) holds no finding, but its counts
@@ -493,6 +493,10 @@ class ReportDocument:
     # was built with (blocks that group or compare by them).
     finding_statuses: Any = None
     detection_results: Any = None
+    # The block preview (only the author sees it): an unknown or empty
+    # variable stays as typed so it can be spotted. Off for a generated
+    # document, where it prints as nothing (utils/reports/variables.py).
+    show_unresolved: bool = False
 
     def shows(self, part: str) -> bool:
         """Whether the layout has a block of this structural kind (cover,
@@ -525,8 +529,9 @@ class ReportDocument:
         """Fill the report variables into the title, the cover subtitle and
         every text block, from what the document holds now. Called when the
         document is built and again when the report's reference / version
-        are set. A token with no value, or an unknown one, is left as typed
-        and recorded in ``variable_issues``."""
+        are set. A token with no value, or an unknown one, prints as nothing
+        (as typed with ``show_unresolved``, the preview) and is recorded in
+        ``variable_issues``."""
         from utils.reports import variables as _vars
         from utils.reports.word.context import serialize_report
         self.title = self.raw_title
@@ -540,20 +545,25 @@ class ReportDocument:
                 issues.append({'where': where, 'section_id': section_id,
                                'unknown': list(r.unknown), 'unavailable': list(r.unavailable)})
 
-        r = _vars.resolve(self.raw_title, values, rich=False)
+        blank = not self.show_unresolved
+        r = _vars.resolve(self.raw_title, values, rich=False, blank=blank)
         note('the cover title', None, r)
-        self.title = r.text or self.raw_title
+        if blank:
+            from utils.reports.common import _DEFAULTS
+            self.title = (r.text or '').strip() or _DEFAULTS['cover_title']
+        else:
+            self.title = r.text or self.raw_title
         values['report.title'] = self.title or None
         raw_sub = (layout_cover_text(self.layout_settings, 'cover_subtitle')
                    or (str(getattr(self.theme, 'cover_subtitle', None) or '') if self.theme is not None else ''))
-        r = _vars.resolve(raw_sub, values, rich=False)
+        r = _vars.resolve(raw_sub, values, rich=False, blank=blank)
         note('the cover subtitle', None, r)
         self.subtitle = r.text or ''
         values['report.subtitle'] = self.subtitle or None
         for b in self.blocks:
             if b.kind != 'text':
                 continue
-            r = _vars.resolve(b.raw, values, rich=True)
+            r = _vars.resolve(b.raw, values, rich=True, blank=blank)
             note(f'“{b.title or "Text"}”', b.section_id, r)
             b.content = r.text or ''
             if b.section is not None:
@@ -563,11 +573,13 @@ class ReportDocument:
 
     def resolve_plain(self, text) -> str:
         """Plain text from the theme (a header / footer zone) with the
-        report variables filled in; what could not be is left as typed."""
+        report variables filled in; what could not be prints as nothing (as
+        typed in the preview)."""
         if not text:
             return text or ''
         from utils.reports import variables as _vars
-        return _vars.resolve(str(text), self.variable_values or {}, rich=False).text or ''
+        return _vars.resolve(str(text), self.variable_values or {}, rich=False,
+                             blank=not self.show_unresolved).text or ''
 
     @property
     def banner_level(self) -> Optional[str]:

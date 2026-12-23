@@ -53,7 +53,6 @@ import { DetectionResultSettings } from '@/components/admin/detection-result-set
 import { TemplateWorkflowSettings } from '@/components/admin/template-workflow-settings';
 import { PageReminderSettings } from '@/components/admin/page-reminder-settings';
 import { ScoringPolicySettings } from '@/components/admin/scoring-policy-settings';
-import { ReportEngineSettings } from '@/components/admin/report-engine-settings';
 import { TypeManagement } from '@/components/admin/type-management';
 import { AuthSettingsManagement } from '@/components/admin/auth-settings';
 import { ApiTokenManagement } from '@/components/admin/api-token-management';
@@ -232,7 +231,6 @@ export default function AdminPage() {
                                 <TemplateWorkflowSettings />
                                 <PeerReviewSettings />
                                 <ScoringPolicySettings />
-                                <ReportEngineSettings />
                                 <InfraSettings />
                                 <PageReminderSettings />
                             </>

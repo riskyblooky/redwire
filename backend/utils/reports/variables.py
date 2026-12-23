@@ -8,8 +8,12 @@ every format.
 The resolver is ``utils/template_variables.resolve_text``: a token is
 replaced only when its name is on the whitelist below, in one pass, with the
 value escaped for markdown (plain text for the cover and the zones), never
-evaluated. Anything else, and a variable with no value in this report, is
-left exactly as typed and listed by pre-flight (``unknown_variable``).
+evaluated. An unknown name, and a variable with no value in this report,
+is listed by pre-flight (``unknown_variable``) and prints as nothing in the
+generated document (every format), so no ``{{ nope.thing }}`` reaches the
+client; the block preview, which only the author sees, keeps it as typed
+(``ReportDocument.show_unresolved``). Braces around something that is not
+a variable name (``{{7*7}}`` in a write-up) are always kept.
 
 The names are the Word templates' variables (``word/variables.py``) and
 their values are read from the same serialised context
@@ -91,10 +95,11 @@ def values_from_context(ctx: dict) -> dict[str, Optional[str]]:
     return out
 
 
-def resolve(text: Optional[str], values: dict[str, Optional[str]], *, rich: bool = True):
+def resolve(text: Optional[str], values: dict[str, Optional[str]], *, rich: bool = True, blank: bool = False):
     """``template_variables.Resolution`` for report text: ``rich`` for
-    markdown (text blocks), plain for the cover and the zones."""
-    return resolve_text(text, values, rich=rich, names=NAMES)
+    markdown (text blocks), plain for the cover and the zones. ``blank``:
+    an unknown or empty variable prints as nothing (the document)."""
+    return resolve_text(text, values, rich=rich, names=NAMES, blank_unresolved=blank)
 
 
 def issues(text: Optional[str], values: Optional[dict[str, Optional[str]]] = None) -> tuple[list[str], list[str]]:

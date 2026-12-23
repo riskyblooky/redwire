@@ -8,7 +8,7 @@ import enum
 class SectionType(str, enum.Enum):
     """The four section kinds before blocks. Still written for the blocks
     that are one of them (``utils/reports/blocks/legacy.SECTION_TYPE_OF``)
-    until the Classic PDF engine is deleted; null for every other block."""
+    for older readers of a layout; null for every other block."""
     TEXT = "text"
     FINDINGS = "findings"
     TESTCASES = "testcases"

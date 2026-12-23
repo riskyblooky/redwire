@@ -296,20 +296,17 @@ def size_warning(sections, included_findings) -> Optional[dict]:
                        f'{TOO_LARGE_ADVICE}'}
 
 
-def block_notes(sections, report_format: Optional[str] = None, pdf_engine: Optional[str] = None) -> list[dict]:
+def block_notes(sections, report_format: Optional[str] = None) -> list[dict]:
     """``block_unsupported`` notes: blocks of the layout a format leaves out
     (docs/report-engine-weasyprint.md 9.2: never silently). With a
-    ``report_format`` (and, for pdf, the engine it resolves to), only the
-    blocks that format skips; without one, every block some document format
+    ``report_format``, only the blocks that format skips; without one, every block some document format
     skips, naming those formats. The spreadsheet and the JSON exports are
     data, not documents: they lay out no blocks, so they get no note."""
     from utils.reports import blocks
-    from utils.reports.blocks.base import DOCUMENT_FORMATS, FORMAT_LABELS, PDF, PDF_CLASSIC
+    from utils.reports.blocks.base import DOCUMENT_FORMATS, FORMAT_LABELS
 
     if report_format is None:
         wanted = DOCUMENT_FORMATS
-    elif report_format == 'pdf':
-        wanted = (PDF_CLASSIC,) if pdf_engine == 'reportlab' else (PDF,)
     elif report_format in DOCUMENT_FORMATS:
         wanted = (report_format,)
     else:

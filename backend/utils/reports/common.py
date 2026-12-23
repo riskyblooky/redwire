@@ -1,7 +1,6 @@
 """Helpers shared by every report format: theme lookups, severity colours, attack-chain resolution."""
 from models.report_theme import ReportTheme
 from typing import Optional
-from utils.reports.content import SEVERITY_ORDER
 
 
 _DEFAULTS = {
@@ -63,9 +62,6 @@ _DEFAULTS = {
     "logo_scale": 100,   # percent of the base height; aspect ratio preserved
 }
 
-# Order findings/severity summaries are rendered in (most → least severe).
-_SEV_ORDER = SEVERITY_ORDER
-
 # Map a severity to its themeable color key (falls back via _DEFAULTS).
 _SEV_THEME_KEY = {
     "CRITICAL": "severity_critical_color",
@@ -84,13 +80,6 @@ _SEV_COLORS = {
     "INFO":     "#64748B",
 }
 
-_SEV_BG_COLORS = {
-    "CRITICAL": "#FEF2F2",
-    "HIGH":     "#FFF7ED",
-    "MEDIUM":   "#FFFBEB",
-    "LOW":      "#EFF6FF",
-    "INFO":     "#F8FAFC",
-}
 
 
 
@@ -191,37 +180,3 @@ def _chain_component(start_id, resolved_edges):
                 seen.add(m)
                 stack.append(m)
     return seen
-
-
-# ── Markdown → ReportLab inline / block conversion ────────────────────
-#
-# The frontend's MarkdownEditor stores fields (finding description, impact,
-# steps_to_reproduce, mitigations, references, text-section content,
-# cleanup description / notes) as raw markdown. The PDF generator used to
-# strip HTML tags from those fields, which is a no-op for markdown — so
-# `**bold**` and `# heading` rendered literally in the PDF.
-#
-# `_md_inline_to_rl` converts inline markdown (bold/italic/code/link) into
-# the limited HTML subset that ReportLab's Paragraph supports.
-# `_md_to_flowables` walks block-level markdown (headings, lists, code
-# fences, blockquotes, paragraphs) and returns a list of flowables that
-# can be dropped into a Paragraph stack or a Table cell.
-#
-# Inputs are escaped first so a stray `<` in user content doesn't break
-# the Paragraph parser.
-
-def _escape_xml(text: str) -> str:
-    """Make `text` safe for ReportLab's Paragraph mini-markup, in both
-    element-content and attribute-value position. `"` and `'` matter because
-    several callers place the escaped string inside a double-quoted attribute
-    (e.g. the markdown link → `<link href="…">` substitution below)."""
-    if text is None:
-        return ""
-    return (
-        str(text)
-            .replace('&', '&amp;')
-            .replace('<', '&lt;')
-            .replace('>', '&gt;')
-            .replace('"', '&quot;')
-            .replace("'", '&#39;')
-    )

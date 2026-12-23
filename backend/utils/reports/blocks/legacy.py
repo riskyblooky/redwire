@@ -30,8 +30,8 @@ from typing import Optional
 
 # section_type value → block_type, one to one where it is.
 _SINGLE = {'text': 'text', 'testcases': 'test_cases', 'cleanup_artifacts': 'cleanup'}
-# block_type → the section_type still written for the old kinds (ReportLab,
-# Word and Markdown read it until ReportLab is deleted); None for new kinds.
+# block_type → the section_type still written for the old kinds (older
+# readers of a layout use it); None for new kinds.
 SECTION_TYPE_OF = {'text': 'text', 'findings_summary': 'findings', 'finding_details': 'findings',
                    'test_cases': 'testcases', 'cleanup': 'cleanup_artifacts'}
 

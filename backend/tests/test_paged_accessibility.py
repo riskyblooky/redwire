@@ -183,9 +183,14 @@ def test_alt_text_per_image_kind():
         "risk overview donut": r"^5 findings: Critical 1, High 1, Medium 1, Low 1, Info 1\.$",
         "exposure by asset": r"^Exposure by asset: dc01 3; web01 3",
         "severity bar": r"^Findings by severity: Critical 1, High 1, Medium 1, Low 1, Info 1\.$",
-        "attack graph": r"^Attack graph: 3 test cases, 5 findings, 2 assets, 1 cleanup artefact; 11 links\.$",
+        # The attack narrative's attack path, step by step.
+        "attack narrative": (r"^Attack path: start: T\d Phish the helpdesk \(Dec 1, 09:05, not detected\); "
+                             r"then F01 SQL injection in search; then F02 Kerberoastable service account; "
+                             r"then objective: T\d Domain admin \(Dec 3, 10:00, partially detected\)\.$"),
         "attack path": r"^Attack path for F01: 2 test cases, 2 findings; 3 links\.$",
-        "fix priorities": r"^Attack paths, findings to fix highlighted: 2 test cases, 2 findings; 3 links\.$",
+        "fix priorities": (r"^Attack paths, findings to fix highlighted: start: T\d Phish the helpdesk; then F01 "
+                           r"SQL injection in search; then F02 Kerberoastable service account; then objective: "
+                           r"T\d Domain admin\.$"),
     }
     for kind, pattern in charts.items():
         assert any(re.match(pattern, a) for a in alts), (kind, alts)

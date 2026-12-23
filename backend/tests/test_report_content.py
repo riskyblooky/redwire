@@ -10,7 +10,7 @@ section). These tests pin the document and check the formats agree on it.
 from __future__ import annotations
 from models.report_layout import SectionType
 from utils.reports.content import build_report_document
-from utils.reports import HTMLReportGenerator, MarkdownReportGenerator, PDFReportGenerator
+from utils.reports import HTMLReportGenerator, MarkdownReportGenerator
 from tests.report_factories import (
     _SECTIONS,
     _engagement,
@@ -117,7 +117,3 @@ def test_formats_agree_on_ids_and_marks():
     assert md.index("F01: (S) Crit") < md.index("F02: (C) Low")
     assert "F02 Low (Low)" in md
 
-    pdf = PDFReportGenerator(*args, **kw)
-    dF, dT = pdf._display_ids()
-    assert dF == {crit.id: "F01", low.id: "F02"} and dT == {parent.id: "T1", child.id: "T2"}
-    assert pdf._banner_level == "S"

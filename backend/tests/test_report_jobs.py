@@ -428,7 +428,7 @@ async def test_the_pdf_password_never_reaches_redis(client, db_session, make_use
     user, eng, layout = await _setup(db_session, make_user)
     authenticate_as(user)
     job = (await client.post("/reports/jobs", json=_body(
-        eng, layout, report_format="pdf", pdf_password="Hunter2-secret", pdf_engine="reportlab"))).json()
+        eng, layout, report_format="pdf", pdf_password="Hunter2-secret"))).json()
     raw = [await rj.r.get(k) async for k in rj.r.scan_iter(match=rj.tag + "*")
            if (await rj.r.type(k)) == b"string"]
     assert raw and not any(v and b"Hunter2-secret" in v for v in raw)

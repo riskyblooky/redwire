@@ -139,25 +139,3 @@ def expected_marks(doc) -> Counter:
 def _missing(inventory, want: Counter) -> list:
     have = Counter((p, m) for p, m, _ in inventory)
     return sorted((k, n, have.get(k, 0)) for k, n in want.items() if have.get(k, 0) < n)
-
-
-# Differences between the two engines' inventories (as sets of (portion,
-# mark)) that are by design, each with its reason.
-ALLOWED_DIFFERENCES = {
-    # ReportLab prints the test cases only as detail blocks; the paged engine
-    # adds a test case table, which carries its table mark like every table.
-    ("paged-only", "table:testcases"): "the paged engine has a test case table; ReportLab has none",
-    # Sub-headings only the paged engine prints, marked by the static
-    # heading rule like every structural heading.
-    ("paged-only", "heading:test case details"): "paged sub-heading above the test case detail blocks",
-    ("paged-only", "heading:artifact details"): "paged sub-heading above the cleanup detail blocks",
-}
-
-
-def inventory_diff(reportlab_inventory, paged_inventory) -> list[tuple[str, str, str]]:
-    """(side, portion, mark) for every (portion, mark) only one engine's
-    inventory has, attributed ones only; compare with ALLOWED_DIFFERENCES."""
-    rl = {(p, m) for p, m, _ in reportlab_inventory}
-    pg = {(p, m) for p, m, _ in paged_inventory}
-    out = [("reportlab-only", p, m) for p, m in sorted(rl - pg)] + [("paged-only", p, m) for p, m in sorted(pg - rl)]
-    return [d for d in out if d[1] != "unattributed"]

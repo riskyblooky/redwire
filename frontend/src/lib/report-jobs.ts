@@ -62,7 +62,6 @@ export interface ReportJobBundleItem {
     layout_id?: string;
     report_format?: ReportFormat;
     docx_template_id?: string;
-    pdf_engine?: 'weasyprint' | 'reportlab';
     label?: string;
 }
 

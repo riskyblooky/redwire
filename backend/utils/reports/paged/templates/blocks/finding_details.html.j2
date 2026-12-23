@@ -3,13 +3,15 @@
 {%- from 'macros/evidence.html.j2' import evidence_item -%}
 {#- Findings in detail. Without a title of its own the block continues the
     summary before it ("Detailed Findings" opens the first finding). Each
-    finding starts a page unless the layout is flow or it is compact. -#}
+    finding starts a page unless the layout is flow or it is compact; the
+    first one follows the block's heading on its page (rw-lead), so the
+    heading never sits alone. -#}
 <section class="rw-block rw-block-details{{ cls(b) }}{{ '' if b.show_title else ' rw-cont' }}" id="{{ b.id }}">
 {{ title(b) }}
 {% if not b.findings %}<p class="rw-empty">{{ b.empty }}</p>
 {% else %}
 {% for f in b.findings %}
-<section class="rw-finding{{ ' rw-flow' if f.flow else '' }}{{ ' rw-compact' if f.compact else '' }}" id="{{ f.anchor }}">
+<section class="rw-finding{{ ' rw-lead' if loop.first and b.show_title else '' }}{{ ' rw-flow' if f.flow else '' }}{{ ' rw-compact' if f.compact else '' }}" id="{{ f.anchor }}">
 {% if loop.first and b.subhead %}<h2 class="rw-subhead rw-subhead-first">{{ pm(v.structural_mark) }}Detailed Findings</h2>
 {% endif %}{{ strips(f.above) }}
 <div class="rw-finding-head{{ ' rw-sevbar rw-sevbar-' ~ f.severity if b.severity_bar else '' }}">

@@ -2,8 +2,9 @@
 {%- from 'macros/marks.html.j2' import pm, strips -%}
 {#- The risk overview: overall rating, the severity donut and key figures,
     a severity key and exposure by asset. An aggregate: its strips carry the
-    engagement's default mark. -#}
-<section class="rw-block rw-block-overview rw-break{{ cls(b) }}" id="{{ b.id }}">
+    engagement's default mark. It starts a page when the block's page
+    break says so, like every block (it always did before 2.9). -#}
+<section class="rw-block rw-block-overview{{ cls(b) }}" id="{{ b.id }}">
 {{ title(b) }}
 {{ strips(b.above) }}
 <div class="rw-ov-top">

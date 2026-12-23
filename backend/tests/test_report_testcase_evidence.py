@@ -2,7 +2,7 @@
 case print with it (the test cases block's ``evidence`` option), as finding
 evidence does: only evidence marked for reports, its own mark or the test
 case's, numbered figures in the new PDF (inline or in an appendix), figure
-mentions resolving to them, and the same items in the Classic PDF, Word,
+mentions resolving to them, and the same items in Word,
 HTML and Markdown.
 """
 
@@ -158,16 +158,6 @@ def test_paged_marks_test_case_evidence():
 
 
 # ── the other formats ───────────────────────────────────────────────────────
-
-def test_classic_pdf_prints_test_case_evidence():
-    from utils.reports import PDFReportGenerator
-    spray, other, _ = _world()
-    gen = PDFReportGenerator(_engagement(), [_blk("test_cases", "Tests")], [], [spray, other], [],
-                             storage=_Storage({"k-shot": _png()}))
-    out = gen.generate()
-    text = " ".join(pdf_pages_text(out.getvalue() if hasattr(out, "getvalue") else out))
-    assert "EVIDENCE & ATTACHMENTS" in text and "Spray log" in text and "Not for the report" not in text
-
 
 def test_markdown_lists_test_case_evidence():
     from utils.reports.markdown_report import MarkdownReportGenerator

@@ -2,7 +2,7 @@
 docs/report-engine-weasyprint.md: the locked-down URL fetcher, the bounded
 render process (cleared environment, memory watchdog, timeout), marking
 and content on the golden fixtures, draft / password / metadata, images
-through rw-asset, the engine switch, the render slot and the pre-flight
+through rw-asset, an old engine choice ignored, the render slot and the pre-flight
 size warning.
 
 These tests need WeasyPrint and its system libraries (Pango, HarfBuzz).
@@ -399,7 +399,7 @@ def test_stylesheet_selects_classes_for_structure():
                 assert "." in selector or selector.strip().startswith("@"), (path.name, selector)
 
 
-# ── engine choice ───────────────────────────────────────────────────────────
+# ── one engine (the Classic one removed in 2.9) ──────────────────────────────
 
 async def _layout(db, eng):
     from models.report_layout import ReportLayout, ReportSection
@@ -419,36 +419,14 @@ async def _finding_row(db, eng, title, severity, minutes, **kw):
                                created_at=datetime(2026, 1, 1) + timedelta(minutes=minutes), **kw)
 
 
-async def test_default_engine_is_weasyprint_and_any_request_may_choose(db_session, make_user, monkeypatch):
-    """Stage 3 of 10.1: the new engine is the default; the request's choice is
-    honoured for anyone (the router has already checked report_generate); the
-    site setting reportlab is the rollback; PDF_ENGINE_FORCE wins both ways."""
-    from utils.reports.paged.engine import DEFAULT_ENGINE, resolve_engine, set_site_engine, site_engine
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
-    admin = await make_user(role="admin")
-    assert DEFAULT_ENGINE == "weasyprint"
-    assert await site_engine(db_session) == "weasyprint"                 # unset
-    assert await resolve_engine(None, db_session) == "weasyprint"
-    assert await resolve_engine("reportlab", db_session) == "reportlab"   # the Classic fallback
-    assert await resolve_engine("bogus", db_session) == "weasyprint"
-    await set_site_engine(db_session, "reportlab", admin.id)              # rollback by setting
-    assert await resolve_engine(None, db_session) == "reportlab"
-    assert await resolve_engine("weasyprint", db_session) == "weasyprint"
-    monkeypatch.setenv("PDF_ENGINE_FORCE", "reportlab")                   # kill switch
-    assert await resolve_engine("weasyprint", db_session) == "reportlab"
-    await set_site_engine(db_session, "weasyprint", admin.id)
-    assert await resolve_engine(None, db_session) == "reportlab"
-    monkeypatch.setenv("PDF_ENGINE_FORCE", "weasyprint")                  # ... both ways
-    assert await resolve_engine("reportlab", db_session) == "weasyprint"
-    monkeypatch.setenv("PDF_ENGINE_FORCE", "nonsense")                    # ignored
-    assert await resolve_engine("reportlab", db_session) == "reportlab"
-
-
-async def test_any_generating_user_may_pick_classic_and_save_records_it(client, db_session, make_user,
-                                                                        authenticate_as, monkeypatch):
+async def test_one_pdf_engine_and_an_old_classic_request_is_ignored_with_a_warning(client, db_session, make_user,
+                                                                                    authenticate_as):
+    """2.9 removed the Classic (ReportLab) engine. A request that still names
+    an engine (an old script, a report saved before 2.9 regenerated with its
+    settings) is accepted for one release; "reportlab" builds the same PDF
+    and says so in X-Report-Warning. Saved settings record no engine."""
     from models.finding import Severity
     from tests.factories import _assign, _make_engagement, _make_engagement_role
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
     op = await make_user(role="operator")
     eng = await _make_engagement(db_session, name="Paged", client_name="Acme")
     await _assign(db_session, op, eng, await _make_engagement_role(
@@ -460,74 +438,48 @@ async def test_any_generating_user_may_pick_classic_and_save_records_it(client, 
     body = {"engagement_id": eng_id, "layout_id": layout_id, "report_format": "pdf"}
     r = await client.post("/reports/generate", json=body)
     assert r.status_code == 200, r.text
-    assert r.headers["x-report-engine"] == "weasyprint" and r.content.startswith(b"%PDF")
-    assert "Open redirect" in " ".join(pdf_pages_text(r.content))
-    r = await client.post("/reports/generate", json={**body, "pdf_engine": "reportlab"})
-    assert r.status_code == 200, r.text
-    assert r.headers["x-report-engine"] == "reportlab" and r.content.startswith(b"%PDF")
-    # Word is unaffected (no engine header).
+    assert r.content.startswith(b"%PDF") and "x-report-engine" not in r.headers
+    assert "Classic" not in r.headers.get("x-report-warning", "")
+    plain = pdf_pages_text(r.content)
+    assert "Open redirect" in " ".join(plain)
+    for engine in ("weasyprint", "reportlab"):
+        r = await client.post("/reports/generate", json={**body, "pdf_engine": engine})
+        assert r.status_code == 200, r.text
+        assert pdf_pages_text(r.content) == plain
+        assert ("Classic PDF engine was removed" in r.headers.get("x-report-warning", "")) is (engine == "reportlab")
+    r = await client.post("/reports/generate", json={**body, "pdf_engine": "bogus"})
+    assert r.status_code == 422
+    # Word is unaffected (no warning about an engine).
     r = await client.post("/reports/generate", json={**body, "report_format": "docx", "pdf_engine": "reportlab"})
     assert r.status_code == 200, r.text
-    assert "x-report-engine" not in r.headers
+    assert "Classic" not in r.headers.get("x-report-warning", "")
 
     from routers.reports import _generated_report_fields
     import json as _json
-    fields = await _generated_report_fields(db_session, eng, _json.dumps(body), "r.pdf")
-    assert fields["settings"]["pdf_engine"] == "weasyprint"
-    assert fields["settings"]["pdf_engine_requested"] is None
-    fields = await _generated_report_fields(db_session, eng, _json.dumps({**body, "pdf_engine": "reportlab"}),
-                                            "r.pdf")
-    assert fields["settings"]["pdf_engine"] == "reportlab"
-    assert fields["settings"]["pdf_engine_requested"] == "reportlab"
-    # Forced by the operator: the saved report records the engine actually used.
-    monkeypatch.setenv("PDF_ENGINE_FORCE", "weasyprint")
-    fields = await _generated_report_fields(db_session, eng, _json.dumps({**body, "pdf_engine": "reportlab"}),
-                                            "r.pdf")
-    assert fields["settings"]["pdf_engine"] == "weasyprint"
-    monkeypatch.delenv("PDF_ENGINE_FORCE")
-    # Not a PDF: no engine recorded.
-    fields = await _generated_report_fields(db_session, eng, _json.dumps({**body, "report_format": "html"}),
-                                            "r.html")
-    assert "pdf_engine_requested" not in fields["settings"]
+    for sent in (body, {**body, "pdf_engine": "reportlab"}):
+        fields = await _generated_report_fields(db_session, eng, _json.dumps(sent), "r.pdf")
+        assert "pdf_engine" not in fields["settings"] and "pdf_engine_requested" not in fields["settings"]
+    # Settings saved before 2.9 (they record both) still read back.
+    old = {**body, "pdf_engine": "reportlab", "pdf_engine_requested": "reportlab"}
+    fields = await _generated_report_fields(db_session, eng, _json.dumps(old), "r.pdf")
+    assert fields["format"] == "pdf" and "pdf_engine_requested" not in fields["settings"]
 
 
-async def test_admin_setting_and_env_force_decide_generation(client, db_session, make_user, authenticate_as,
-                                                             monkeypatch):
-    from models.finding import Severity
-    from tests.factories import _make_engagement
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
+async def test_the_engine_setting_is_gone(client, db_session, make_user, authenticate_as):
+    from models.auth_settings import set_auth_setting
     admin = await make_user(role="admin")
-    eng = await _make_engagement(db_session, name="Rollback", client_name="Acme")
-    layout = await _layout(db_session, eng)
-    await _finding_row(db_session, eng, "One", Severity.LOW, 1)
-    body = {"engagement_id": eng.id, "layout_id": layout.id, "report_format": "pdf"}
+    # A row left by an install that set it: nothing reads it any more.
+    await set_auth_setting(db_session, "report.pdf_engine", "reportlab", admin.id)
+    await db_session.flush()
     authenticate_as(admin)
-    r = await client.get("/admin/settings/report-engine")
-    assert r.status_code == 200 and r.json() == {"pdf_engine": "weasyprint", "forced": None}
-    r = await client.put("/admin/settings/report-engine", json={"pdf_engine": "reportlab"})
-    assert r.status_code == 200 and r.json()["pdf_engine"] == "reportlab"
-    r = await client.post("/reports/generate", json=body)
-    assert r.headers["x-report-engine"] == "reportlab"
-    r = await client.post("/reports/preflight", json={"engagement_id": body["engagement_id"],
-                                                      "layout_id": body["layout_id"]})
-    assert r.json()["pdf_engine_default"] == "reportlab" and r.json()["pdf_engine_forced"] is False
-    r = await client.post("/reports/generate", json={**body, "pdf_engine": "weasyprint"})
-    assert r.headers["x-report-engine"] == "weasyprint"
-    monkeypatch.setenv("PDF_ENGINE_FORCE", "reportlab")     # the new engine can't be chosen past the switch
-    r = await client.post("/reports/generate", json={**body, "pdf_engine": "weasyprint"})
-    assert r.headers["x-report-engine"] == "reportlab"
-    r = await client.post("/reports/preflight", json={"engagement_id": body["engagement_id"],
-                                                      "layout_id": body["layout_id"]})
-    assert r.json()["pdf_engine_default"] == "reportlab" and r.json()["pdf_engine_forced"] is True
-    r = await client.get("/admin/settings/report-engine")
-    assert r.json() == {"pdf_engine": "reportlab", "forced": "reportlab"}
-
-
-async def test_site_engine_setting_needs_manage_site_settings(client, db_session, make_user, authenticate_as):
-    op = await make_user(role="operator")
-    authenticate_as(op)
-    r = await client.put("/admin/settings/report-engine", json={"pdf_engine": "reportlab"})
-    assert r.status_code == 403
+    assert (await client.get("/admin/settings/report-engine")).status_code in (404, 405)
+    assert (await client.put("/admin/settings/report-engine", json={"pdf_engine": "reportlab"})).status_code in (
+        404, 405)
+    from tests.factories import _make_engagement
+    eng = await _make_engagement(db_session, name="Gone", client_name="Acme")
+    layout = await _layout(db_session, eng)
+    r = await client.post("/reports/preflight", json={"engagement_id": eng.id, "layout_id": layout.id})
+    assert r.status_code == 200 and "pdf_engine_default" not in r.json() and "pdf_engine_forced" not in r.json()
 
 
 async def test_too_large_report_is_refused_with_advice(client, db_session, make_user, authenticate_as,
@@ -535,7 +487,6 @@ async def test_too_large_report_is_refused_with_advice(client, db_session, make_
     from models.finding import Severity
     from tests.factories import _make_engagement
     import utils.reports.paged as paged
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
     import utils.reports.isolated as isolated
     # Deterministic: a 1 MB ceiling any child exceeds at once, checked every
     # 5 ms (the default 0.5 s poll can miss a render that finishes sooner,
@@ -555,12 +506,11 @@ async def test_too_large_report_is_refused_with_advice(client, db_session, make_
     assert "too large to build as one PDF" in detail and "severity filter" in detail
 
 
-async def test_preflight_warns_near_the_ceiling_only_for_the_new_engine(client, db_session, make_user,
-                                                                       authenticate_as, monkeypatch):
+async def test_preflight_warns_near_the_ceiling_only_for_a_pdf(client, db_session, make_user,
+                                                              authenticate_as, monkeypatch):
     from models.finding import Severity
     from tests.factories import _make_engagement
     import utils.reports.paged as paged
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session, name="Pre", client_name="Acme")
     layout = await _layout(db_session, eng)
@@ -571,10 +521,12 @@ async def test_preflight_warns_near_the_ceiling_only_for_the_new_engine(client, 
     monkeypatch.setattr(paged, "RENDER_MAX_RSS_MB", 105)     # about 7 pages
     body = {"engagement_id": eng_id, "layout_id": layout_id}
     kinds = lambda r: [w["kind"] for w in r.json()["warnings"]]   # noqa: E731
-    r = await client.post("/reports/preflight", json=body)              # the default: the new engine
+    r = await client.post("/reports/preflight", json=body)              # no format chosen yet
     assert r.status_code == 200, r.text
     assert "too_large" in kinds(r)
-    r = await client.post("/reports/preflight", json={**body, "pdf_engine": "reportlab"})
+    r = await client.post("/reports/preflight", json={**body, "report_format": "pdf", "pdf_engine": "reportlab"})
+    assert "too_large" in kinds(r)                                      # the engine asked for is ignored
+    r = await client.post("/reports/preflight", json={**body, "report_format": "docx"})
     assert "too_large" not in kinds(r)
 
 
@@ -625,7 +577,6 @@ async def test_busy_slot_answers_503_with_retry_after(client, db_session, make_u
     from models.finding import Severity
     from tests.factories import _make_engagement
     from utils.reports import render_slot as rs
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
 
     import contextlib
 

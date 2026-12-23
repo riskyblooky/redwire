@@ -1,10 +1,8 @@
-"""Portion-marking parity between the two PDF engines: the gate for making
-the paged engine (WeasyPrint) the default (docs/report-engine-weasyprint.md
-section 6, milestone M3).
-
-The same assertions run against ``PDFReportGenerator`` (ReportLab) and
-``PagedReportGenerator`` (WeasyPrint) through the ``engine`` parameter. Text
-comes from ``pdf_pages_text`` (pypdf), which reads both engines' output.
+"""Portion marking in the PDF (docs/report-engine-weasyprint.md section 6,
+milestone M3). Written as the parity gate between the ReportLab engine and
+the paged one (WeasyPrint); the ReportLab engine was removed in 2.9, so the
+``engine`` parameter is the paged engine only. Text comes from
+``pdf_pages_text`` (pypdf).
 
 - One test per row of the table in section 6.1, named after the row
   (``test_row05_cover_legend``). A row that only one engine can have says so.
@@ -12,16 +10,13 @@ comes from ``pdf_pages_text`` (pypdf), which reads both engines' output.
   and portion marks, unmarked, R7 text-only layout, hostile titles).
 - A marks inventory (section 6.3 item 4): every mark token on every page with
   the text next to it, attributed to the portion it marks. The paged
-  engine's inventory must hold everything the content model says is marked;
-  the two engines' inventories are compared, with the allowed differences
-  listed (and why) in ``ALLOWED_DIFFERENCES``.
+  engine's inventory must hold everything the content model says is marked.
 - Golden text per page for the paged engine (section 6.3 item 3), under
   ``tests/fixtures/reports/paged_<scheme>.txt``.
 
 A paged case the engine cannot pass yet is marked
 ``xfail(strict=True, reason="M2: ...")``: it fails the suite the moment the
-feature lands (XPASS), and the mark must then be removed. ReportLab cases are
-never xfailed; a ReportLab failure is a real finding.
+feature lands (XPASS), and the mark must then be removed.
 
 pypdf can return very small text letter-spaced ("D i s t r i b u t i o n"),
 so mark comparisons squash whitespace (``_sq``).
@@ -44,8 +39,7 @@ from types import SimpleNamespace
 import pytest
 
 from models.report_layout import SectionType
-from tests.marking_inventory import (ALLOWED_DIFFERENCES, _mark_regex, _missing, _sq, expected_marks,
-                                     inventory_diff, marks_inventory)
+from tests.marking_inventory import _mark_regex, _missing, _sq, expected_marks, marks_inventory
 from tests.report_factories import (GOLDEN_FIXED_NOW, _engagement, _evidence, _finding, _profile, _section, _tc,
                                     golden_report, pdf_pages_text)
 
@@ -65,23 +59,15 @@ def _own_render_slot(monkeypatch):
 # ── engines ─────────────────────────────────────────────────────────────────
 
 def _generator(engine):
-    if engine == "reportlab":
-        from utils.reports import PDFReportGenerator
-        return PDFReportGenerator
     from utils.reports.paged import PagedReportGenerator
     return PagedReportGenerator
 
 
-def engines(paged_xfail: str | None = None, *, reportlab: bool = True, paged: bool = True):
-    """The ``engine`` parametrisation: both engines, the paged one
-    strict-xfailed while M2 has not built what the row needs."""
-    out = []
-    if reportlab:
-        out.append(pytest.param("reportlab", id="reportlab"))
-    if paged:
-        marks = [pytest.mark.xfail(strict=True, reason=f"M2: {paged_xfail}")] if paged_xfail else []
-        out.append(pytest.param("paged", id="paged", marks=marks))
-    return out
+def engines(paged_xfail: str | None = None):
+    """The ``engine`` parametrisation: the paged engine, strict-xfailed while
+    M2 has not built what the row needs."""
+    marks = [pytest.mark.xfail(strict=True, reason=f"M2: {paged_xfail}")] if paged_xfail else []
+    return [pytest.param("paged", id="paged", marks=marks)]
 
 
 BOTH = engines()
@@ -357,14 +343,6 @@ def page_images(pdf):
     return out
 
 
-def _inventory_diff(per_row=False) -> list[tuple[str, str, str]]:
-    return inventory_diff(
-        marks_inventory(render("reportlab", "inventory", per_row=per_row),
-                        document("reportlab", "inventory", per_row=per_row)),
-        marks_inventory(render("paged", "inventory", per_row=per_row),
-                        document("paged", "inventory", per_row=per_row)))
-
-
 # ── engine-neutral assertions ported from the older suites ──────────────────
 
 GOLDEN_MARKS = {
@@ -490,11 +468,10 @@ def test_row05_cover_legend(engine):
     assert "CLASSIFICATIONLEGEND" not in _sq(pages(render(engine, "golden", "unmarked"))[0]).upper()
 
 
-@pytest.mark.parametrize("engine", engines(reportlab=False))
+@pytest.mark.parametrize("engine", BOTH)
 def test_row05_long_distribution_statement_wraps_whole(engine):
-    """The paged engine wraps the statement instead of cutting it at three
-    lines of 95 characters, as ReportLab's cover does (``_draw_cover_marking``,
-    a known ReportLab limit, by design not repeated)."""
+    """The statement wraps whole instead of being cut at three lines of 95
+    characters (as the removed ReportLab engine's cover did)."""
     statement = " ".join(f"clause{i:02d}" for i in range(60)) + " END-OF-STATEMENT."
     pdf = render(engine, "cover", True, statement)
     assert _sq(statement) in _sq(pages(pdf)[0])
@@ -634,15 +611,13 @@ _QUADRANT = {"TOP_LEFT": (0, 0, .5, .5), "TOP_RIGHT": (.5, 0, 1, .5), "BOTTOM_LE
 _OPPOSITE = {"TOP_LEFT": "BOTTOM_RIGHT", "TOP_RIGHT": "BOTTOM_LEFT"}
 
 
-@pytest.mark.parametrize("engine", engines(reportlab=False))
+@pytest.mark.parametrize("engine", BOTH)
 @pytest.mark.parametrize("source, anchors, corner", [("evidence", ("TOP_RIGHT",), "TOP_RIGHT"),
                                                      ("evidence", ("CAPTION",), "TOP_LEFT"),
                                                      ("markdown", ("TOP_RIGHT",), "TOP_RIGHT")])
 def test_row16_stamped_mark_burned_into_the_bitmap(engine, source, anchors, corner):
     """Decision 8: the paged engine also burns the stamp into the picture,
-    so it survives extracting the image from the PDF. ReportLab draws text
-    over the image only (its embedded bitmap is the source), so this row is
-    paged-only. Compared against the unstamped source: the image is solid
+    so it survives extracting the image from the PDF. Compared against the unstamped source: the image is solid
     blue, the stamp's white pad and text are not."""
     pdf = render(engine, source, anchors, True)
     imgs = [im for im in page_images(pdf) if im.size[0] >= 100]
@@ -781,30 +756,23 @@ async def _blocking_setup(db, enforcement):
     return eng.id, layout.id
 
 
-@pytest.mark.parametrize("engine", ["reportlab", "weasyprint"])
-async def test_row23_lint_blocks_before_either_engine(engine, client, db_session, make_user, authenticate_as,
-                                                     monkeypatch):
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
+async def test_row23_lint_blocks_before_rendering(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     eng_id, layout_id = await _blocking_setup(db_session, "BLOCK")
     authenticate_as(admin)
     r = await client.post("/reports/generate", json={"engagement_id": eng_id, "layout_id": layout_id,
-                                                     "report_format": "pdf", "pdf_engine": engine})
+                                                     "report_format": "pdf"})
     assert r.status_code == 400, r.text
     assert "Marking enforcement is set to BLOCK" in r.json()["detail"] and "Unmarked one" in r.json()["detail"]
 
 
-@pytest.mark.parametrize("engine", ["reportlab", "weasyprint"])
-async def test_row23_lint_warns_for_either_engine(engine, client, db_session, make_user, authenticate_as,
-                                                  monkeypatch):
-    monkeypatch.delenv("PDF_ENGINE_FORCE", raising=False)
+async def test_row23_lint_warns(client, db_session, make_user, authenticate_as):
     admin = await make_user(role="admin")
     eng_id, layout_id = await _blocking_setup(db_session, "WARN")
     authenticate_as(admin)
     r = await client.post("/reports/generate", json={"engagement_id": eng_id, "layout_id": layout_id,
-                                                     "report_format": "pdf", "pdf_engine": engine})
+                                                     "report_format": "pdf"})
     assert r.status_code == 200, r.text
-    assert r.headers["x-report-engine"] == engine
     assert r.headers["x-marking-warnings"] == "1"
 
 
@@ -837,20 +805,8 @@ def test_inventory_holds_everything_the_content_model_marks(engine, per_row):
     at least as often as the model says."""
     pdf, doc = render(engine, "inventory", per_row=per_row), document(engine, "inventory", per_row=per_row)
     want = expected_marks(doc)
-    if engine == "reportlab":
-        # ReportLab has no test case table (ALLOWED_DIFFERENCES).
-        want.pop(("table:testcases", _sq(doc.table_mark([t.mark for t in doc.testcases]).token)), None)
     missing = _missing(marks_inventory(pdf, doc), want)
     assert not missing, "\n".join(f"{k}: want {n}, found {h}" for k, n, h in missing)
-
-
-@pytest.mark.parametrize("per_row", [False, True])
-def test_inventory_reportlab_vs_paged_differences_are_allowed(per_row):
-    """Every difference between the two engines' inventories (as sets of
-    portion and mark) is listed in ALLOWED_DIFFERENCES with its reason."""
-    diff = _inventory_diff(per_row)
-    unknown = [d for d in diff if d[:2] not in ALLOWED_DIFFERENCES]
-    assert not unknown, "unexplained differences:\n" + "\n".join(map(str, unknown))
 
 
 # ── golden text per page (paged engine) ─────────────────────────────────────

@@ -301,7 +301,7 @@ async def test_preflight_counts_by_block_filters_and_notes_skipped_blocks(client
     assert [n["section_id"] for n in notes] == [layout["sections"][1]["id"]]
     assert "Word" in notes[0]["message"]
     pdf = (await client.post("/reports/preflight", json={"engagement_id": eng.id, "layout_id": layout["id"],
-                                                         "report_format": "pdf", "pdf_engine": "weasyprint"})).json()
+                                                         "report_format": "pdf"})).json()
     assert not [w for w in pdf["warnings"] if w["kind"] == "block_unsupported"]
 
 

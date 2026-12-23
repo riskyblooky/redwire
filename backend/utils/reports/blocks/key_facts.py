@@ -3,7 +3,9 @@ or typed in. Counts cover only the findings the layout's finding blocks
 admit and the test cases a test cases block brings in (the disclosure rule):
 a key fact never counts what the report leaves out. In a layout with no
 finding block at all, finding counts are of every finding picked for the
-report (``blocks/filters.py``): numbers only."""
+report (``blocks/filters.py``): numbers only. A test case figure in a
+layout with no block that brings test cases in is left out (it could only
+read 0)."""
 from __future__ import annotations
 
 from typing import Literal, Optional
@@ -30,6 +32,10 @@ FIGURE_LABELS = {
     'attacks_succeeded': 'Attacks succeeded', 'attacks_blocked': 'Attacks blocked', 'detected': 'Detected',
     'missed': 'Not detected', 'custom': '',
 }
+
+# Figures that count test cases: printed only when the report holds them.
+TESTCASE_FIGURES = frozenset({'testcases', 'testcases_executed', 'attacks_succeeded', 'attacks_blocked',
+                              'detected', 'missed'})
 
 
 class Fact(BaseModel):
@@ -73,8 +79,13 @@ def figure_value(ctx: dict, figure: str):
 def build(v, b):
     opts = b.get('options') or {}
     tiles = []
+    shows_tc = bool(v.ctx['counts'].get('shows_testcases'))
     for fact in opts.get('facts') or []:
         fig = fact.get('figure')
+        if fig in TESTCASE_FIGURES and not shows_tc:
+            # The report holds no test cases (no block needs them): the
+            # figure would always read 0, so it is left out.
+            continue
         if fig == 'custom':
             value = fact.get('value') or ''
         else:

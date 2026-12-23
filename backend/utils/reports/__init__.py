@@ -4,9 +4,9 @@
                           ids, fields, statuses and portion marks, shared by
                           every format
 - ``common.py``           theme lookups, severity colours, attack-chain helpers
-- ``pdf/``                PDF (ReportLab), split by report part — see its __init__
-- ``paged/``              PDF from HTML and CSS (WeasyPrint), the engine replacing
-                          ``pdf/`` in stages (docs/report-engine-weasyprint.md)
+- ``paged/``              PDF from HTML and CSS (WeasyPrint;
+                          docs/report-engine-weasyprint.md). The ReportLab
+                          engine ("Classic") was removed in 2.9
 - ``richtext.py``         author markdown → sanitised HTML (every HTML output)
 - ``isolated.py``         the bounded child process heavy renders run in
 - ``render_slot.py``      one heavy render at a time across the workers
@@ -20,17 +20,16 @@ JSON/ZIP exports are not rendered documents; they are built in
 
 The generators are imported on first use (module ``__getattr__``), so a
 process that only needs a leaf module (the paged and Word render processes
-import ``richtext`` / ``isolated``) doesn't load ReportLab or the models.
+import ``richtext`` / ``isolated``) doesn't load WeasyPrint or the models.
 """
 
 _LAZY = {
-    "PDFReportGenerator": "utils.reports.pdf",
     "PagedReportGenerator": "utils.reports.paged",
     "MarkdownReportGenerator": "utils.reports.markdown_report",
     "HTMLReportGenerator": "utils.reports.html_report",
 }
 
-__all__ = ["PDFReportGenerator", "PagedReportGenerator", "MarkdownReportGenerator", "HTMLReportGenerator"]
+__all__ = ["PagedReportGenerator", "MarkdownReportGenerator", "HTMLReportGenerator"]
 
 
 def __getattr__(name):

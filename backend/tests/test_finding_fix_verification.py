@@ -138,7 +138,6 @@ def _text(pdf):
 
 
 def test_every_format_prints_it():
-    from utils.reports import PDFReportGenerator
     from utils.reports.html_report import HTMLReportGenerator
     from utils.reports.markdown_report import MarkdownReportGenerator
     from utils.reports.paged import PagedReportGenerator
@@ -148,9 +147,6 @@ def test_every_format_prints_it():
     paged = _text(PagedReportGenerator(*args, []).generate())
     assert "HOW TO CONFIRM THE FIX" in paged and FIX in paged
     assert paged.index("RECOMMENDATIONS") < paged.index("HOW TO CONFIRM THE FIX")
-    out = PDFReportGenerator(*args, []).generate()
-    classic = _text(out.getvalue() if hasattr(out, "getvalue") else out)
-    assert "HOW TO CONFIRM THE FIX" in classic.upper() and FIX in classic
     md = MarkdownReportGenerator(*args).generate()
     assert "#### How to confirm the fix" in md and FIX in md
     data = HTMLReportGenerator(*args)._build_report_data()

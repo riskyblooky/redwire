@@ -10,8 +10,7 @@ render process, which has no database or object store.
 Theme colours come through ``css_tokens(theme)``: the seam where the new
 look's token derivation (``utils/reports/tokens.py``, being built in
 parallel) plugs in. Until that module exists, ``legacy_tokens`` returns
-today's colours from the theme row, so the paged engine prints the
-ReportLab engine's colours.
+today's colours from the theme row.
 """
 from __future__ import annotations
 
@@ -107,8 +106,8 @@ def cover_style_of(theme) -> str:
 
 
 def _zones(theme, doc: ReportDocument) -> dict:
-    """The six header / footer zone texts, worked out as the ReportLab
-    engine does (``pdf/cover.py::_header_footer``). Plain text: it reaches
+    """The six header / footer zone texts, worked out as the old ReportLab
+    engine did. Plain text: it reaches
     the page through HTML attributes and ``string-set``, never CSS text."""
     h_left = _t(theme, 'header_left') or _t(theme, 'header_text') or doc.engagement_name
     ver = f'v{doc.version}' if doc.version[:1].isdigit() else doc.version

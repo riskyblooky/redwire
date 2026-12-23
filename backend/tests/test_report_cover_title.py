@@ -57,7 +57,7 @@ def test_variables_are_filled_in_the_layout_title_and_subtitle():
     doc = _doc({"cover_title": "Brief for {{ engagement.client }}",
                 "cover_subtitle": "{{ engagement.name }} · {{ nope.thing }}"})
     assert doc.title == "Brief for ACME"
-    assert doc.subtitle == "Op · {{ nope.thing }}"
+    assert doc.subtitle == "Op · "          # an unknown variable prints as nothing
     assert any(i["where"] == "the cover subtitle" and "nope.thing" in i["unknown"] for i in doc.variable_issues)
     assert _doc({}).subtitle == "Theme subtitle"
 
@@ -85,8 +85,10 @@ def test_paged_cover_and_other_formats_print_it():
     assert ctx["report"]["title"] == "Executive brief" and ctx["report"]["subtitle"] == "For ACME"
 
 
-def test_executive_brief_starting_layout_sets_it_and_letters_do_not():
+def test_every_starting_layout_sets_its_own_cover_title():
+    # 2.9: each starting layout, the letters too (their PDF Title and
+    # Subject), names itself; none prints the theme's red team title.
     from utils.reports.starting_layouts import by_slug
-    assert by_slug("executive-brief").settings == {"cover_title": "Executive brief"}
-    for slug in ("retest-letter", "attestation-letter"):
-        assert "cover_title" not in by_slug(slug).settings
+    assert by_slug("executive-brief").settings == {"cover_title": "Executive brief", "kind": "letter"}
+    assert by_slug("retest-letter").settings["cover_title"] == "Retest Letter"
+    assert by_slug("attestation-letter").settings["cover_title"] == "Attestation Letter"

@@ -15,7 +15,7 @@ from schemas._field_limits import (
 )
 
 
-# ReportLab's built-in families the theme editor offers.
+# The legacy font families (the removed Classic PDF engine's); kept on the theme.
 ReportFont = Literal["Helvetica", "Times-Roman", "Courier"]
 
 # ── v2 theme: the paged engine's five choices (docs/report-engine-weasyprint.md 8.1)

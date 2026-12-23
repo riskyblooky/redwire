@@ -1,8 +1,7 @@
 """Burn portion marks into evidence bitmaps (decision 8 of the engine design).
 
 When a marking profile sets ``stamp_images``, the paged engine draws the mark
-over the picture as text (as ReportLab's ``MarkedImage`` does today) and
-also burns it into the bitmap here, so an image pulled out of the PDF still
+over the picture as text and also burns it into the bitmap here, so an image pulled out of the PDF still
 carries its mark.
 
 Anchor semantics follow ``utils/marking.py::MarkedImage`` and its callers:

@@ -183,22 +183,32 @@ def build(v, b):
     svg = None
     if opts.get('show_graph', True) and rows:
         g = data.get('graph') or {}
+        edges = [{'s': e['s'], 't': e['t'], 'kind': 'chain'} for e in g.get('edges') or []]
+        has_in = {e['t'] for e in edges}
+        has_out = {e['s'] for e in edges}
         nodes = []
         for n in g.get('nodes') or []:
+            role = 'start' if n['id'] not in has_in else 'objective' if n['id'] not in has_out else ''
             if n['type'] == 'finding':
                 f = by_ref.get(n['ref']) or {}
-                nodes.append({'id': n['id'], 'type': 'finding', 'label': f.get('title') or n['ref'],
-                              'did': n['ref'], 'sev': str(f.get('severity') or 'INFO').upper(), 'hl': n['hl']})
+                nodes.append({'id': n['id'], 'type': 'finding', 'title': f.get('title') or n['ref'],
+                              'ref': n['ref'], 'sev': str(f.get('severity') or 'INFO').upper(), 'hl': n['hl'],
+                              'assets': [a.get('name') for a in f.get('assets') or []], 'role': role})
             elif n['type'] == 'testcase':
                 t = next((x for x in v.ctx['testcases'] if x['ref'] == n['ref']), None) if n['ref'] else None
-                nodes.append({'id': n['id'], 'type': 'testcase', 'label': t['title'] if t else 'Test step',
-                              'did': n['ref']})
+                nodes.append({'id': n['id'], 'type': 'testcase', 'title': t['title'] if t else 'Test step',
+                              'ref': n['ref'], 'assets': list(t.get('assets') or []) if t else [], 'role': role})
             else:
-                nodes.append({'id': n['id'], 'type': 'vault_item', 'label': 'Credential', 'did': ''})
-        edges = [{'s': e['s'], 't': e['t'], 'kind': 'chain'} for e in g.get('edges') or []]
-        if _svgmod.graph_is_drawable(nodes, edges, min_nodes=2):
-            svg = _svg(_svgmod.graph_svg(nodes, edges, tokens=v.tokens, width=v.width_pt, compact=True,
-                                         legend=False, title='Attack paths, findings to fix highlighted'))
+                nodes.append({'id': n['id'], 'type': 'vault_item', 'title': 'Credential', 'ref': '', 'role': role})
+        # Text at its printed size, never shrunk: a chain wider than the page
+        # wraps onto further rows (svg.path_figure); too tall, it is left out.
+        if len(nodes) >= 2 and edges:
+            from utils.reports.blocks.attack_narrative import PORTRAIT_FIG_H_PT, alt_text
+            size = v.page_size if v.page_size in PORTRAIT_FIG_H_PT else 'letter'
+            drawn = _svgmod.path_figure(
+                nodes, edges, tokens=v.tokens, width=v.width_pt, max_height=PORTRAIT_FIG_H_PT[size],
+                title='Attack paths, findings to fix highlighted: ' + alt_text(nodes, edges).split(': ', 1)[1])
+            svg = _svg(drawn[0]) if drawn else None
     for r in rows:
         r.pop('mark_src', None)
     return v.frame(b, template, empty='', rows=rows, head=head, note=note, svg=svg, table_mark=tmark,

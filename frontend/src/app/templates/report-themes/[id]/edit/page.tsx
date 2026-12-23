@@ -11,9 +11,9 @@
  *    page numbers and the sections the theme switches on or off.
  *  - Advanced: token overrides (name + value), each with its contrast
  *    warning from the backend.
- *  - Legacy (old engine), collapsed: the Classic (ReportLab) engine's colour,
- *    font and cover fields. They are kept while that engine exists (selectable
- *    per generation for one release); the new engine never reads them.
+ *  - Legacy (old engine), collapsed: the colour, font and cover fields of the
+ *    removed Classic engine. The PDF engine never reads them; the HTML and
+ *    Word reports still take their brand and severity colours from them.
  *
  * **Right column** — real pages: the backend renders a built-in fictional
  * sample through the new PDF engine with the unsaved values
@@ -104,7 +104,7 @@ const HEX_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const PREVIEW_DEBOUNCE_MS = 800;
 const NO_PROFILE = '__none__';
 
-// ── legacy (ReportLab) presets ──────────────────────────────────────────
+// ── legacy presets ──────────────────────────────────────────────────
 
 // Professional coordinated palettes for the old engine's colour fields.
 const PALETTES: {
@@ -815,7 +815,7 @@ export default function ReportThemeEditPage() {
                                 <CollapsibleSection title="Legacy (old engine)" icon={History} iconColor="text-muted-foreground" defaultOpen={false}>
                                     <div className="space-y-6 pt-3">
                                         <p className="text-xs text-muted-foreground">
-                                            For PDFs these only affect the Classic engine (the previous engine, selectable per report for one release as a fallback); the new engine and the preview ignore them. The HTML and Word reports still take their brand and severity colours from here.
+                                            PDFs and the preview ignore these (they belonged to the old engine). The HTML and Word reports still take their brand and severity colours from here.
                                         </p>
                                         <div className="space-y-1.5">
                                             <Label className="text-sm text-muted-foreground">Preset palette</Label>

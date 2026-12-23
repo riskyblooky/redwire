@@ -4,8 +4,8 @@ be implicit made explicit, and print exactly what they printed.
 
 - the mapping frozen in the migration is the live one (utils/reports/blocks/legacy.py);
 - the data step on real rows (layouts and templates), and its downgrade;
-- the same report before and after, in the new PDF engine, the Classic PDF
-  and Markdown: identical text.
+- the same report before and after, in the PDF and Markdown: identical
+  text.
 """
 
 from __future__ import annotations
@@ -202,13 +202,13 @@ def _report_data():
     [SectionType.TESTCASES, SectionType.TEXT],
 ])
 def test_parity_before_and_after_in_every_engine(kinds):
-    from utils.reports import MarkdownReportGenerator, PDFReportGenerator
+    from utils.reports import MarkdownReportGenerator
     from utils.reports.paged import PagedReportGenerator
     old = [_section(k, f"Section {i}") for i, k in enumerate(kinds)]
     new = _migrated(old)
     findings, tcs = _report_data()
     theme = None          # the defaults: cover, overview and graph on
-    for gen_cls in (PagedReportGenerator, PDFReportGenerator):
+    for gen_cls in (PagedReportGenerator,):
         a = pdf_pages_text(gen_cls(_engagement(), old, findings, tcs, [], theme).generate())
         b = pdf_pages_text(gen_cls(_engagement(), new, findings, tcs, [], theme).generate())
         assert a == b, gen_cls.__name__
