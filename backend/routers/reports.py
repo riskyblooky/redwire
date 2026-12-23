@@ -291,6 +291,17 @@ async def report_preflight(
     # A retest comparison with no issued report to compare with.
     from utils.report_preflight import retest_notes
     warnings += [PreflightWarning(**w) for w in await retest_notes(db, body.engagement_id, specs)]
+    # A final copy that report review won't let be issued yet.
+    if body.draft is False:
+        from utils.engagement_reports import DRAFT_FORMATS
+        if body.report_format is None or body.report_format.value in DRAFT_FORMATS:
+            from utils.report_review import final_gate
+            gate = await final_gate(db, body.engagement_id)
+            if not gate.allowed:
+                warnings.append(PreflightWarning(
+                    kind="final_blocked",
+                    message=f"This final copy can't be issued yet. {gate.reason} "
+                            "Generate it as a draft (watermarked) to issue it for review."))
     # The PDF engine has a memory ceiling: warn when this report is near it.
     if body.report_format in (None, ReportFormat.PDF):
         from utils.report_preflight import size_warning
@@ -816,6 +827,11 @@ async def _do_generate_report(
         except Exception as _e:
             logger.warning("report.generated event emit error (non-fatal): %s", _e)
 
+    # Draft or Final, as the document says it (report.status, the cover,
+    # document control): the draft option, for the formats that print it.
+    from utils.engagement_reports import DRAFT_FORMATS
+    doc_draft = bool(config.draft) and config.report_format.value in DRAFT_FORMATS
+
     if config.report_format == ReportFormat.PDF:
         if config.pdf_engine == "reportlab" and preview_sections is None:
             # The Classic engine is gone (2.9): an old script or saved
@@ -828,7 +844,7 @@ async def _do_generate_report(
         generator.draft = config.draft
         # Write-only: used to encrypt this file, never stored or logged.
         generator.pdf_password = config.pdf_password.get_secret_value() if config.pdf_password else None
-        generator.doc.use_report_identity(config.reference, config.version)
+        generator.doc.use_report_identity(config.reference, config.version, draft=doc_draft)
         if preview_sections is not None:
             # The author's preview: an unknown or empty variable stays as
             # typed so it shows (the generated document prints nothing).
@@ -853,7 +869,7 @@ async def _do_generate_report(
 
     elif config.report_format == ReportFormat.MARKDOWN:
         generator = MarkdownReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, finding_custom_fields=finding_custom_fields, marking_profile=marking_profile, finding_statuses=statuses, detection_results=detection, block_inputs=block_inputs)
-        generator.doc.use_report_identity(config.reference, config.version)
+        generator.doc.use_report_identity(config.reference, config.version, draft=doc_draft)
         md_content = await _render(generator)
         await _announce_generated(md_content)
         filename = _filename("md")
@@ -867,7 +883,7 @@ async def _do_generate_report(
     elif config.report_format == ReportFormat.HTML:
         generator = HTMLReportGenerator(engagement, sections, findings, testcases, cleanup_artifacts, theme, storage=storage_service, markdown_image_map=markdown_image_map, marking_profile=marking_profile, finding_custom_fields=finding_custom_fields, chain_edges=chain_edges, chain_vault_items=chain_vault_items, finding_statuses=statuses, detection_results=detection, layout_name=getattr(layout, "name", None), block_inputs=block_inputs)
         generator.draft = config.draft
-        generator.doc.use_report_identity(config.reference, config.version)
+        generator.doc.use_report_identity(config.reference, config.version, draft=doc_draft)
         html_content = await _render(generator)
         await _announce_generated(html_content, generator.manifest["report_id"])
         filename = _filename("html")
@@ -940,7 +956,7 @@ async def _do_generate_report(
             layout_name=getattr(layout, "name", None), client=client_row, template_bytes=template_bytes,
             block_inputs=block_inputs, chain_edges=chain_edges, chain_vault_items=chain_vault_items)
         generator.draft = config.draft
-        generator.doc.use_report_identity(config.reference, config.version)
+        generator.doc.use_report_identity(config.reference, config.version, draft=doc_draft)
         try:
             # The Word render runs in a child process like the new PDF
             # engine's, so it takes the same cluster-wide slot.
@@ -973,7 +989,7 @@ async def _do_generate_report(
             marking_profile=marking_profile, finding_custom_fields=finding_custom_fields,
             finding_statuses=statuses, detection_results=detection, block_inputs=block_inputs)
         generator.author = current_user.full_name or current_user.username
-        generator.doc.use_report_identity(config.reference, config.version)
+        generator.doc.use_report_identity(config.reference, config.version, draft=doc_draft)
         try:
             xlsx_content = await _render(generator)
         except FindingsSpreadsheetError as exc:

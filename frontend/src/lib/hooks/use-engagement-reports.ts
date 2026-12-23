@@ -52,6 +52,51 @@ export interface EngagementReport {
     file_sha256?: string | null;
     /** Generated as a draft (watermarked). */
     draft?: boolean;
+    /** Issued as a draft (for review or comment) or the final document; null until issued. */
+    issue_status?: IssueStatus | null;
+    /** A final: the draft it followed, and the approvals that draft had (a snapshot). */
+    approved_from_id?: string | null;
+    approvals?: ReportApproval[];
+    /** An issued draft: its reviews (latest verdict per reviewer). */
+    reviews?: ReportReview[];
+    /** An issued draft that is still the latest issued version: open for review. */
+    review_open?: boolean;
+}
+
+export type IssueStatus = 'DRAFT' | 'FINAL';
+export type ReportReviewVerdict = 'APPROVED' | 'CHANGES_REQUESTED';
+
+export interface ReportReview {
+    id: string;
+    report_id: string;
+    reviewer: string | null;
+    reviewer_username?: string | null;
+    reviewer_full_name?: string | null;
+    reviewer_profile_photo?: string | null;
+    status: ReportReviewVerdict;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface ReportApproval {
+    /** The approver's user id (null once deleted, or not mapped on import). */
+    reviewer: string | null;
+    name: string;
+    at: string | null;
+}
+
+/** GET …/reports/review-state: the report review policy and whether a final can be issued now. */
+export interface ReportReviewState {
+    required: boolean;
+    min_approvals: number;
+    /** The latest issued version when it is a draft (what a final follows). */
+    draft_id: string | null;
+    approvals: number;
+    changes_requested: number;
+    final_allowed: boolean;
+    final_blocked_reason: string | null;
+    /** The caller can review this engagement's drafts (report_generate). */
+    can_review: boolean;
 }
 
 /** POST …/reports/{id}/issue: the issued report and what happened to the numbers. */
@@ -81,6 +126,35 @@ export function useEngagementReports(engagementId: string, enabled = true) {
     });
     useLiveInvalidate({ types: ['engagement_report', 'evidence'], keys: [[KEY, engagementId]], enabled: !!engagementId && enabled });
     return query;
+}
+
+/** The report review policy for this engagement's next issue (refreshes with the reports). */
+export function useReportReviewState(engagementId: string, enabled = true) {
+    return useQuery({
+        queryKey: [KEY, engagementId, 'review-state'],
+        queryFn: async () => (await api.get<ReportReviewState>(`/engagements/${engagementId}/reports/review-state`)).data,
+        enabled: !!engagementId && enabled,
+        staleTime: 30_000,
+    });
+}
+
+/** Approve an issued draft, or ask for changes (replaces the caller's earlier verdict). */
+export function useSubmitReportReview(engagementId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ reportId, status }: { reportId: string; status: ReportReviewVerdict }) =>
+            (await api.post<ReportReview>(`/engagements/${engagementId}/reports/${reportId}/reviews`, { status })).data,
+        onSuccess: () => { qc.invalidateQueries({ queryKey: [KEY, engagementId] }); },
+    });
+}
+
+export function useWithdrawReportReview(engagementId: string) {
+    const qc = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ reportId }: { reportId: string }) =>
+            (await api.delete<void>(`/engagements/${engagementId}/reports/${reportId}/reviews/mine`)).data,
+        onSuccess: () => { qc.invalidateQueries({ queryKey: [KEY, engagementId] }); },
+    });
 }
 
 /** The engagement's current report, or null when it has none. */
@@ -174,8 +248,8 @@ export function useIssueEngagementReport(engagementId: string) {
         mutationFn: async ({ reportId, ...body }: {
             reportId: string; label?: string | null; pin: boolean;
             reference?: string | null; version?: string | null;
-            /** Issue a report generated as a draft anyway (else 409). */
-            issue_draft?: boolean;
+            /** What this version is (a watermarked file can only be a draft). */
+            status?: IssueStatus;
         }) => {
             const { data } = await api.post<EngagementReportIssued>(`/engagements/${engagementId}/reports/${reportId}/issue`, body);
             return data;
@@ -183,6 +257,7 @@ export function useIssueEngagementReport(engagementId: string) {
         onSuccess: () => {
             invalidate();
             qc.invalidateQueries({ queryKey: ['findings'] });
+            qc.invalidateQueries({ queryKey: ['report-preflight', engagementId] });
         },
     });
 }

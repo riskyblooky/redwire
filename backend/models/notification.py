@@ -44,6 +44,8 @@ EVENT_TYPES = {
     "mention": "Mentioned in a note or thread",
     "automation": "Automation rule triggered",
     "finding_review_requested": "A finding in your engagement needs review",
+    "report_review_requested": "A draft report in your engagement needs review",
+    "report_reviewed": "A draft report you issued was approved or sent back",
     "template_submitted": "A template or runbook is waiting for your review",
     "template_reviewed": "Your template or runbook was published or sent back",
     "domain_expiring": "An infrastructure domain is about to expire or has expired",

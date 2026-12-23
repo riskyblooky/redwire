@@ -108,6 +108,7 @@ NO_MODEL = {
     "PageReminderSettingsUpdate": "site setting JSON",
     "PageReminderUpdate": "site setting JSON",
     "PeerReviewConfigUpdate": "site setting",
+    "ReportReviewConfigUpdate": "site setting",
     "PluginSettingsUpdate": "settings dict",
     "QueryFilter": "query preview, not persisted",
     "QueryPreviewRequest": "query preview, not persisted",

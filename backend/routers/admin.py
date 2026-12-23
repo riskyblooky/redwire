@@ -40,6 +40,8 @@ from schemas.admin import (
     StatsScopeModeUpdate,
     PeerReviewConfigResponse,
     PeerReviewConfigUpdate,
+    ReportReviewConfigResponse,
+    ReportReviewConfigUpdate,
     ScoringPolicyModelInfo,
     ScoringPolicyResponse,
     ScoringPolicyUpdate,
@@ -784,6 +786,46 @@ async def update_peer_review_config(
     await _set(MIN_APPROVALS_KEY, str(payload.min_approvals))
     await db.commit()
     return PeerReviewConfigResponse(required=payload.required, min_approvals=payload.min_approvals)
+
+
+@router.get(
+    "/settings/report-review",
+    response_model=ReportReviewConfigResponse,
+    dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))],
+)
+async def read_report_review_config(db: AsyncSession = Depends(get_db)):
+    """Whether a final report needs an approved draft first, and how many approvals."""
+    from utils.report_review import get_report_review_config
+    required, min_approvals = await get_report_review_config(db)
+    return ReportReviewConfigResponse(required=required, min_approvals=min_approvals)
+
+
+@router.put(
+    "/settings/report-review",
+    response_model=ReportReviewConfigResponse,
+    dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))],
+)
+async def update_report_review_config(
+    payload: ReportReviewConfigUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Turn report review on or off and set the approvals a draft needs
+    before a final version can be issued."""
+    from utils.collaboration import create_activity_log
+    from utils.report_review import MIN_APPROVALS_KEY, REQUIRED_KEY, get_report_review_config
+    before = await get_report_review_config(db)
+    await set_auth_setting(db, REQUIRED_KEY, "true" if payload.required else "false", current_user.id)
+    await set_auth_setting(db, MIN_APPROVALS_KEY, str(payload.min_approvals), current_user.id)
+    await db.commit()
+    if before != (payload.required, payload.min_approvals):
+        await create_activity_log(
+            db=db, engagement_id=None, user_id=current_user.id, action="updated_setting",
+            resource_type="auth_setting", resource_id=REQUIRED_KEY, resource_name="Report review",
+            details=(f"Report review {'required' if payload.required else 'optional'}, "
+                     f"{payload.min_approvals} approval{'s' if payload.min_approvals != 1 else ''}"),
+        )
+    return ReportReviewConfigResponse(required=payload.required, min_approvals=payload.min_approvals)
 
 
 # ─── Scoring policy (site-wide) ──────────────────────────────────────────────

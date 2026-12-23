@@ -242,6 +242,9 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             # The report's own (generate request), else the theme's (deprecated).
             'version': clean(doc.version),
             'ref': clean(doc.reference),
+            # Draft or Final: what this document is (the generate request's
+            # draft option, for the formats that print it).
+            'status': 'Draft' if getattr(doc, 'status', 'FINAL') == 'DRAFT' else 'Final',
             'layout': clean(layout_name),
             # The structural parts the layout has (cover, contents,
             # risk_overview, attack_narrative), for a template to honour.

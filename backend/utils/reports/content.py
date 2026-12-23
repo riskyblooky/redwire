@@ -462,6 +462,10 @@ class ReportDocument:
     # report_reference / report_version. '' when neither has one.
     reference: str = ''
     version: str = ''
+    # DRAFT or FINAL: what this document is. The generate request's draft
+    # option sets it (formats that print the draft watermark); a document
+    # built otherwise is FINAL.
+    status: str = 'FINAL'
     # The layout's blocks in order, the structural parts it has, layout-wide
     # settings, and records some blocks need beyond findings / test cases /
     # cleanup (assets, team, issued reports), loaded by the route.
@@ -511,17 +515,27 @@ class ReportDocument:
         enough)."""
         return any(b.kind == 'finding_details' and b.options.get('attack_path') for b in self.blocks)
 
-    def use_report_identity(self, reference=None, version=None) -> None:
+    def use_report_identity(self, reference=None, version=None, draft=None) -> None:
         """Apply the report's own reference / version (the generate
-        request's). A value left blank keeps the theme's."""
+        request's). A value left blank keeps the theme's. ``draft`` (not
+        None) sets the status: DRAFT or FINAL."""
         reference = ' '.join(str(reference or '').split())
         version = ' '.join(str(version or '').split())
+        changed = bool(reference or version)
         if reference:
             self.reference = reference
         if version:
             self.version = version
-        if reference or version:
+        if draft is not None:
+            status = 'DRAFT' if draft else 'FINAL'
+            changed = changed or status != self.status
+            self.status = status
+        if changed:
             self.resolve_variables()
+
+    @property
+    def is_draft(self) -> bool:
+        return self.status == 'DRAFT'
 
     # ── variables in text (docs/report-engine-weasyprint.md 9.4) ──────────
 

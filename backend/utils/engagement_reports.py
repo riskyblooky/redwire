@@ -132,8 +132,19 @@ def is_draft(report: EngagementReport) -> bool:
     return st.get("draft") is True and report.format in DRAFT_FORMATS
 
 
-def to_response(report: EngagementReport, evidence: Evidence, current_id: Optional[str]) -> dict:
-    """The API shape (schemas.engagement_report.EngagementReportResponse)."""
+def _review_dict(rv) -> dict:
+    return {"id": rv.id, "report_id": rv.report_id, "reviewer": rv.reviewer_id, "status": rv.status,
+            "created_at": rv.created_at, "updated_at": rv.updated_at}
+
+
+def to_response(report: EngagementReport, evidence: Evidence, current_id: Optional[str],
+                reviews: Optional[list] = None, latest_issued_id: Optional[str] = None) -> dict:
+    """The API shape (schemas.engagement_report.EngagementReportResponse).
+    ``reviews``: the report's [(ReportReview, User)] (utils/report_review.
+    reviews_of); ``latest_issued_id``: the engagement's latest issued report
+    (the one draft open for review)."""
+    from models.engagement_report import ISSUE_DRAFT
+    is_issued_draft = report.issued_at is not None and report.issue_status == ISSUE_DRAFT
     return {
         "id": report.id,
         "engagement_id": report.engagement_id,
@@ -164,10 +175,20 @@ def to_response(report: EngagementReport, evidence: Evidence, current_id: Option
         "version": report.version,
         "file_sha256": report.file_sha256,
         "draft": is_draft(report),
+        "issue_status": report.issue_status if report.issued_at is not None else None,
+        "approved_from_id": report.approved_from_id,
+        "approvals": [{"reviewer": a.get("reviewer_id"), "name": a.get("name") or "", "at": a.get("at")}
+                      for a in report.approvals if isinstance(a, dict)]
+        if isinstance(report.approvals, list) else [],
+        "reviews": [_review_dict(rv) for rv, _ in (reviews or [])] if is_issued_draft else [],
+        "review_open": is_issued_draft and latest_issued_id == report.id,
     }
 
 
 async def report_response(db: AsyncSession, report: EngagementReport) -> dict:
     """One report as the API answers it (its file, and whether it is current)."""
+    from utils.report_review import latest_issued, reviews_of
     evidence = (await db.execute(select(Evidence).where(Evidence.id == report.evidence_id))).scalar_one()
-    return to_response(report, evidence, await current_report_id(db, report.engagement_id))
+    latest = await latest_issued(db, report.engagement_id)
+    return to_response(report, evidence, await current_report_id(db, report.engagement_id),
+                       (await reviews_of(db, [report.id]))[report.id], latest.id if latest else None)

@@ -104,6 +104,9 @@ class ReportPreflightRequest(BaseModel):
     # name only the blocks it leaves out. None: every block some document
     # format leaves out, with the formats.
     report_format: Optional[ReportFormat] = None
+    # The draft option about to be used: a final copy (false) is checked
+    # against the report review policy (final_blocked). None: not checked.
+    draft: Optional[bool] = None
 
 
 class PreflightStatusCount(ResponseModel):
@@ -116,7 +119,8 @@ class PreflightWarning(ResponseModel):
     # placeholder | no_evidence | missing_fields | missing_image |
     # excluded_reference | possible_secret | too_large | block_unsupported |
     # unknown_variable | no_baseline (a retest results block with no issued
-    # report to compare with)
+    # report to compare with) | final_blocked (a final copy that report
+    # review won't let be issued yet, and why)
     kind: str
     message: str
     finding_id: Optional[str] = None

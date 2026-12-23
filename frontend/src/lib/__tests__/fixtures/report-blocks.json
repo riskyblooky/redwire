@@ -1617,7 +1617,7 @@
  {
   "kind": "document_control",
   "label": "Document control",
-  "description": "Reference, version and date of this document, and the history of issued versions.",
+  "description": "Reference, version, date and status of this document, the history of issued versions and their reviews.",
   "needs": [
    "reports"
   ],
@@ -1659,10 +1659,22 @@
      "title": "Show History",
      "type": "boolean"
     },
+    "show_status": {
+     "default": true,
+     "description": "Draft or Final, for this document and each issued version.",
+     "title": "Show Status",
+     "type": "boolean"
+    },
     "show_issuer": {
      "default": true,
      "description": "Who issued each version.",
      "title": "Show Issuer",
+     "type": "boolean"
+    },
+    "show_reviews": {
+     "default": true,
+     "description": "Who reviewed each version, with their verdict and date (a final: the approvals of the draft it followed).",
+     "title": "Show Reviews",
      "type": "boolean"
     },
     "show_hash": {
@@ -1681,7 +1693,9 @@
    "landscape": false,
    "hide_when_empty": false,
    "show_history": true,
+   "show_status": true,
    "show_issuer": true,
+   "show_reviews": true,
    "show_hash": true
   }
  }

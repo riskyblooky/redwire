@@ -411,23 +411,36 @@ def _document_control(P, b, item) -> list:
     cur = b.get('current') or {}
     kv = [[lbl, cur[k]] for k, lbl in (('reference', 'Reference'), ('version', 'Version')) if cur.get(k)]
     kv.append(['Date', cur.get('date') or ''])
+    kv += [[lbl, cur[k]] for k, lbl in (('status', 'Status'), ('approved_by', 'Approved by')) if cur.get(k)]
     out = [{'t': 'kv', 'rows': kv, 'mark': P.agg}]
     if b.get('history'):
-        cols = [{'label': 'Version'}, {'label': 'Date'}, {'label': 'Reference'}, {'label': 'Note'}]
+        cols = [{'label': 'Version'}, {'label': 'Date'}]
+        if b.get('show_status'):
+            cols.append({'label': 'Status'})
+        cols += [{'label': 'Reference'}, {'label': 'Note'}]
         if b.get('show_issuer'):
             cols.append({'label': 'Issued by'})
         if b.get('show_hash'):
             cols.append({'label': 'SHA-256'})
         rows = []
         for r in b['history']:
-            cells = [{'text': r.get('version') or '—'}, {'text': r.get('date') or ''},
-                     {'text': r.get('reference') or ''}, {'text': r.get('label') or ''}]
+            cells = [{'text': r.get('version') or '—'}, {'text': r.get('date') or ''}]
+            if b.get('show_status'):
+                cells.append({'text': r.get('status') or '—'})
+            cells += [{'text': r.get('reference') or ''}, {'text': r.get('label') or ''}]
             if b.get('show_issuer'):
                 cells.append({'text': r.get('issuer') or ''})
             if b.get('show_hash'):
                 cells.append({'text': '', 'code': (r['sha256'] + '…') if r.get('sha256') else '—'})
             rows.append({'cells': cells})
         out.append({'t': 'h', 'text': 'Version history', 'mark': P.mark(P.v.structural)})
+        out.append({'t': 'table', 'cols': cols, 'rows': rows, 'mark': P.agg})
+    if b.get('reviews'):
+        cols = [{'label': 'Version'}, {'label': 'Reviewer'}, {'label': 'Verdict'}, {'label': 'Date'}]
+        rows = [{'cells': [{'text': r.get('version') or '—'}, {'text': r.get('name') or ''},
+                           {'text': r.get('verdict') or ''}, {'text': r.get('date') or ''}]}
+                for r in b['reviews']]
+        out.append({'t': 'h', 'text': 'Reviews', 'mark': P.mark(P.v.structural)})
         out.append({'t': 'table', 'cols': cols, 'rows': rows, 'mark': P.agg})
     return out
 

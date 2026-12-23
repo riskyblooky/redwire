@@ -25,6 +25,7 @@
 {%- if v.cover.reference %}<div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Reference</p><p class="rw-cover-meta-value">{{ v.cover.reference }}</p></div>{% endif %}
 {%- if v.cover.version %}<div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Version</p><p class="rw-cover-meta-value">{{ v.cover.version }}</p></div>{% endif %}
 <div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Date</p><p class="rw-cover-meta-value rw-cover-date">{{ v.cover.date }}</p></div>
+{%- if v.cover.status %}<div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Status</p><p class="rw-cover-meta-value rw-cover-status">{{ v.cover.status }}</p></div>{% endif %}
 {%- if v.cover.label %}<div class="rw-cover-meta-cell"><p class="rw-cover-meta-label">Classification</p><p class="rw-cover-meta-value rw-cover-label">{{ v.cover.label }}</p></div>{% endif %}
 </div>
 </div>

@@ -341,6 +341,8 @@ def build_job(gen, directory: Optional[str], prepare_only: Optional[set] = None)
             'engagement': doc.engagement_name, 'client': doc.client,
             'type': str(eng_type or '').replace('_', ' ').upper(),
             'reference': doc.reference, 'version': doc.version,
+            # A draft says so on the cover too (a final prints nothing).
+            'status': 'Draft' if getattr(doc, 'status', 'FINAL') == 'DRAFT' else '',
             'date': utcnow().strftime('%B %d, %Y'), 'label': cover_label,
             'style': cover_style, 'background': 'cover-bg' in staged,
         },

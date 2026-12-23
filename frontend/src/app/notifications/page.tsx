@@ -50,6 +50,8 @@ const EVENT_ICON: Record<string, string> = {
     mention: '💬',
     automation: '⚙️',
     finding_review_requested: '👀',
+    report_review_requested: '👀',
+    report_reviewed: '📝',
     template_submitted: '📥',
     template_reviewed: '📝',
     domain_expiring: '⏳',

@@ -147,8 +147,9 @@ export interface PreflightWarning {
      *  unknown_variable: a text block's {{ … }} that is no report variable or
      *  has no value (left as typed). excluded_reference: a mention of a
      *  finding or figure the report leaves out, or a ref to a left-out finding.
-     *  no_baseline: a retest results block with no issued report to compare with. */
-    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | 'too_large' | 'block_unsupported' | 'unknown_variable' | 'no_baseline' | string;
+     *  no_baseline: a retest results block with no issued report to compare with.
+     *  final_blocked: a final copy report review won't let be issued yet (and why). */
+    kind: 'placeholder' | 'no_evidence' | 'missing_fields' | 'missing_image' | 'excluded_reference' | 'possible_secret' | 'too_large' | 'block_unsupported' | 'unknown_variable' | 'no_baseline' | 'final_blocked' | string;
     message: string;
     finding_id?: string | null;
     section_id?: string | null;
@@ -189,10 +190,10 @@ const PREFLIGHT_KEY = 'report-preflight';
  * finding, its evidence or a layout changes.
  */
 export function useReportPreflight(engagementId: string, layoutId: string | null, findingIds?: string[], enabled = true,
-    reportFormat?: ReportFormat) {
+    reportFormat?: ReportFormat, draft?: boolean) {
     const on = !!engagementId && !!layoutId && enabled;
     const query = useQuery({
-        queryKey: [PREFLIGHT_KEY, engagementId, layoutId, findingIds ?? null, reportFormat ?? null],
+        queryKey: [PREFLIGHT_KEY, engagementId, layoutId, findingIds ?? null, reportFormat ?? null, draft ?? null],
         queryFn: async () => {
             const { data } = await api.post<ReportPreflight>('/reports/preflight', {
                 engagement_id: engagementId,
@@ -200,6 +201,8 @@ export function useReportPreflight(engagementId: string, layoutId: string | null
                 finding_ids: findingIds,
                 // block_unsupported notes then name only what this format leaves out.
                 report_format: reportFormat,
+                // A final copy (false) is checked against report review (final_blocked).
+                draft,
             });
             return data;
         },

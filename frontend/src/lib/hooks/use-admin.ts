@@ -287,6 +287,35 @@ export function useUpdateStatsScopeMode() {
     });
 }
 
+// ── Report review policy (a final report needs an approved draft first) ──
+
+export interface ReportReviewConfig {
+    required: boolean;
+    min_approvals: number;
+}
+
+export function useReportReviewConfig() {
+    return useQuery<ReportReviewConfig>({
+        queryKey: ['admin', 'report-review'],
+        queryFn: async () => (await api.get('/admin/settings/report-review')).data,
+        staleTime: 60_000,
+    });
+}
+
+export function useUpdateReportReviewConfig() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (cfg: ReportReviewConfig) =>
+            (await api.put('/admin/settings/report-review', cfg)).data as ReportReviewConfig,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['admin', 'report-review'] });
+            // Every engagement's review state depends on this policy.
+            queryClient.invalidateQueries({ queryKey: ['engagement-reports'] });
+            queryClient.invalidateQueries({ queryKey: ['report-preflight'] });
+        },
+    });
+}
+
 // ── Peer review policy (findings need N non-author approvals before VERIFIED) ──
 
 export interface PeerReviewConfig {

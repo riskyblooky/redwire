@@ -5,7 +5,8 @@ The file is an Evidence row; ``EngagementReport`` records that it is a
 report (models/engagement_report.py). Reading needs the permission that
 shows the engagement's evidence (``evidence_view``); pinning, labelling,
 uploading, marking and issuing need ``report_generate`` (uploading also
-``evidence_create``, as saving a generated report does).
+``evidence_create``, as saving a generated report does). Reviewing an issued
+draft needs ``report_generate`` too (utils/report_review.py).
 """
 import hashlib
 import logging
@@ -25,16 +26,18 @@ from models.evidence import Evidence
 from models.permission import Permission
 from models.user import User
 from schemas._field_limits import NAME, REPORT_LABEL
+from models.engagement_report import ISSUE_DRAFT, ISSUE_FINAL
 from schemas.engagement_report import (
     EngagementReportIssue, EngagementReportIssued, EngagementReportMark, EngagementReportResponse,
-    EngagementReportUpdate,
+    EngagementReportUpdate, ReportReviewCreate, ReportReviewResponse, ReportReviewState,
 )
 from schemas.page import Page
 from utils import listing
 from utils.partial_update import sent_fields
 from utils.collaboration import create_activity_log
 from utils.engagement_reports import (
-    clean_identity, current_report_id, format_from_filename, is_draft, report_response, set_pinned, to_response,
+    DRAFT_FORMATS, clean_identity, current_report_id, format_from_filename, is_draft, report_response, set_pinned,
+    to_response,
 )
 
 logger = logging.getLogger(__name__)
@@ -142,7 +145,32 @@ async def list_engagement_reports(
         q = q.limit(page.limit)
     rows = (await db.execute(q)).all()
     current = await current_report_id(db, engagement_id)
-    return listing.page([to_response(r, e, current) for r, e in rows], page)
+    from utils.report_review import latest_issued, reviews_of
+    latest = await latest_issued(db, engagement_id)
+    reviews = await reviews_of(db, [r.id for r, _ in rows if r.issued_at is not None and r.issue_status == ISSUE_DRAFT])
+    return listing.page([to_response(r, e, current, reviews.get(r.id), latest.id if latest else None)
+                         for r, e in rows], page)
+
+
+@router.get("/{engagement_id}/reports/review-state", response_model=ReportReviewState)
+async def report_review_state(
+    engagement_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """The report review policy for this engagement's next issue: whether a
+    final version can be issued now (and why not), the latest issued draft
+    and its tally, and whether the caller can review."""
+    from utils.report_review import can_review, final_gate
+    await _engagement_or_404(db, engagement_id)
+    await require_engagement_perm(current_user, engagement_id, Permission.EVIDENCE_VIEW, db,
+                                  action="view this engagement's reports")
+    gate = await final_gate(db, engagement_id)
+    return ReportReviewState(
+        required=gate.required, min_approvals=gate.min_approvals,
+        draft_id=gate.draft.id if gate.draft else None, approvals=len(gate.approving),
+        changes_requested=gate.changes_requested, final_allowed=gate.allowed,
+        final_blocked_reason=gate.reason, can_review=await can_review(current_user, engagement_id, db))
 
 
 @router.post("/{engagement_id}/reports/upload", status_code=status.HTTP_201_CREATED,
@@ -342,20 +370,40 @@ async def issue_engagement_report(
     out since gets the next free one). An uploaded report wasn't made here,
     so it is only recorded as issued. ``label`` (sent) renames the report;
     ``reference`` / ``version`` (sent) record what it went out as; ``pin``
-    (default true) makes it the current report. A report generated as a
-    draft (watermarked) is a 409 unless ``issue_draft``. The file's SHA-256
-    goes into the activity log (worked out now for a report saved before
-    hashes were recorded)."""
+    (default true) makes it the current report. ``status`` says what this
+    version is, DRAFT or FINAL (unset: what the file is; a watermarked file
+    can't go out as final, nor a generated final copy as a draft). When
+    report review is required, FINAL is a 409 unless the latest issued
+    version is a draft with enough approvals and no reviewer asking for
+    changes; a final records the draft it followed and its approvals, and a
+    draft issued then notifies who can review it. The file's SHA-256 goes
+    into the activity log (worked out now for a report saved before hashes
+    were recorded)."""
     from utils.report_issue import issue_report
+    from utils.report_review import approvals_snapshot, final_gate, notify_draft_reviewers
     await require_engagement_perm(current_user, engagement_id, Permission.REPORT_GENERATE, db,
                                   action="issue reports")
     report = await _report_or_404(db, engagement_id, report_id)
     if report.issued_at is not None:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This report has already been issued")
-    if is_draft(report) and not payload.issue_draft:
+    watermarked = is_draft(report)
+    issue_status = payload.status or (ISSUE_DRAFT if watermarked or payload.issue_draft else ISSUE_FINAL)
+    if issue_status == ISSUE_FINAL and watermarked:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT,
-                            detail="This file was generated as a draft (watermarked). Generate a final version "
-                                   "first, or issue it anyway (issue_draft).")
+                            detail="This file was generated as a draft (watermarked): issue it as a draft, or "
+                                   "generate a final copy (Draft turned off) and issue that.")
+    if (issue_status == ISSUE_DRAFT and not watermarked and report.source == ReportSource.GENERATED
+            and report.format in DRAFT_FORMATS):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="This file was generated as a final copy (no draft watermark): issue it as "
+                                   "final, or generate a draft copy and issue that.")
+    # Lock the engagement before reading the review gate, so a review or
+    # another issue landing at the same moment waits (issue_report takes
+    # the same lock to number findings in turn).
+    await db.execute(select(Engagement.id).where(Engagement.id == engagement_id).with_for_update())
+    gate = await final_gate(db, engagement_id)
+    if issue_status == ISSUE_FINAL and not gate.allowed:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=gate.reason)
     evidence = (await db.execute(select(Evidence).where(Evidence.id == report.evidence_id))).scalar_one()
     sent = sent_fields(payload)
     if "label" in sent:
@@ -366,10 +414,21 @@ async def issue_engagement_report(
         report.version = clean_identity(payload.version)
     if not report.file_sha256:  # saved before hashes were recorded, or marked from Evidence
         report.file_sha256 = await _stored_sha256(evidence)
+    report.issue_status = issue_status
+    approved_from = None
+    if issue_status == ISSUE_FINAL and gate.draft is not None:
+        # The draft this final follows, and the approvals it had: recorded
+        # whether or not review is required (document control prints them).
+        approved_from = gate.draft
+        report.approved_from_id = approved_from.id
+        report.approvals = approvals_snapshot(gate.approving)
     result = await issue_report(db, report, current_user.id, evidence.original_filename)
     if payload.pin and not report.is_pinned:
         await set_pinned(db, report, True)
     report.updated_by = current_user.id
+    notified = 0
+    if issue_status == ISSUE_DRAFT and gate.required:
+        notified = await notify_draft_reviewers(db, report, current_user, _report_name(report, evidence))
     try:
         await db.commit()
     except IntegrityError:
@@ -386,14 +445,114 @@ async def issue_engagement_report(
         what = "uploaded report: finding numbers unchanged"
     identity = ", ".join(p for p in ((f"reference {report.reference}" if report.reference else ""),
                                      (f"version {report.version}" if report.version else "")) if p)
+    review = ""
+    if approved_from is not None:
+        names = ", ".join(a["name"] for a in report.approvals or [])
+        review = (f"; follows draft {_report_name(approved_from)}"
+                  + (f", approved by {names}" if names else " (no approvals)"))
+    elif notified:
+        review = f"; {notified} reviewer{'s' if notified != 1 else ''} notified"
     await create_activity_log(
         db, engagement_id=engagement_id, user_id=current_user.id, action="issued_report",
         resource_type=_RT, resource_id=report.id, resource_name=_report_name(report, evidence),
-        details=f"Issued {evidence.original_filename}"
+        details=f"Issued {evidence.original_filename} as {'a draft' if issue_status == ISSUE_DRAFT else 'final'}"
                 + (f" ({identity})" if identity else "")
-                + (" as a draft" if is_draft(report) else "")
+                + (" (watermarked)" if watermarked else "")
+                + review
                 + f"; {what}" + (" and pinned it" if payload.pin else "")
                 + (f" · SHA-256 {report.file_sha256}" if report.file_sha256 else ""),
     )
     return {"report": await report_response(db, report), "numbers_fixed": result.fixed,
             "numbers_moved": result.moved, "numbers_kept": result.kept}
+
+
+# ── Report review ──────────────────────────────────────────────────────────
+
+
+async def _reviewable(db: AsyncSession, engagement_id: str, report_id: str, user: User) -> EngagementReport:
+    """The draft ``user`` is about to review (or withdraw a review of):
+    report_generate and evidence_view (to open the file) on its engagement, the engagement row locked so a final
+    being issued at the same moment sees the verdict or doesn't, and
+    reviewable now (an issued draft, the latest version, not their own)."""
+    from utils.report_review import latest_issued, review_block_reason
+    await require_engagement_perm(user, engagement_id, Permission.REPORT_GENERATE, db,
+                                  action="review this engagement's reports")
+    # A reviewer must be able to open what they approve.
+    await require_engagement_perm(user, engagement_id, Permission.EVIDENCE_VIEW, db,
+                                  action="open this engagement's reports to review them")
+    report = await _report_or_404(db, engagement_id, report_id)
+    await db.execute(select(Engagement.id).where(Engagement.id == engagement_id).with_for_update())
+    reason = review_block_reason(report, await latest_issued(db, engagement_id), user.id)
+    if reason:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=reason)
+    return report
+
+
+@router.post("/{engagement_id}/reports/{report_id}/reviews", response_model=ReportReviewResponse)
+async def submit_report_review(
+    engagement_id: str,
+    report_id: str,
+    body: ReportReviewCreate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Approve an issued draft, or ask for changes: the caller's verdict,
+    replacing their earlier one. Only the engagement's latest issued version,
+    when it is a draft, can be reviewed, and never by whoever generated or
+    issued it (409). Tells the issuer."""
+    from models.report_review import ReportReview
+    from utils.report_review import notify_reviewed
+    report = await _reviewable(db, engagement_id, report_id, current_user)
+    review = (await db.execute(select(ReportReview).where(
+        ReportReview.report_id == report.id, ReportReview.reviewer_id == current_user.id,
+    ))).scalar_one_or_none()
+    changed = review is None or review.status != body.status
+    if review is None:
+        review = ReportReview(report_id=report.id, reviewer_id=current_user.id, status=body.status)
+        db.add(review)
+    else:
+        review.status = body.status
+    name = _report_name(report)
+    if changed:
+        await notify_reviewed(db, report, current_user, body.status, name)
+    try:
+        await db.commit()
+    except IntegrityError:  # the same reviewer twice at once
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                            detail="Your review was saved at the same time from elsewhere; reload and try again.")
+    await db.refresh(review)
+    if changed:
+        await create_activity_log(
+            db, engagement_id=engagement_id, user_id=current_user.id, action="reviewed_report",
+            resource_type=_RT, resource_id=report.id, resource_name=name,
+            details=f"Report review: {'approved' if body.status == 'APPROVED' else 'changes requested on'} "
+                    f"draft {name}",
+        )
+    return {"id": review.id, "report_id": review.report_id, "reviewer": review.reviewer_id,
+            "status": review.status, "created_at": review.created_at, "updated_at": review.updated_at}
+
+
+@router.delete("/{engagement_id}/reports/{report_id}/reviews/mine", status_code=status.HTTP_204_NO_CONTENT)
+async def withdraw_report_review(
+    engagement_id: str,
+    report_id: str,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Withdraw the caller's review of a draft still open for review."""
+    from models.report_review import ReportReview
+    report = await _reviewable(db, engagement_id, report_id, current_user)
+    review = (await db.execute(select(ReportReview).where(
+        ReportReview.report_id == report.id, ReportReview.reviewer_id == current_user.id,
+    ))).scalar_one_or_none()
+    if review is None:
+        return None
+    await db.delete(review)
+    await db.commit()
+    await create_activity_log(
+        db, engagement_id=engagement_id, user_id=current_user.id, action="withdrew_report_review",
+        resource_type=_RT, resource_id=report.id, resource_name=_report_name(report),
+        details=f"Withdrew their review of draft {_report_name(report)}",
+    )
+    return None

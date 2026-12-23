@@ -79,6 +79,7 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("report.date_iso", "text", "Generation date, ISO 8601.", "2026-12-12"),
     ("report.version", "text", "Report version from the theme ('' when unset).", "1.0"),
     ("report.ref", "text", "Report reference from the theme ('' when unset).", "RW-2026-014"),
+    ("report.status", "text", "Draft or Final: a report generated as a draft (watermarked) is a Draft.", "Draft"),
     ("report.layout", "text", "Name of the report layout used.", "Standard report"),
     ("report.parts", "list[text]", "The layout's structural blocks, by kind: any of cover, contents, risk_overview, "
      "attack_narrative. A template can test them, e.g. {% if 'contents' in report.parts %}.",

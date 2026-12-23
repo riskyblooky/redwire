@@ -499,6 +499,19 @@ def _plain_fields(model, row, parse_dt, handled=()) -> dict:
     return out
 
 
+def _import_approvals(raw, mapped_user) -> Optional[list]:
+    """A final's approvals snapshot from an archive: names kept, reviewer ids
+    remapped to a mapped local user (else None)."""
+    if not isinstance(raw, list):
+        return None
+    out = []
+    for a in raw:
+        if isinstance(a, dict):
+            out.append({"reviewer_id": mapped_user(a.get("reviewer_id")),
+                        "name": str(a.get("name") or "")[:255], "at": a.get("at") if isinstance(a.get("at"), str) else None})
+    return out
+
+
 def _import_layout_settings(raw) -> Optional[dict]:
     """A layout's settings from an archive, if they validate (else none)."""
     if not isinstance(raw, dict):
@@ -830,7 +843,17 @@ async def export_engagement(
     engagement_reports = er_res.scalars().all()
     data["engagement_reports"] = [_row_dict(r, _cols(EngagementReport)) for r in engagement_reports]
     for r in engagement_reports:
-        _collect_user_ids(r, "created_by", "updated_by")
+        _collect_user_ids(r, "created_by", "updated_by", "issued_by")
+        for a in r.approvals if isinstance(r.approvals, list) else []:
+            if isinstance(a, dict) and isinstance(a.get("reviewer_id"), str):
+                user_ids_set.add(a["reviewer_id"])
+    # Reviews of issued drafts (utils/report_review.py).
+    from models.report_review import ReportReview
+    report_reviews = (await db.execute(select(ReportReview).where(
+        ReportReview.report_id.in_([r.id for r in engagement_reports])))).scalars().all() if engagement_reports else []
+    data["report_reviews"] = [_row_dict(r, _cols(ReportReview)) for r in report_reviews]
+    for r in report_reviews:
+        _collect_user_ids(r, "reviewer_id")
 
     # ── threads & comments ───────────────────────────────────────────
     from models.discussion import Thread, Comment
@@ -2380,7 +2403,7 @@ async def import_engagement(
             await db.flush()
 
         # ── 16. Engagement reports (after evidence and report layouts) ──
-        from models.engagement_report import EngagementReport, ReportSource
+        from models.engagement_report import ISSUE_FINAL, ISSUE_STATUSES, EngagementReport, ReportSource
         from models.report_theme import ReportTheme
         from models.report_docx_template import ReportDocxTemplate
         from models.marking_profile import MarkingProfile
@@ -2428,7 +2451,7 @@ async def import_engagement(
                 evidence_id=evidence_id,
                 **plain(EngagementReport, er, handled={
                     "source", "format", "layout_id", "theme_id", "docx_template_id", "settings", "is_pinned",
-                    "finding_numbers"}),
+                    "finding_numbers", "issue_status", "approvals"}),
                 source=source,
                 format=(er.get("format") if isinstance(er.get("format"), str) and er.get("format") else "other")[:20],
                 layout_id=remap(er.get("layout_id")),
@@ -2438,9 +2461,35 @@ async def import_engagement(
                 is_pinned=pinned,
                 finding_numbers=numbers,
                 issued_by=resolve_user(er.get("issued_by")) if er.get("issued_at") else None,
+                # An archive from before drafts and finals: what the
+                # migration made of issued reports (FINAL).
+                issue_status=(er.get("issue_status") if er.get("issue_status") in ISSUE_STATUSES
+                              else ISSUE_FINAL) if er.get("issued_at") else None,
+                approvals=_import_approvals(er.get("approvals"), mapped_user),
                 created_by=resolve_user(er.get("created_by")),
                 updated_by=resolve_user(er.get("updated_by")),
             ))
+        await db.flush()
+        # Reviews of issued drafts: only reviewers mapped to a local user
+        # (as finding reviews), one per reviewer, never the draft's authors.
+        from models.report_review import ReportReview
+        imported_reports = {r.id: r for r in (await db.execute(select(EngagementReport).where(
+            EngagementReport.engagement_id == eng_new_id))).scalars().all()}
+        seen_report_reviews = set()
+        for rv in rows("report_reviews"):
+            rep, reviewer = imported_reports.get(remap(rv.get("report_id"))), mapped_user(rv.get("reviewer_id"))
+            if (rep is None or reviewer is None or reviewer in {rep.created_by, rep.issued_by}
+                    or (rep.id, reviewer) in seen_report_reviews
+                    or rv.get("status") not in ("APPROVED", "CHANGES_REQUESTED")):
+                continue
+            seen_report_reviews.add((rep.id, reviewer))
+            db.add(ReportReview(id=str(uuid.uuid4()), report_id=rep.id, reviewer_id=reviewer,
+                                **plain(ReportReview, rv)))
+        # A final's draft: the imported copy of it.
+        for er in rows("engagement_reports"):
+            rep = imported_reports.get(remap(er.get("id")) or "")
+            if rep is not None and er.get("approved_from_id"):
+                rep.approved_from_id = remap(er.get("approved_from_id")) if remap(er.get("approved_from_id")) in imported_reports else None
         await db.flush()
 
         # ── Log import activity ──────────────────────────────────────

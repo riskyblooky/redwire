@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -34,9 +34,53 @@ class EngagementReportIssue(BaseModel):
     # report's; null or "" clears). Prefilled with what it printed.
     reference: Optional[str] = Field(None, max_length=REPORT_REFERENCE)
     version: Optional[str] = Field(None, max_length=REPORT_VERSION)
-    # A report generated as a draft (watermarked) is refused (409) unless
-    # this is true.
+    # DRAFT (for review or comment) or FINAL. Unset: DRAFT for a file
+    # generated as a draft (watermarked), else FINAL. A watermarked file
+    # can't be issued as FINAL, nor a generated final copy as DRAFT (409):
+    # the file says what it is. When report review is required, FINAL is a
+    # 409 until the latest issued draft is approved (utils/report_review.py).
+    status: Optional[Literal["DRAFT", "FINAL"]] = None
+    # Before drafts were issued as such: true issued a watermarked file
+    # anyway. Now the same as status DRAFT when status isn't sent.
     issue_draft: bool = False
+
+
+class ReportReviewCreate(BaseModel):
+    """POST /engagements/{id}/reports/{report_id}/reviews."""
+    status: Literal["APPROVED", "CHANGES_REQUESTED"]
+
+
+class ReportReviewResponse(ResponseModel, UserRef("reviewer")):
+    """``reviewer`` is None once the reviewer's account is deleted."""
+    id: str
+    report_id: str
+    status: str                      # APPROVED | CHANGES_REQUESTED
+    created_at: Instant
+    updated_at: Instant
+
+
+class ReportApproval(ResponseModel):
+    """An approval a final recorded from the draft it followed (a snapshot;
+    ``name`` as it was then, ``reviewer`` the user's id while they exist)."""
+    reviewer: Optional[str] = None
+    name: str = ""
+    at: Optional[str] = None
+
+
+class ReportReviewState(ResponseModel):
+    """GET /engagements/{id}/reports/review-state: the review policy and
+    whether a final version can be issued now."""
+    required: bool
+    min_approvals: int
+    # The latest issued version when it is a draft (what a final follows).
+    draft_id: Optional[str] = None
+    approvals: int = 0
+    changes_requested: int = 0
+    final_allowed: bool = True
+    # Why a final can't be issued now (null when it can).
+    final_blocked_reason: Optional[str] = None
+    # The caller can submit reviews on this engagement (report_generate).
+    can_review: bool = False
 
 
 class EngagementReportResponse(ResponseModel, UserRef("generated_by"), UserRef("issued_by")):
@@ -74,6 +118,15 @@ class EngagementReportResponse(ResponseModel, UserRef("generated_by"), UserRef("
     file_sha256: Optional[str] = None
     # Generated as a draft (watermarked).
     draft: bool = False
+    # Issued as DRAFT or FINAL (null until issued).
+    issue_status: Optional[str] = None
+    # A final: the draft it followed and the approvals that draft had.
+    approved_from_id: Optional[str] = None
+    approvals: list[ReportApproval] = []
+    # An issued draft: its reviews (latest verdict per reviewer), and
+    # whether it is still open for review (the latest issued version).
+    reviews: list[ReportReviewResponse] = []
+    review_open: bool = False
 
 
 class EngagementReportIssued(ResponseModel):

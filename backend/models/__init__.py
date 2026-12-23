@@ -41,6 +41,7 @@ from models.activity_ping import ActivityPing
 from models.usage import UsageDaily
 from models.security_event import SecurityEvent, HttpRequestLog, HttpTrafficHourly, HttpLogCursor
 from models.finding_review import FindingReview
+from models.report_review import ReportReview
 from models.attack_graph_layout import AttackGraphLayout
 from models.attacker_node import AttackerNode, AttackerNodeEdge
 from models.chain_link import ChainLink
@@ -141,6 +142,7 @@ __all__ = [
     "HttpTrafficHourly",
     "HttpLogCursor",
     "FindingReview",
+    "ReportReview",
     "ConfigurableType",
     "AttackGraphLayout",
     "AttackerNode",

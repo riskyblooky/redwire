@@ -15,8 +15,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import {
-    AlertTriangle, Archive, BadgeCheck, ChevronDown, Copy, Download, Eye, FileBarChart, FileSpreadsheet, FileText, FileType2,
-    FolderOpen, Pencil, Pin, PinOff, RefreshCw, Send, Upload, X,
+    AlertTriangle, Archive, BadgeCheck, CheckCircle2, ChevronDown, Copy, Download, Eye, FileBarChart, FileSpreadsheet, FileText, FileType2,
+    FolderOpen, MessageSquareWarning, Pencil, Pin, PinOff, RefreshCw, Send, Trash2, Upload, X,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -40,13 +40,17 @@ import { useUploadLimits } from '@/lib/hooks/use-upload-limits';
 import { useEngagementViewGate, useGlobalPermission } from '@/lib/hooks/use-permissions';
 import {
     currentReport, reportFormatLabel, reportName, useEngagementReports, useIssueEngagementReport,
-    usePinEngagementReport, useUpdateEngagementReport, useUploadEngagementReport, type EngagementReport,
+    usePinEngagementReport, useReportReviewState, useSubmitReportReview, useUpdateEngagementReport,
+    useUploadEngagementReport, useWithdrawReportReview, type EngagementReport, type IssueStatus,
+    type ReportReviewState, type ReportReviewVerdict,
 } from '@/lib/hooks/use-engagement-reports';
+import { issueBlockedReason, issueStatusChoice, reviewBlockedReason, reviewTally } from '@/lib/report-review';
+import { useAuthStore } from '@/stores/auth-store';
 import { getEvidenceDownloadUrl } from '@/lib/evidence-download';
 import { downloadBlob } from '@/lib/download';
 import { formatDate, formatDateTime } from '@/lib/dates';
 import { copyText } from '@/lib/clipboard';
-import { cn, formatBytes, pluralize } from '@/lib/utils';
+import { cn, formatBytes, pluralize, timeAgo } from '@/lib/utils';
 
 /** The Reporting tab's anchor for the current-report card (the header chip links here). */
 export const CURRENT_REPORT_ANCHOR = 'current-report';
@@ -78,15 +82,155 @@ function PinnedBadge() {
 
 function issuedTitle(r: EngagementReport): string {
     const who = r.issued_by_full_name || r.issued_by_username;
-    return `Issued${who ? ` by ${who}` : ''}${r.issued_at ? ` on ${formatDateTime(r.issued_at)}` : ''}`;
+    const what = r.issue_status === 'DRAFT' ? 'Issued as a draft' : r.issue_status === 'FINAL' ? 'Issued as final' : 'Issued';
+    return `${what}${who ? ` by ${who}` : ''}${r.issued_at ? ` on ${formatDateTime(r.issued_at)}` : ''}`;
 }
 
-/** Issued: the report went to the client (permanent). */
+/** Issued: the report went out (permanent), as a draft or the final document. */
 function IssuedBadge({ r }: { r: EngagementReport }) {
+    const draft = r.issue_status === 'DRAFT';
     return (
-        <Badge variant="outline" className="text-[10px] h-5 px-1.5 gap-1 border-emerald-500/40 text-emerald-400" title={issuedTitle(r)}>
-            <BadgeCheck className="h-3 w-3" /> Issued
+        <Badge variant="outline" title={issuedTitle(r)}
+            className={cn('text-[10px] h-5 px-1.5 gap-1', draft ? 'border-amber-500/40 text-amber-400' : 'border-emerald-500/40 text-emerald-400')}>
+            <BadgeCheck className="h-3 w-3" /> {draft ? 'Issued draft' : r.issue_status === 'FINAL' ? 'Issued final' : 'Issued'}
         </Badge>
+    );
+}
+
+function reviewerName(rv: { reviewer_full_name?: string | null; reviewer_username?: string | null }): string {
+    return rv.reviewer_full_name || rv.reviewer_username || 'Deleted user';
+}
+
+/** "1/2 approvals" on an issued draft (or "1 approval" when review is optional). */
+function ReviewTallyBadge({ r, state }: { r: EngagementReport; state?: ReportReviewState }) {
+    if (r.issue_status !== 'DRAFT') return null;
+    const required = !!state?.required;
+    const t = reviewTally(r, state?.min_approvals ?? 1, required);
+    const who = (r.reviews ?? []).map(rv => `${reviewerName(rv)}: ${rv.status === 'APPROVED' ? 'approved' : 'changes requested'}`).join('\n');
+    return (
+        <Badge variant="outline" title={who || 'No reviews yet'}
+            className={cn('text-[10px] h-5 px-1.5 gap-1 tabular-nums',
+                t.changesRequested > 0 ? 'border-orange-500/40 text-orange-400'
+                    : t.ready && t.approvals > 0 ? 'border-emerald-500/40 text-emerald-400'
+                        : 'border-slate-700 text-slate-400')}>
+            {t.changesRequested > 0 ? <MessageSquareWarning className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
+            {required ? `${t.approvals}/${state!.min_approvals} ${pluralize(state!.min_approvals, 'approval')}` : `${t.approvals} ${pluralize(t.approvals, 'approval')}`}
+            {t.changesRequested > 0 && <> · {t.changesRequested} changes</>}
+        </Badge>
+    );
+}
+
+/** An issued draft's reviews: the tally, who said what, and Approve / Request
+ *  changes for those who may review it (report_generate, not its author,
+ *  the latest issued version). Looks like the finding peer review panel. */
+function DraftReviewPanel({ r, engagementId, state }: { r: EngagementReport; engagementId: string; state?: ReportReviewState }) {
+    const userId = useAuthStore(st => st.user?.id);
+    const submit = useSubmitReportReview(engagementId);
+    const withdraw = useWithdrawReportReview(engagementId);
+    const [pending, setPending] = useState<ReportReviewVerdict | null>(null);
+    if (r.issue_status !== 'DRAFT') return null;
+    const required = !!state?.required;
+    const t = reviewTally(r, state?.min_approvals ?? 1, required);
+    const blocked = reviewBlockedReason(r, userId, !!state?.can_review);
+    const mine = (r.reviews ?? []).find(rv => rv.reviewer === userId);
+    const doSubmit = async (status: ReportReviewVerdict) => {
+        setPending(status);
+        try {
+            await submit.mutateAsync({ reportId: r.id, status });
+            toast.success(status === 'APPROVED' ? 'Draft approved' : 'Changes requested');
+        } catch (err) {
+            toast.error(getErrorMessage(err, 'Failed to submit the review'));
+        } finally {
+            setPending(null);
+        }
+    };
+    const doWithdraw = async () => {
+        try {
+            await withdraw.mutateAsync({ reportId: r.id });
+            toast.success('Review withdrawn');
+        } catch (err) {
+            toast.error(getErrorMessage(err, 'Failed to withdraw the review'));
+        }
+    };
+    return (
+        <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Draft review</h4>
+                {required ? (
+                    <span className={cn('text-[10px] font-bold tabular-nums px-1.5 py-0.5 rounded border',
+                        t.ready ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' : 'text-amber-400 border-amber-500/30 bg-amber-500/10')}>
+                        {t.approvals}/{state!.min_approvals} {pluralize(state!.min_approvals, 'approval')}
+                    </span>
+                ) : (
+                    <span className="text-[10px] font-semibold text-slate-500">optional</span>
+                )}
+            </div>
+            {!r.review_open ? (
+                <p className="text-[11px] text-slate-500">A newer version has been issued since: these reviews are the record.</p>
+            ) : required && t.ready ? (
+                <p className="text-[11px] text-emerald-400/80">Approved: a final version can be issued from this draft.</p>
+            ) : required ? (
+                <p className="text-[11px] text-amber-400/80">
+                    {t.changesRequested > 0
+                        ? `${t.changesRequested} ${pluralize(t.changesRequested, 'reviewer')} asked for changes: issue a new draft, or ask them to approve.`
+                        : `Needs ${t.needed} more ${pluralize(t.needed, 'approval')} before a final version can be issued.`}
+                </p>
+            ) : t.changesRequested > 0 ? (
+                <p className="text-[11px] text-orange-400/80">{t.changesRequested} {pluralize(t.changesRequested, 'reviewer')} asked for changes.</p>
+            ) : null}
+            {(r.reviews ?? []).length > 0 ? (
+                <ul className="space-y-1">
+                    {(r.reviews ?? []).map(rv => (
+                        <li key={rv.id} className="flex items-center justify-between gap-2 text-[11px]">
+                            <span className="flex items-center gap-1.5 min-w-0 text-slate-300">
+                                <UserAvatar user={{ id: rv.reviewer ?? '', username: rv.reviewer_username || 'Deleted user', profile_photo: rv.reviewer_profile_photo ?? undefined }} className="h-4 w-4" />
+                                <span className="truncate">{reviewerName(rv)}</span>
+                            </span>
+                            <span className="flex items-center gap-1.5 shrink-0">
+                                {rv.status === 'APPROVED'
+                                    ? <span className="flex items-center gap-1 text-emerald-400"><CheckCircle2 className="h-3 w-3" /> Approved</span>
+                                    : <span className="flex items-center gap-1 text-orange-400"><MessageSquareWarning className="h-3 w-3" /> Changes requested</span>}
+                                <span className="text-slate-500 tabular-nums" title={formatDateTime(rv.updated_at)}>{timeAgo(rv.updated_at)}</span>
+                            </span>
+                        </li>
+                    ))}
+                </ul>
+            ) : r.review_open ? (
+                <p className="text-[11px] text-slate-500">No reviews yet.</p>
+            ) : null}
+            {r.review_open && (blocked ? (
+                <p className="text-[11px] text-slate-500 italic">{blocked}</p>
+            ) : (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <Button size="sm" onClick={() => void doSubmit('APPROVED')} disabled={submit.isPending || mine?.status === 'APPROVED'}
+                        className="h-8 gap-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs">
+                        {pending === 'APPROVED' ? <Spinner size="sm" /> : <CheckCircle2 className="h-3.5 w-3.5" />} Approve
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => void doSubmit('CHANGES_REQUESTED')}
+                        disabled={submit.isPending || mine?.status === 'CHANGES_REQUESTED'}
+                        className="h-8 gap-1.5 border-orange-500/30 text-orange-400 hover:bg-orange-500/10 text-xs">
+                        {pending === 'CHANGES_REQUESTED' ? <Spinner size="sm" /> : <MessageSquareWarning className="h-3.5 w-3.5" />} Request changes
+                    </Button>
+                    {mine && (
+                        <button type="button" onClick={() => void doWithdraw()} disabled={withdraw.isPending}
+                            className="text-[11px] text-slate-500 hover:text-red-400 flex items-center gap-1 ml-auto">
+                            <Trash2 className="h-3 w-3" /> Withdraw my review
+                        </button>
+                    )}
+                </div>
+            ))}
+        </div>
+    );
+}
+
+/** A final's approvals, recorded from the draft it followed. */
+function ApprovedFrom({ r }: { r: EngagementReport }) {
+    if (r.issue_status !== 'FINAL' || !r.approved_from_id) return null;
+    const names = (r.approvals ?? []).map(a => a.name).filter(Boolean);
+    return (
+        <span className="text-xs text-slate-400" title="Recorded from the draft this final followed">
+            {names.length ? <>Approved by <span className="text-slate-300">{names.join(', ')}</span></> : 'Followed a draft with no approvals'}
+        </span>
     );
 }
 
@@ -152,6 +296,8 @@ async function downloadReport(r: EngagementReport) {
 
 interface ReportActions {
     canEdit: boolean;
+    engagementId: string;
+    reviewState?: ReportReviewState;
     onPreview: (r: EngagementReport) => void;
     onEditLabel: (r: EngagementReport) => void;
     onPin: (r: EngagementReport, pinned: boolean) => void;
@@ -241,7 +387,8 @@ function CurrentReportCard({ r, actions, onSelectLayout, onUpload }: {
                             <FormatBadge format={r.format} />
                             {r.is_pinned && <PinnedBadge />}
                             {r.issued_at && <IssuedBadge r={r} />}
-                            {r.draft && <DraftBadge />}
+                            {r.draft && !r.issued_at && <DraftBadge />}
+                            <ReviewTallyBadge r={r} state={actions.reviewState} />
                             {r.source === 'UPLOADED' && <Badge variant="outline" className="text-[10px] h-5 px-1.5 border-slate-700 text-slate-400">Uploaded</Badge>}
                         </div>
                         <p className="text-lg font-semibold text-white truncate" title={reportName(r)}>{reportName(r)}</p>
@@ -257,10 +404,12 @@ function CurrentReportCard({ r, actions, onSelectLayout, onUpload }: {
                     <ByLine r={r} />
                     <span className="text-xs text-slate-500">{formatBytes(r.file_size)}</span>
                     {reportIdentity(r) && <span className="text-xs text-slate-300" title="Reference and version">{reportIdentity(r)}</span>}
-                    {r.issued_at && <span className="text-xs text-emerald-400/80">{issuedTitle(r)}</span>}
+                    {r.issued_at && <span className={cn('text-xs', r.issue_status === 'DRAFT' ? 'text-amber-400/80' : 'text-emerald-400/80')}>{issuedTitle(r)}</span>}
+                    <ApprovedFrom r={r} />
                     <FileHash hash={r.file_sha256} />
                 </div>
                 <MadeWith r={r} onSelectLayout={onSelectLayout} />
+                <DraftReviewPanel r={r} engagementId={actions.engagementId} state={actions.reviewState} />
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800/50">
                     <Button size="sm" className="bg-primary hover:bg-primary/90 text-white gap-1.5" onClick={() => actions.onPreview(r)}>
                         <Eye className="h-3.5 w-3.5" /> Preview
@@ -326,7 +475,8 @@ function PreviousReports({ reports, actions }: { reports: EngagementReport[]; ac
                                     <FormatBadge format={r.format} />
                                     {r.is_pinned && <PinnedBadge />}
                                     {r.issued_at && <IssuedBadge r={r} />}
-                                    {r.draft && <DraftBadge />}
+                                    {r.draft && !r.issued_at && <DraftBadge />}
+                                    <ReviewTallyBadge r={r} state={actions.reviewState} />
                                 </div>
                                 <p className="text-[11px] text-slate-500 truncate">
                                     {reportIdentity(r) && <span className="text-slate-400">{reportIdentity(r)} · </span>}
@@ -336,6 +486,10 @@ function PreviousReports({ reports, actions }: { reports: EngagementReport[]; ac
                                     {r.produced_in && <> · from {r.produced_in}</>}
                                 </p>
                                 <FileHash hash={r.file_sha256} className="text-[11px]" />
+                                {r.issue_status === 'FINAL' && r.approved_from_id && <div><ApprovedFrom r={r} /></div>}
+                                {r.issue_status === 'DRAFT' && r.review_open && (
+                                    <div className="mt-2 max-w-xl"><DraftReviewPanel r={r} engagementId={actions.engagementId} state={actions.reviewState} /></div>
+                                )}
                             </div>
                             <RowActionsMenu label="Report actions" actions={[
                                 { label: 'Preview', icon: Eye, onSelect: () => actions.onPreview(r) },
@@ -368,6 +522,7 @@ export function EngagementReportsPanel({ engagementId, canEdit, onRegenerate, on
     const canView = useEngagementViewGate(engagementId, 'evidence_view');
     const { data: reports, isLoading, isError, error, refetch } = useEngagementReports(engagementId, canView);
     const pin = usePinEngagementReport(engagementId);
+    const { data: reviewState } = useReportReviewState(engagementId, canView);
     const [previewing, setPreviewing] = useState<EngagementReport | null>(null);
     const [labelling, setLabelling] = useState<EngagementReport | null>(null);
     const [issuing, setIssuing] = useState<EngagementReport | null>(null);
@@ -382,6 +537,8 @@ export function EngagementReportsPanel({ engagementId, canEdit, onRegenerate, on
 
     const actions: ReportActions = {
         canEdit,
+        engagementId,
+        reviewState,
         onPreview: setPreviewing,
         onEditLabel: setLabelling,
         onPin: async (r, pinned) => {
@@ -435,7 +592,7 @@ export function EngagementReportsPanel({ engagementId, canEdit, onRegenerate, on
 
             <ReportPreviewDialog report={previewing} onClose={() => setPreviewing(null)} />
             <ReportLabelDialog engagementId={engagementId} report={labelling} onClose={() => setLabelling(null)} />
-            <IssueReportDialog engagementId={engagementId} report={issuing} onClose={() => setIssuing(null)} />
+            <IssueReportDialog engagementId={engagementId} report={issuing} reviewState={reviewState} onClose={() => setIssuing(null)} />
             <UploadReportDialog engagementId={engagementId} open={uploadOpen} onOpenChange={setUploadOpen} hasPinned={!!reports?.some(r => r.is_pinned)} />
         </div>
     );
@@ -573,42 +730,49 @@ function ReportLabelDialog({ engagementId, report, onClose }: { engagementId: st
 /** Issue a report: permanent. For a generated report the finding numbers it
  *  printed become fixed (backend utils/report_issue.py); an uploaded one is
  *  only recorded as issued, since RedWire can't know what it numbered. */
-function IssueReportDialog({ engagementId, report, onClose }: { engagementId: string; report: EngagementReport | null; onClose: () => void }) {
+function IssueReportDialog({ engagementId, report, reviewState, onClose }: {
+    engagementId: string; report: EngagementReport | null; reviewState?: ReportReviewState; onClose: () => void;
+}) {
     const issue = useIssueEngagementReport(engagementId);
     const [label, setLabel] = useState('');
     const [reference, setReference] = useState('');
     const [version, setVersion] = useState('');
     const [pin, setPin] = useState(true);
-    const [issueDraft, setIssueDraft] = useState(false);
+    const choice = report ? issueStatusChoice(report, !!reviewState?.required) : null;
+    const [issueStatus, setIssueStatus] = useState<IssueStatus>('FINAL');
     useEffect(() => {
         setLabel(report?.label ?? ''); setReference(report?.reference ?? ''); setVersion(report?.version ?? '');
-        setPin(true); setIssueDraft(false);
+        setPin(true);
+        if (report) setIssueStatus(issueStatusChoice(report, !!reviewState?.required).initial);
+        // Re-seed when another report is opened, not when the review state refetches.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [report]);
     const generated = report?.source === 'GENERATED';
-    const draft = !!report?.draft;
     const count = report?.finding_count;
-    const blocked = draft && !issueDraft;
+    const blockedReason = issueBlockedReason(issueStatus, reviewState);
+    const blocked = !!blockedReason;
     const submit = async () => {
         if (!report || blocked) return;
         try {
             const res = await issue.mutateAsync({
                 reportId: report.id, label: label.trim() || null, pin,
-                reference: reference.trim() || null, version: version.trim() || null,
-                ...(draft ? { issue_draft: true } : {}),
+                reference: reference.trim() || null, version: version.trim() || null, status: issueStatus,
             });
-            const parts = [`Issued “${reportName(res.report)}”`];
+            const parts = [`Issued “${reportName(res.report)}” as ${issueStatus === 'DRAFT' ? 'a draft' : 'final'}`];
             if (generated) {
                 parts.push(res.numbers_fixed > 0
                     ? `${res.numbers_fixed} finding ${pluralize(res.numbers_fixed, 'number')} ${res.numbers_fixed === 1 ? 'is' : 'are'} now permanent`
                     : 'no new finding numbers to fix');
                 if (res.numbers_moved > 0) parts.push(`${res.numbers_moved} got the next free number (another issued report had taken theirs)`);
             }
+            if (issueStatus === 'DRAFT' && reviewState?.required) parts.push('reviewers have been notified');
             toast.success(parts.join('; '));
             onClose();
         } catch (err) {
             toast.error(getErrorMessage(err, 'Failed to issue the report'));
         }
     };
+    const draft = issueStatus === 'DRAFT';
     return (
         <Dialog open={!!report} onOpenChange={(o) => { if (!o) onClose(); }}>
             <DialogContent className="max-w-lg" onKeyDown={submitOnEnter(submit, issue.isPending || blocked)}>
@@ -616,7 +780,7 @@ function IssueReportDialog({ engagementId, report, onClose }: { engagementId: st
                     <DialogTitle className="text-white flex items-center gap-2"><Send className="h-5 w-5 text-emerald-400" /> Issue report</DialogTitle>
                     <DialogDescription asChild>
                         <div className="space-y-2 text-slate-400">
-                            <p>Record that <span className="text-slate-200">{report ? reportName(report) : 'this report'}</span> went to the client. This can&apos;t be undone.</p>
+                            <p>Record that <span className="text-slate-200">{report ? reportName(report) : 'this report'}</span> went out. This can&apos;t be undone.</p>
                             {generated ? (
                                 <>
                                     <p>
@@ -636,23 +800,47 @@ function IssueReportDialog({ engagementId, report, onClose }: { engagementId: st
                         </div>
                     </DialogDescription>
                 </DialogHeader>
-                {draft && (
-                    <div role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-sm">
-                        <p className="flex items-start gap-2 text-amber-300">
-                            <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-                            This file was generated as a draft (watermarked). Generate a final version first.
-                        </p>
-                        <label className="flex items-center gap-2 text-xs text-slate-300">
-                            <Switch checked={issueDraft} onCheckedChange={setIssueDraft} aria-label="Issue the draft anyway" />
-                            Issue it anyway
-                        </label>
-                    </div>
-                )}
                 <div className="space-y-4 py-2">
+                    <div className="space-y-1.5">
+                        <Label className="text-slate-300" id="issue-status-label">Issue as</Label>
+                        <div role="radiogroup" aria-labelledby="issue-status-label" className="grid grid-cols-2 gap-2">
+                            {(['DRAFT', 'FINAL'] as IssueStatus[]).map(st => {
+                                const allowed = !!choice?.allowed.includes(st);
+                                const on = issueStatus === st;
+                                return (
+                                    <button key={st} type="button" role="radio" aria-checked={on} disabled={!allowed}
+                                        onClick={() => setIssueStatus(st)}
+                                        className={cn('rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
+                                            on ? (st === 'DRAFT' ? 'border-amber-500/50 bg-amber-500/10' : 'border-emerald-500/50 bg-emerald-500/10')
+                                                : 'border-slate-800 bg-slate-950/50 hover:bg-accent')}>
+                                        <span className={cn('block text-sm font-medium', on ? (st === 'DRAFT' ? 'text-amber-300' : 'text-emerald-300') : 'text-slate-300')}>
+                                            {st === 'DRAFT' ? 'Draft' : 'Final'}
+                                        </span>
+                                        <span className="block text-[11px] text-slate-500">
+                                            {st === 'DRAFT' ? 'For review or comment' : 'The document as delivered'}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                        {choice?.lockedReason && <p className="text-xs text-slate-500">{choice.lockedReason}</p>}
+                        {draft && reviewState?.required && (
+                            <p className="text-xs text-slate-500">
+                                Report review is required: members who can issue this engagement&apos;s reports are asked to review it, and a final can be issued once it has {reviewState.min_approvals} {pluralize(reviewState.min_approvals, 'approval')}.
+                            </p>
+                        )}
+                    </div>
+                    {blockedReason && (
+                        <div role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+                            <p className="flex items-start gap-2 text-amber-300">
+                                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" /> {blockedReason}
+                            </p>
+                        </div>
+                    )}
                     <div className="space-y-1.5">
                         <Label htmlFor="issue-label" className="text-slate-300">Label</Label>
                         <Input id="issue-label" value={label} maxLength={100} onChange={e => setLabel(e.target.value)}
-                            placeholder="e.g. Final v1.0" className="bg-slate-950/50 border-slate-800 text-white" autoFocus />
+                            placeholder={draft ? 'e.g. Draft for review' : 'e.g. Final v1.0'} className="bg-slate-950/50 border-slate-800 text-white" autoFocus />
                     </div>
                     <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
                         <div className="space-y-1.5">
@@ -683,7 +871,7 @@ function IssueReportDialog({ engagementId, report, onClose }: { engagementId: st
                     <Button variant="ghost" onClick={onClose}>Cancel</Button>
                     <Button type="submit" onClick={submit} disabled={issue.isPending || blocked}
                         className={cn('text-white', draft ? 'bg-amber-600 hover:bg-amber-600/90' : 'bg-emerald-600 hover:bg-emerald-600/90')}>
-                        {issue.isPending && <Spinner className="mr-2" />} {draft ? 'Issue draft anyway' : 'Issue report'}
+                        {issue.isPending && <Spinner className="mr-2" />} {draft ? 'Issue draft' : 'Issue final'}
                     </Button>
                 </DialogFooter>
             </DialogContent>

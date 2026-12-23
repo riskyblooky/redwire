@@ -224,7 +224,9 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [selectedTestcaseIds, setSelectedTestcaseIds] = useState<Set<string> | null>(null);
     const [selectedCleanupIds, setSelectedCleanupIds] = useState<Set<string> | null>(null);
     const preflightFindingIds = useMemo(() => (selectedFindingIds ? Array.from(selectedFindingIds).sort() : undefined), [selectedFindingIds]);
-    const preflight = useReportPreflight(engagementId, selectedLayoutId, preflightFindingIds, canGenerateReport, format);
+    // The draft option matters only where it prints (a final copy is checked against report review).
+    const preflight = useReportPreflight(engagementId, selectedLayoutId, preflightFindingIds, canGenerateReport, format,
+        ['pdf', 'html', 'docx'].includes(format) ? draft : undefined);
     // Blocks the chosen format leaves out (shown under the format, not as warnings).
     const blockNotes = (preflight.data?.warnings ?? []).filter(w => w.kind === 'block_unsupported');
 

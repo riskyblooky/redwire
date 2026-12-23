@@ -8,13 +8,23 @@
 {% if b.current.reference %}<tr><th scope="row">REFERENCE</th><td>{{ b.current.reference }}</td></tr>{% endif %}
 {% if b.current.version %}<tr><th scope="row">VERSION</th><td>{{ b.current.version }}</td></tr>{% endif %}
 <tr><th scope="row">DATE</th><td>{{ b.current.date }}</td></tr>
+{% if b.current.status %}<tr><th scope="row">STATUS</th><td>{{ b.current.status }}</td></tr>{% endif %}
+{% if b.current.approved_by %}<tr><th scope="row">APPROVED BY</th><td>{{ b.current.approved_by }}</td></tr>{% endif %}
 </tbody>
 </table>
 {% if b.history %}<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Version History</h2>
 <table class="rw-table">
-<thead><tr><th scope="col">VERSION</th><th scope="col">DATE</th><th scope="col">REFERENCE</th><th scope="col">NOTE</th>{% if b.show_issuer %}<th scope="col">ISSUED BY</th>{% endif %}{% if b.show_hash %}<th scope="col">SHA-256</th>{% endif %}</tr></thead>
+<thead><tr><th scope="col">VERSION</th><th scope="col">DATE</th>{% if b.show_status %}<th scope="col">STATUS</th>{% endif %}<th scope="col">REFERENCE</th><th scope="col">NOTE</th>{% if b.show_issuer %}<th scope="col">ISSUED BY</th>{% endif %}{% if b.show_hash %}<th scope="col">SHA-256</th>{% endif %}</tr></thead>
 <tbody>
-{% for r in b.history %}<tr><td>{{ r.version or '—' }}</td><td>{{ r.date }}</td><td>{{ r.reference }}</td><td>{{ r.label }}</td>{% if b.show_issuer %}<td>{{ r.issuer }}</td>{% endif %}{% if b.show_hash %}<td class="rw-code">{{ r.sha256 + '…' if r.sha256 else '—' }}</td>{% endif %}</tr>
+{% for r in b.history %}<tr><td>{{ r.version or '—' }}</td><td>{{ r.date }}</td>{% if b.show_status %}<td>{{ r.status or '—' }}</td>{% endif %}<td>{{ r.reference }}</td><td>{{ r.label }}</td>{% if b.show_issuer %}<td>{{ r.issuer }}</td>{% endif %}{% if b.show_hash %}<td class="rw-code">{{ r.sha256 + '…' if r.sha256 else '—' }}</td>{% endif %}</tr>
+{% endfor %}
+</tbody>
+</table>{% endif %}
+{% if b.reviews %}<h2 class="rw-subhead">{{ pm(v.structural_mark) }}Reviews</h2>
+<table class="rw-table">
+<thead><tr><th scope="col">VERSION</th><th scope="col">REVIEWER</th><th scope="col">VERDICT</th><th scope="col">DATE</th></tr></thead>
+<tbody>
+{% for r in b.reviews %}<tr><td>{{ r.version or '—' }}</td><td>{{ r.name }}</td><td>{{ r.verdict }}</td><td>{{ r.date }}</td></tr>
 {% endfor %}
 </tbody>
 </table>{% endif %}

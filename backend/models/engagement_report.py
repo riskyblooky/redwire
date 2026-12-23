@@ -12,7 +12,10 @@ Deleting the Evidence file deletes this row (FK cascade); nothing else is
 pinned in its place.
 
 Issuing a report records that it went to the client and fixes the finding
-numbers it printed (``finding_numbers``) on the findings for good.
+numbers it printed (``finding_numbers``) on the findings for good. An issued
+version is a DRAFT (sent for review or comment) or the FINAL document; when
+report review is required, a final can only follow a reviewed and approved
+draft (``ReportReview``, utils/report_review.py).
 """
 import enum
 import uuid
@@ -20,6 +23,12 @@ import uuid
 from sqlalchemy import JSON, Boolean, Column, DateTime, Enum as SAEnum, ForeignKey, Index, String, text
 
 from database import AuditMixin, Base
+
+
+# EngagementReport.issue_status values (a plain string, as FindingReview.status).
+ISSUE_DRAFT = "DRAFT"
+ISSUE_FINAL = "FINAL"
+ISSUE_STATUSES = (ISSUE_DRAFT, ISSUE_FINAL)
 
 
 class ReportSource(str, enum.Enum):
@@ -76,3 +85,12 @@ class EngagementReport(Base, AuditMixin):
     # SHA-256 (hex) of the file: set when it is saved or uploaded; for an
     # older report or a file marked as one, worked out when it is issued.
     file_sha256 = Column(String(64), nullable=True)
+    # What an issued version is: DRAFT or FINAL (ISSUE_STATUSES). Null until
+    # it is issued. Reports issued before drafts and finals were told apart
+    # are FINAL, or DRAFT when the file was generated as a draft.
+    issue_status = Column(String(16), nullable=True)
+    # A final issued while the engagement's latest issued version was a
+    # draft: that draft, and the approvals it had then ([{reviewer_id,
+    # name, at}], a snapshot: a reviewer deleted since still shows).
+    approved_from_id = Column(String, ForeignKey("engagement_reports.id", ondelete="SET NULL"), nullable=True)
+    approvals = Column(JSON, nullable=True)

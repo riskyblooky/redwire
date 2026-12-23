@@ -230,10 +230,13 @@ async def test_issuing_a_draft_needs_confirmation(client, db_session, make_user,
     draft = await save("pdf", "D.pdf", draft=True)
     reports = {x["id"]: x for x in (await client.get(f"/engagements/{eng_id}/reports")).json()["items"]}
     assert reports[draft]["draft"] is True
-    r = await client.post(f"/engagements/{eng_id}/reports/{draft}/issue", json={"pin": False})
+    # A watermarked file can't go out as final; it is issued as a draft
+    # (the old issue_draft flag still works and means the same).
+    r = await client.post(f"/engagements/{eng_id}/reports/{draft}/issue", json={"pin": False, "status": "FINAL"})
     assert r.status_code == 409 and "draft" in r.json()["detail"]
     r = await client.post(f"/engagements/{eng_id}/reports/{draft}/issue", json={"pin": False, "issue_draft": True})
     assert r.status_code == 200, r.text
+    assert r.json()["report"]["issue_status"] == "DRAFT"
 
     # A format the draft option doesn't watermark isn't a draft.
     md = await save("markdown", "R.md", draft=True)

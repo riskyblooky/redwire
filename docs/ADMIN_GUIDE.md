@@ -938,6 +938,14 @@ the save buttons).
   operators other than the author before a finding can enter a status with
   the *Needs peer review* role. The gate applies to everyone, team leads and
   admins included.
+- **Report review** — require a final report to follow a reviewed draft:
+  the engagement's latest issued version must be a draft with the minimum
+  number of approvals (default 1) and no reviewer asking for changes before
+  a final can be issued. Reviewers are the engagement's members with
+  `report_generate`, never whoever generated or issued the draft, and they
+  are notified when a draft is issued. The gate applies to everyone, team
+  leads and admins included. Off, a final can be issued at any time and
+  drafts can still be reviewed.
 - **Finding scoring models** — which scoring models are available, the
   default for new findings, and optionally one model locked site-wide
   (engagements can narrow the set unless a model is locked).

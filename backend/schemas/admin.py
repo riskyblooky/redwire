@@ -70,6 +70,16 @@ class PeerReviewConfigUpdate(BaseModel):
     min_approvals: int = Field(2, ge=1, le=20)
 
 
+class ReportReviewConfigResponse(BaseModel):
+    required: bool
+    min_approvals: int
+
+
+class ReportReviewConfigUpdate(BaseModel):
+    required: bool
+    min_approvals: int = Field(1, ge=1, le=20)
+
+
 class ScoringPolicyModelInfo(BaseModel):
     id: str
     label: str

@@ -38,6 +38,7 @@ VARIABLES: list[tuple[str, str, str, str]] = [
     ("report.date_iso", "Report", "Generation date, ISO 8601.", "2026-12-21"),
     ("report.version", "Report", "The report's version (set when generating).", "1.0"),
     ("report.ref", "Report", "The report's reference (set when generating).", "RW-2026-014"),
+    ("report.status", "Report", "Draft or Final: a report generated as a draft (watermarked) is a Draft.", "Draft"),
     ("engagement.name", "Engagement", "Engagement name.", "Operation Nightfall"),
     ("engagement.client", "Engagement", "Client name as recorded on the engagement.", "ACME Corp"),
     ("engagement.type", "Engagement", "Engagement type.", "Red Team"),

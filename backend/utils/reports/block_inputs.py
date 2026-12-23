@@ -55,20 +55,7 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
         extras['team'] = [{'name': r[0] or r[1], 'email': r[2] or '', 'role': r[3] or ''} for r in rows]
 
     if 'document_control' in kinds:
-        from models.engagement_report import EngagementReport
-        from models.user import User
-        rows = (await db.execute(
-            select(EngagementReport.version, EngagementReport.reference, EngagementReport.issued_at,
-                   EngagementReport.label, User.full_name, User.username, EngagementReport.file_sha256)
-            .outerjoin(User, User.id == EngagementReport.issued_by)
-            .where(EngagementReport.engagement_id == engagement.id, EngagementReport.issued_at.is_not(None))
-            .order_by(EngagementReport.issued_at, EngagementReport.id)
-        )).all()
-        extras['reports'] = [{
-            'version': r[0] or '', 'reference': r[1] or '',
-            'date': r[2].strftime('%B %d, %Y').replace(' 0', ' ') if r[2] else '',
-            'label': r[3] or '', 'issuer': r[4] or r[5] or '', 'sha256': r[6] or '',
-        } for r in rows]
+        extras.update(await _document_control_inputs(db, engagement.id))
 
     if kinds & {'attack_coverage', 'detection_results', 'attack_narrative'}:
         extras['techniques'] = await _techniques(db, engagement.id)
@@ -104,6 +91,60 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
 
     return {'content_items': content_items, 'extras': extras,
             'layout_settings': dict(getattr(layout, 'settings', None) or {}), 'client': client}
+
+
+def _long(d) -> str:
+    return d.strftime('%B %d, %Y').replace(' 0', ' ') if d else ''
+
+
+async def _document_control_inputs(db: AsyncSession, engagement_id: str) -> dict:
+    """The engagement's issued reports, oldest first (``reports``): version,
+    reference, date, label, issuer, SHA-256, status (Draft / Final) and
+    reviews ({name, verdict, date}: a draft's reviews, a final's approvals
+    from the draft it followed); and ``draft_approvals``, the approvals of
+    the latest issued version when it is a draft, which a final generated
+    now follows. Plain data."""
+    from datetime import datetime
+    from models.engagement_report import ISSUE_DRAFT, EngagementReport
+    from models.user import User
+    from utils.report_review import reviews_of, status_label, tally
+    rows = (await db.execute(
+        select(EngagementReport, User.full_name, User.username)
+        .outerjoin(User, User.id == EngagementReport.issued_by)
+        .where(EngagementReport.engagement_id == engagement_id, EngagementReport.issued_at.is_not(None))
+        .order_by(EngagementReport.issued_at, EngagementReport.id)
+    )).all()
+    drafts = [r for r, *_ in rows if r.issue_status == ISSUE_DRAFT]
+    reviews = await reviews_of(db, [r.id for r in drafts])
+    out = []
+    for r, full_name, username in rows:
+        if r.issue_status == ISSUE_DRAFT:
+            revs = [{'name': (u.full_name or u.username) if u else 'Deleted user',
+                     'verdict': 'Approved' if rv.status == 'APPROVED' else 'Changes requested',
+                     'date': _long(rv.updated_at)}
+                    for rv, u in reviews.get(r.id, []) if rv.reviewer_id not in {r.created_by, r.issued_by}]
+        else:
+            revs = []
+            for a in r.approvals if isinstance(r.approvals, list) else []:
+                if not isinstance(a, dict):
+                    continue
+                try:
+                    at = datetime.fromisoformat(str(a.get('at'))) if a.get('at') else None
+                except ValueError:
+                    at = None
+                revs.append({'name': str(a.get('name') or ''), 'verdict': 'Approved', 'date': _long(at)})
+        out.append({
+            'version': r.version or '', 'reference': r.reference or '', 'date': _long(r.issued_at),
+            'label': r.label or '', 'issuer': full_name or username or '', 'sha256': r.file_sha256 or '',
+            'status': status_label(r.issue_status), 'reviews': revs,
+        })
+    draft_approvals = []
+    if rows and rows[-1][0].issue_status == ISSUE_DRAFT:
+        last = rows[-1][0]
+        approving, _ = tally(last, reviews.get(last.id, []))
+        draft_approvals = [{'name': (u.full_name or u.username) if u else 'Deleted user',
+                            'verdict': 'Approved', 'date': _long(rv.updated_at)} for rv, u in approving]
+    return {'reports': out, 'draft_approvals': draft_approvals}
 
 
 async def _testcase_evidence(db: AsyncSession, engagement_id: str) -> dict:

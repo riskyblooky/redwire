@@ -298,6 +298,8 @@ function DashboardShell({ children }: DashboardLayoutProps) {
             case 'password_reset': return '🔑';
             case 'mention': return '💬';
             case 'finding_review_requested': return '👀';
+            case 'report_review_requested': return '👀';
+            case 'report_reviewed': return '📝';
             case 'template_submitted': return '📥';
             case 'template_reviewed': return '📝';
             case 'domain_expiring': return '⏳';

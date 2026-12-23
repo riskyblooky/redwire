@@ -452,8 +452,10 @@ keeps the old `Report_<engagement>` name.
 **Draft copies.** **Draft (watermark)** in the generator is on by default: a
 draft PDF has a light diagonal DRAFT watermark behind every page, and draft
 HTML and Word reports a DRAFT banner at the top (Word also in the page header).
-Turn it off for the version you'll issue. The saved report remembers it, and
-issuing a draft asks you first.
+Turn it off for the version you'll issue. The saved report remembers it. A
+draft says so in the report too: *Status: Draft* on the PDF cover and in
+document control, and `{{ report.status }}` prints *Draft* (a final copy
+prints *Final*). A draft copy is issued as a draft, a final copy as final.
 
 **PDF password.** For a PDF you can set an optional **PDF Password** (up to 32
 letters, digits, punctuation or spaces; the eye button shows what you typed).
@@ -549,7 +551,7 @@ example of each; every format fills them in when the report is generated.
 
 | Group | Variables |
 |-------|-----------|
-| Report | `report.title`, `report.subtitle`, `report.date`, `report.date_iso`, `report.version`, `report.ref` |
+| Report | `report.title`, `report.subtitle`, `report.date`, `report.date_iso`, `report.version`, `report.ref`, `report.status` |
 | Engagement | `engagement.name`, `engagement.client`, `engagement.type`, `engagement.start_date`, `engagement.end_date` |
 | Client | `client.name`, `client.contact_name` |
 | Marking | `marking.banner`, `marking.distribution_statement` |
@@ -713,10 +715,15 @@ its title (*Only findings in this report* drops those rows). In a layout
 without a finding block, the retest block prints the figures only. Each
 table carries the classification marking of what it holds.
 
-**Document control** lists the issue history: version, date, who issued it,
-its label and reference, and the first 16 characters of the SHA-256 of the
-issued file, so a reader can check their copy is the one issued (*File hash*
-turns it off).
+**Document control** gives this document's reference, version, date and
+status (*Draft* or *Final*) and lists the issue history: version, date,
+status, who issued it, its label and reference, and the first 16 characters
+of the SHA-256 of the issued file, so a reader can check their copy is the
+one issued (*File hash* turns it off). A **Reviews** table lists who reviewed
+each version, their verdict and the date; for a final, the approvals of the
+draft it followed. A final generated after a reviewed draft also prints
+*Approved by* with the draft's approvers. *Status* and *Reviews* turn these
+off.
 
 **Formats.** Every block prints in the PDF, Word and the HTML report, with
 the same content, disclosure rule and classification marks as the PDF (the
@@ -887,7 +894,7 @@ pinned one, the newest report becomes current.
 Saved and uploaded reports are left out of later reports (they are saved with
 *include in report* off), so a JSON export doesn't bundle the previous report.
 Seeing reports needs `evidence_view`; pinning, labelling, uploading, marking and
-issuing need `report_generate` (uploading and saving also `evidence_create`).
+issuing need `report_generate` (uploading and saving also `evidence_create`); reviewing a draft needs both `report_generate` and `evidence_view`.
 
 ### Issuing a report and permanent finding numbers
 
@@ -895,15 +902,31 @@ When a report goes to the client, press **Issue** on it (on the current-report
 card, or *Issue…* in a previous report's menu). You can set its label
 ("Final v1.0") and, by default, it is pinned as the current report (untick
 **Pin as the current report** to leave the pin where it is), and correct the
-**Reference** and **Version** it went out as. An issued report carries an
-**Issued** badge with who issued it and when. Issuing can't be undone.
+**Reference** and **Version** it went out as, and choose **Draft** (for review
+or comment) or **Final** (the document as delivered). The file decides when
+it can: a draft copy (watermarked) can only be issued as a draft and a
+generated final copy only as final; an uploaded report can be either. An
+issued report carries an **Issued draft** or **Issued final** badge with who
+issued it and when. Issuing can't be undone.
 
 Every saved or uploaded report shows the file's **SHA-256** (copy it with the
 button beside it), and issuing records it in the activity log, so a copy the
 client holds can be checked against what was sent. A report saved before
 RedWire recorded hashes gets one when it is issued. A report generated as a
-**Draft** (watermarked) carries a Draft badge; the Issue dialog warns you to
-generate a final version first, and *Issue it anyway* is there if you mean it.
+**Draft** (watermarked) carries a Draft badge until it is issued.
+
+**Reviewing a draft.** The engagement's latest issued draft shows a **Draft
+review** panel: its approvals, who reviewed it and when, and **Approve** /
+**Request changes** for members who can issue and open the engagement's
+reports (`report_generate` and `evidence_view`). Whoever generated or issued the draft can't review it.
+You can change or withdraw your verdict until another version is issued;
+after that the draft's reviews are the record. The issuer is notified of
+each review. When an admin has made **report review** required (Admin ›
+Policies), reviewers are notified when a draft is issued, and a final can
+only be issued once the latest issued draft has enough approvals and nobody
+asking for changes: the Issue dialog and the pre-flight check say what is
+missing. A final records the draft it followed and that draft's approvals
+(*Approved by* on the report card, and in document control).
 
 Issuing a **generated** report makes the finding numbers it printed
 **permanent**: F03 in the issued copy stays F03 in every later report, retest
