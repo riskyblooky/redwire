@@ -12,7 +12,7 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
-## [Unreleased]
+## [2.9.0] — 2026-12-23
 
 ### Added
 - **Report Builder: search, filter and sort the findings, test cases and cleanup artifacts a report includes.** The picker under a findings, test cases or cleanup block has a search box, a **Filter** menu (included or left out, severity, status, category, and a test case's result), and a sort (title, severity, status). Shift-click picks a range, and **Include shown** / **Leave out shown** act on what the search and filters show.
