@@ -57,6 +57,7 @@ import {
     DetectionCoverage,
     MonthlyTrend,
     RecurringTable,
+    RepeatFindings,
     RemediationSummary,
     presetRange,
 } from '@/components/clients/client-analytics-views';
@@ -369,7 +370,16 @@ export function ClientStatsPanel({ client, hasDescendants = false }: { client: C
                                 <Spinner size="lg" className="text-primary" />
                             </div>
                         ) : (
-                            <RecurringTable data={analytics} />
+                            <div className="space-y-6">
+                                <section className="space-y-2">
+                                    <h3 className="text-sm font-semibold text-white">Recorded by the engagements</h3>
+                                    <RepeatFindings data={analytics} />
+                                </section>
+                                <section className="space-y-2">
+                                    <h3 className="text-sm font-semibold text-white">Same template or title</h3>
+                                    <RecurringTable data={analytics} />
+                                </section>
+                            </div>
                         ))}
                     </TabsContent>
                 </Tabs>

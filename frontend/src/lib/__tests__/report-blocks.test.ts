@@ -196,7 +196,7 @@ describe('formats and groups', () => {
         const all = groups.flatMap(g => g.blocks.map(b => b.kind));
         expect(all.sort()).toEqual([...registry.map(b => b.kind), 'future_kind'].sort());
         expect(groups.at(-1)).toMatchObject({ label: 'Other' });
-        expect(groups.find(g => g.label === 'Findings')!.blocks.map(b => b.kind)).toEqual(['findings_summary', 'finding_details', 'retest_results']);
+        expect(groups.find(g => g.label === 'Findings')!.blocks.map(b => b.kind)).toEqual(['findings_summary', 'finding_details', 'retest_results', 'previous_findings']);
         expect(groups.find(g => g.label === 'Attack and detection')!.blocks.map(b => b.kind)).toEqual(['attack_narrative', 'fix_priorities', 'detection_results', 'attack_coverage']);
     });
 });

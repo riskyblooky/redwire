@@ -106,6 +106,16 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
     t_items = doc.testcases if 'TESTCASES' in kinds else []
     c_items = doc.cleanup if 'CLEANUP_ARTIFACTS' in kinds else []
 
+    # Finding history: one line per earlier finding a finding is linked to,
+    # from the link's snapshot (utils/finding_history.report_line). It
+    # prints under the finding, with the finding's own mark.
+    from utils.finding_history import report_line
+    history = (getattr(doc, 'extras', None) or {}).get('history') or {}
+    hist_links = history.get('links') or {}
+    if not any(b.kind == 'finding_details' and (b.options or {}).get('show_history', True)
+               for b in getattr(doc, 'blocks', None) or []):
+        hist_links = {}
+
     findings = []
     for f in f_items:
         by_key, ordered = _fields(f, _FINDING_FIELDS)
@@ -131,6 +141,9 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
                               for (label, value), key in zip(f.custom_fields, f.custom_field_keys
                                                              or [''] * len(f.custom_fields))],
             'evidence': [_evidence(e, images) for e in f.evidence],
+            'previously': [clean(report_line(r.get('relation'), r.get('ref'), r.get('engagement_name'),
+                                             r.get('engagement_date')))
+                           for r in hist_links.get(f.id) or []],
             'mark': clean(f.mark.token), 'mark_color': _mark_color(f.mark), 'mark_level': clean(f.mark.level),
         })
 
@@ -261,6 +274,9 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'objectives': rich('objectives', 'Objectives', clean(getattr(eng, 'objectives', None))),
         },
         'client': {'name': client_name, 'contact_name': clean(getattr(client, 'contact_name', None))},
+        # What became of the earlier engagement's findings (the latest one
+        # with something recorded): blocks/previous_findings.variables.
+        'history': _history_vars(doc),
         'marking': marking,
         'sections': sections,
         'findings': findings,
@@ -299,6 +315,12 @@ def serialize_report(doc: ReportDocument, *, theme=None, layout_name: str = '', 
             'cleanup': len(cleanup),
         },
     }
+
+
+def _history_vars(doc) -> dict:
+    from utils.reports.blocks.previous_findings import variables
+    out = variables(doc)
+    return {k: clean(v) if isinstance(v, str) else v for k, v in out.items()}
 
 
 _MD_IMAGE_RE = re.compile(r'/markdown-images/([0-9A-Za-z-]{8,64})')

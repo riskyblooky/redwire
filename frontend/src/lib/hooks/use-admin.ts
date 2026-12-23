@@ -287,6 +287,34 @@ export function useUpdateStatsScopeMode() {
     });
 }
 
+// ── Finding history: which clients count as "the same client" ──
+
+/** tree: the whole client family (parent and sub-clients); exact: the same client only. */
+export interface FindingHistoryConfig {
+    scope: 'tree' | 'exact';
+}
+
+export function useFindingHistoryConfig() {
+    return useQuery<FindingHistoryConfig>({
+        queryKey: ['admin', 'finding-history'],
+        queryFn: async () => (await api.get('/admin/settings/finding-history')).data,
+        staleTime: 60_000,
+    });
+}
+
+export function useUpdateFindingHistoryConfig() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async (cfg: FindingHistoryConfig) =>
+            (await api.put('/admin/settings/finding-history', cfg)).data as FindingHistoryConfig,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['admin', 'finding-history'] });
+            queryClient.invalidateQueries({ queryKey: ['finding-links'] });
+            queryClient.invalidateQueries({ queryKey: ['previous-findings-review'] });
+        },
+    });
+}
+
 // ── Report review policy (a final report needs an approved draft first) ──
 
 export interface ReportReviewConfig {

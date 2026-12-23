@@ -295,6 +295,45 @@ export interface ClientAnalytics {
     recurring: RecurringFinding[];
     /** Groups before the server's cap. */
     recurring_total: number;
+    /** Finding history: what engagements recorded about earlier findings (links, verifications). */
+    repeat: ClientRepeatFindings;
+}
+
+/** A finding in a repeat chain: one per engagement, oldest first. */
+export interface RepeatChainEntry {
+    engagement_id: string;
+    name: string;
+    start_date: string | null;
+    finding_id: string;
+    title: string;
+    report_number: string | null;
+    severity: string;
+    status: string;
+    status_label: string;
+    open: boolean;
+    /** How it was linked to the one before it; null for the first. */
+    relation: 'STILL_OPEN' | 'REFOUND' | 'PARTIALLY_FIXED' | null;
+}
+
+export interface RepeatChain {
+    key: string;
+    title: string;
+    severity: string;
+    engagement_count: number;
+    /** Engagements in the chain the caller can't open (left out of entries). */
+    hidden_engagements: number;
+    still_open: boolean;
+    regressed: boolean;
+    entries: RepeatChainEntry[];
+}
+
+export interface ClientRepeatFindings {
+    counts: { still_open: number; refound: number; partially_fixed: number; related: number; fixed: number;
+        not_tested: number; repeat: number };
+    per_engagement: { engagement_id: string; name: string; start_date: string | null; repeat: number; fixed: number;
+        not_tested: number }[];
+    chains: RepeatChain[];
+    chains_total: number;
 }
 
 export interface DetectionCounts {

@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, report_jobs, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_blocks, report_content, report_variables, report_docx_templates, engagement_reports, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, report_jobs, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_blocks, report_content, report_variables, report_docx_templates, engagement_reports, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, finding_history, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
 from routers import imports as imports_router
 from routers import template_history as template_history_router
 from routers import template_variables as template_variables_router
@@ -105,6 +105,7 @@ openapi_tags = [
     # ── Intelligence & Search ────────────────────────────────────────
     {"name": "search", "description": "Global cross-resource search across engagements, findings, assets, and more"},
     {"name": "attack-graph", "description": "Attack path graph visualization data and MITRE ATT&CK mapping"},
+    {"name": "finding-history", "description": "Links from a finding to the same finding in the client's earlier engagements, suggestions, and the review of previous findings"},
     {"name": "chain-links", "description": "Directed \"led to\" links between an engagement's test cases, findings and vault items that draw its attack chain"},
     {"name": "scoring", "description": "Available finding scoring models, and server-side evaluation of one"},
     {"name": "attack", "description": "MITRE ATT&CK technique catalog lookup and enumeration"},
@@ -641,6 +642,7 @@ app.include_router(auth_settings.router)
 app.include_router(api_tokens.router)
 app.include_router(configurable_types.router)
 app.include_router(finding_statuses.router)
+app.include_router(finding_history.router)
 app.include_router(detection_results.router)
 app.include_router(template_workflow.router)
 app.include_router(page_reminders.router)

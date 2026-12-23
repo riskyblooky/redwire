@@ -226,6 +226,7 @@ main{padding:26px 26px 60px; min-width:0}
 .fsec>.lbl{font-size:10.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--ink-faint); font-weight:600; display:flex; align-items:center; gap:7px}
 .fsec p{margin:0; color:var(--ink); font-size:14px}
 .fsec ul{margin:2px 0; padding-left:18px; color:var(--ink)}
+.fsec.fprev p{font-style:italic; color:var(--ink-muted)}
 /* markdown rendering — mirrors the app's markdown styling (chat-markdown) */
 .md{color:var(--ink); font-size:14px; line-height:1.6}
 .md>:first-child{margin-top:0} .md>:last-child{margin-bottom:0}

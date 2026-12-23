@@ -11,6 +11,8 @@
  *   closed bars and the open backlog line.
  * - DetectionCoverage (Trends): stacked detection outcomes per engagement
  *   with the detection-rate line.
+ * - RepeatFindings (Recurring tab): finding history recorded by the
+ *   engagements (repeat counts, per engagement, and each chain).
  * - RecurringTable (Recurring tab).
  *
  * Severity colours come from lib/severity; surfaces and text use slate /
@@ -40,7 +42,8 @@ import { SEVERITY_BADGE, SEVERITY_HEX } from '@/lib/severity';
 import { CountLink } from '@/components/ui/count-link';
 import { formatDate } from '@/lib/dates';
 import { parseDateOnly, pluralize } from '@/lib/utils';
-import type { AnalyticsRange, ClientAnalytics, RecurringFinding } from '@/lib/hooks/use-clients';
+import type { AnalyticsRange, ClientAnalytics, RecurringFinding, RepeatChain } from '@/lib/hooks/use-clients';
+import { RELATION_LABEL, outcomeTone } from '@/lib/finding-history';
 
 const SEVERITY_ORDER = ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW', 'INFO'] as const;
 
@@ -394,5 +397,113 @@ function RecurringRow({ group: g }: { group: RecurringFinding }) {
                 )}
             </td>
         </tr>
+    );
+}
+
+// ───────────────────────────── Repeat findings ─────────────────────────────
+
+/** Finding history recorded by the client's engagements (docs/finding-history.md):
+ *  how many earlier findings came back, were fixed or went untested, per
+ *  engagement, and each finding's chain across engagements. */
+export function RepeatFindings({ data }: { data: ClientAnalytics }) {
+    const r = data.repeat;
+    const recorded = r.counts.repeat + r.counts.fixed + r.counts.not_tested;
+    if (!recorded && r.chains.length === 0) {
+        return (
+            <p className="text-xs text-muted-foreground">
+                No engagement has recorded what became of an earlier finding yet: use Review previous findings on an
+                engagement&apos;s Findings tab, or link findings from their Seen before panel.
+            </p>
+        );
+    }
+    const tiles: { label: string; value: number; tone: string }[] = [
+        { label: 'Repeat findings', value: r.counts.repeat, tone: 'text-white' },
+        { label: 'Still open', value: r.counts.still_open, tone: 'text-red-400' },
+        { label: 'Re-found', value: r.counts.refound, tone: 'text-red-400' },
+        { label: 'Partially fixed', value: r.counts.partially_fixed, tone: 'text-amber-400' },
+        { label: 'Verified fixed', value: r.counts.fixed, tone: 'text-emerald-400' },
+        { label: 'Not retested', value: r.counts.not_tested, tone: 'text-slate-400' },
+    ];
+    return (
+        <div className="space-y-4">
+            <div className="grid grid-cols-3 lg:grid-cols-6 gap-2">
+                {tiles.map((t) => (
+                    <div key={t.label} className="rounded-lg border border-slate-800 bg-slate-900/40 px-3 py-2">
+                        <div className={`text-lg font-semibold tabular-nums ${t.tone}`}>{t.value}</div>
+                        <div className="text-[10px] uppercase tracking-wider text-muted-foreground">{t.label}</div>
+                    </div>
+                ))}
+            </div>
+            {r.per_engagement.length > 0 && (
+                <div className="overflow-x-auto rounded-lg border border-slate-800">
+                    <table className="w-full text-xs">
+                        <thead>
+                            <tr className="text-slate-500 border-b border-slate-800 bg-slate-900/40">
+                                <th className="text-left font-medium py-2 px-3">Engagement</th>
+                                <th className="text-right font-medium py-2 px-3">Repeat findings</th>
+                                <th className="text-right font-medium py-2 px-3">Verified fixed</th>
+                                <th className="text-right font-medium py-2 px-3">Not retested</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {r.per_engagement.map((e) => (
+                                <tr key={e.engagement_id} className="border-b border-slate-800/50 last:border-0 hover:bg-slate-800/30">
+                                    <td className="py-2 px-3">
+                                        <Link href={`/engagements/${e.engagement_id}`} className="text-white hover:underline">{e.name}</Link>
+                                        <span className="ml-2 text-[10px] text-muted-foreground">{fmtStart(e.start_date)}</span>
+                                    </td>
+                                    <td className="py-2 px-3 text-right tabular-nums">{e.repeat}</td>
+                                    <td className="py-2 px-3 text-right tabular-nums">{e.fixed}</td>
+                                    <td className="py-2 px-3 text-right tabular-nums">{e.not_tested}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+            {r.chains.length > 0 && (
+                <div className="space-y-2">
+                    <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-500">Finding history</h4>
+                    <ul className="space-y-1.5">
+                        {r.chains.map((c) => <ChainRow key={c.key} chain={c} />)}
+                    </ul>
+                    {r.chains_total > r.chains.length && (
+                        <p className="text-[11px] text-muted-foreground">Showing {r.chains.length} of {r.chains_total}.</p>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
+function ChainRow({ chain: c }: { chain: RepeatChain }) {
+    return (
+        <li className="rounded-lg border border-slate-800 px-3 py-2 space-y-1.5">
+            <div className="flex items-center gap-2">
+                <Badge variant="outline" className={`text-[10px] ${SEVERITY_BADGE[c.severity] ?? ''}`}>{c.severity}</Badge>
+                <span className="truncate text-sm text-white font-medium">{c.title}</span>
+                {c.regressed && <Badge variant="outline" className={`text-[10px] ${outcomeTone('REFOUND')}`}>Came back</Badge>}
+                <span className="ml-auto text-[10px] text-muted-foreground shrink-0">
+                    {c.engagement_count} engagements{c.hidden_engagements ? ` (${c.hidden_engagements} you can't open)` : ''}
+                </span>
+            </div>
+            <ol className="flex flex-wrap items-center gap-1 text-[10px]">
+                {c.entries.map((e, i) => (
+                    <li key={e.finding_id} className="flex items-center gap-1">
+                        {i > 0 && (
+                            <span className={`rounded border px-1 ${outcomeTone(e.relation)}`}>
+                                {e.relation ? RELATION_LABEL[e.relation] : ''}
+                            </span>
+                        )}
+                        <Link href={`/findings/${e.finding_id}`} title={`${e.title} · ${e.status_label}`}
+                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 transition-colors hover:bg-accent ${
+                                e.open ? 'border-orange-500/40 text-orange-300' : 'border-slate-700 text-slate-300'}`}>
+                            <span className="truncate max-w-[10rem]">{e.name}</span>
+                            {e.report_number && <span className="text-muted-foreground">{e.report_number}</span>}
+                        </Link>
+                    </li>
+                ))}
+            </ol>
+        </li>
     );
 }

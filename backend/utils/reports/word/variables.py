@@ -98,6 +98,17 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("client.name", "text", "Linked client's name (the engagement's client name when none is linked).", "ACME Corp"),
     ("client.contact_name", "text", "Linked client's contact ('' when unset).", "Jane Doe"),
 
+    # ── finding history (the client's earlier engagements) ──────────────────
+    ("history.previous_engagement", "text", "The latest earlier engagement of the client this engagement reviewed or linked findings from ('' when none).", "Q2 External Test"),
+    ("history.previous_date", "text", "When that engagement started ('' when unknown).", "2 June 2026"),
+    ("history.still_open", "number", "Its findings still open (linked from this report's findings).", 3),
+    ("history.refound", "number", "Its findings fixed since and found again.", 1),
+    ("history.partially_fixed", "number", "Its findings partially fixed.", 1),
+    ("history.fixed", "number", "Its findings verified fixed in this engagement.", 2),
+    ("history.not_retested", "number", "Its findings recorded as not tested in this engagement.", 0),
+    ("history.repeat", "number", "Repeat findings: this report's findings reported in an earlier engagement (still open, re-found or partially fixed).", 5),
+    ("history.reviewed", "number", "Its findings with an outcome recorded.", 7),
+
     # ── marking ─────────────────────────────────────────────────────────────
     ("marking.enabled", "bool", "True when a marking profile applies to this report.", True),
     ("marking.banner", "text", "Banner text: the highest classification in the report ('' when none).", "SECRET//NOFORN"),
@@ -115,7 +126,7 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("sections[].kind", "text", "TEXT, FINDINGS, TESTCASES, CLEANUP_ARTIFACTS, or BLOCK for any other block "
      "(key facts, risk overview, detection results, document control ...: print its body).", "TEXT"),
     ("sections[].block", "text", "BLOCK sections: the block type (key_facts, risk_overview, attack_narrative, "
-     "fix_priorities, detection_results, attack_coverage, retest_results, scope_assets, severity_definitions, team, "
+     "fix_priorities, detection_results, attack_coverage, retest_results, previous_findings, scope_assets, severity_definitions, team, "
      "document_control); '' for the others.", ""),
     ("sections[].title", "text", "Section title.", "Executive Summary"),
     ("sections[].content", "rich", "Section body (TEXT sections; empty for the others).", "Overall the estate is **well defended**."),
@@ -175,6 +186,7 @@ VARIABLES: list[tuple[str, str, str, Any]] = [
     ("findings[].evidence[].mark_color", "text", "Colour of that mark's level, hex without '#' ('' when none).", "007A33"),
     ("findings[].evidence[].is_image", "bool", "True for image evidence.", True),
     ("findings[].evidence[].image", "image", "The image, page width (never enlarged); None for non-images. Use image(e, 3) for a 3-inch width.", "<image>"),
+    ("findings[].previously", "list[text]", "One line per earlier finding of the client this finding is linked to, from the link's snapshot.", ["Previously reported as F04 in Q2 External Test (June 2026): still open."]),
     ("findings[].mark", "text", "Portion mark ('' when none).", "(S//NF)"),
     ("findings[].mark_color", "text", "Colour of that mark's level, hex without '#' ('' when none).", "C8102E"),
     ("findings[].mark_level", "text", "Classification level abbreviation ('' when none).", "S"),

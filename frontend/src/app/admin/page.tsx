@@ -48,6 +48,7 @@ import { PermissionsManagement } from '@/components/admin/permissions-management
 import { StatsScopeSettings } from '@/components/admin/stats-scope-settings';
 import { PeerReviewSettings } from '@/components/admin/peer-review-settings';
 import { ReportReviewSettings } from '@/components/admin/report-review-settings';
+import { FindingHistorySettings } from '@/components/admin/finding-history-settings';
 import { InfraSettings } from '@/components/admin/infra-settings';
 import { FindingStatusSettings } from '@/components/admin/finding-status-settings';
 import { DetectionResultSettings } from '@/components/admin/detection-result-settings';
@@ -232,6 +233,7 @@ export default function AdminPage() {
                                 <TemplateWorkflowSettings />
                                 <PeerReviewSettings />
                                 <ReportReviewSettings />
+                                <FindingHistorySettings />
                                 <ScoringPolicySettings />
                                 <InfraSettings />
                                 <PageReminderSettings />

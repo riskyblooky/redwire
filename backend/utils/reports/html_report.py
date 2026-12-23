@@ -264,6 +264,13 @@ class HTMLReportGenerator:
                                'sz': getattr(e.src, 'file_size', None)})
             return ev
 
+        # "Previously reported as F04 in ..." lines (utils/finding_history),
+        # when a finding details block prints them.
+        from utils.finding_history import report_line
+        hist_links = ((doc.extras or {}).get('history') or {}).get('links') or {}
+        if not any(b.kind == 'finding_details' and (b.options or {}).get('show_history', True) for b in doc.blocks):
+            hist_links = {}
+
         findings = []
         for f in f_items:
             ev = evidence(f.evidence)
@@ -292,6 +299,11 @@ class HTMLReportGenerator:
                 'custom': [[label, value] for label, value in f.custom_fields],
                 'ev': ev,
             })
+            # "Previously reported as ..." lines; left out when there are none.
+            prev = [report_line(r.get('relation'), r.get('ref'), r.get('engagement_name'), r.get('engagement_date'))
+                    for r in hist_links.get(f.id) or []]
+            if prev:
+                findings[-1]['prev'] = prev
 
         testcases = []
         for t in t_items:
@@ -491,6 +503,11 @@ class HTMLReportGenerator:
             data['tally'] = [{'sev': sev, 'st': st, 'lv': lv, 'n': n}
                              for (sev, st, lv), n in sorted(rows.items(), key=lambda kv: (
                                  _SEV_KEYS.index(kv[0][0]) if kv[0][0] in _SEV_KEYS else 9, kv[0][1], kv[0][2] or ''))]
+        if theme['overview'] and any(b.kind == 'risk_overview' and (b.options or {}).get('show_repeat')
+                                     for b in doc.blocks):
+            # The repeat findings figure (blocks/previous_findings.variables).
+            from utils.reports.blocks.previous_findings import variables as _history
+            data['repeat'] = _history(doc)['repeat']
         if cv_nodes:
             data['chainVault'] = [
                 {'id': v['id'], 'label': v['label'], 'itype': v['itype']} for v in cv_nodes

@@ -192,6 +192,7 @@
         "attacks_blocked",
         "detected",
         "missed",
+        "repeat",
         "custom"
        ],
        "title": "Figure",
@@ -345,6 +346,12 @@
      "description": "Include the exposure-by-asset chart.",
      "title": "Show Exposure",
      "type": "boolean"
+    },
+    "show_repeat": {
+     "default": false,
+     "description": "A repeat findings figure: the earlier engagement's findings still open, re-found or partially fixed.",
+     "title": "Show Repeat",
+     "type": "boolean"
     }
    },
    "title": "Options",
@@ -355,7 +362,8 @@
    "numbered": false,
    "landscape": false,
    "hide_when_empty": false,
-   "show_exposure": true
+   "show_exposure": true,
+   "show_repeat": false
   }
  },
  {
@@ -669,6 +677,12 @@
      "title": "Show Vector",
      "type": "boolean"
     },
+    "show_history": {
+     "default": true,
+     "description": "Under a finding linked to the same finding in an earlier engagement of the client: \"Previously reported as F04 in ...\".",
+     "title": "Show History",
+     "type": "boolean"
+    },
     "attack_path": {
      "default": false,
      "description": "Each finding's attack path graph (when the theme's attack graph switch is on).",
@@ -712,6 +726,7 @@
    "evidence": "inline",
    "show_assets": true,
    "show_vector": true,
+   "show_history": true,
    "attack_path": false
   }
  },
@@ -807,6 +822,81 @@
    "show_assets": true,
    "show_new": true,
    "only_in_document": false
+  }
+ },
+ {
+  "kind": "previous_findings",
+  "label": "Previous findings",
+  "description": "What became of the client's earlier findings: still open, re-found, partially fixed, fixed, not retested.",
+  "needs": [
+   "findings"
+  ],
+  "formats": [
+   "pdf",
+   "docx",
+   "html"
+  ],
+  "options_schema": {
+   "additionalProperties": false,
+   "properties": {
+    "show_title": {
+     "default": true,
+     "description": "Print the block title as a heading (and list it in the contents).",
+     "title": "Show Title",
+     "type": "boolean"
+    },
+    "numbered": {
+     "default": false,
+     "description": "Number the heading (1, 2, 3 ... in document order).",
+     "title": "Numbered",
+     "type": "boolean"
+    },
+    "landscape": {
+     "default": false,
+     "description": "Print this block on landscape pages (new PDF only).",
+     "title": "Landscape",
+     "type": "boolean"
+    },
+    "hide_when_empty": {
+     "default": false,
+     "description": "Leave the block out entirely when it has nothing to show, instead of printing its heading and a \"none recorded\" line.",
+     "title": "Hide When Empty",
+     "type": "boolean"
+    },
+    "engagement": {
+     "default": "latest",
+     "description": "The earlier engagement: the latest one with something recorded, or all of them.",
+     "enum": [
+      "latest",
+      "all"
+     ],
+     "title": "Engagement",
+     "type": "string"
+    },
+    "show_summary": {
+     "default": true,
+     "description": "One figure per outcome.",
+     "title": "Show Summary",
+     "type": "boolean"
+    },
+    "show_table": {
+     "default": true,
+     "description": "One row per earlier finding.",
+     "title": "Show Table",
+     "type": "boolean"
+    }
+   },
+   "title": "Options",
+   "type": "object"
+  },
+  "default_options": {
+   "show_title": true,
+   "numbered": false,
+   "landscape": false,
+   "hide_when_empty": false,
+   "engagement": "latest",
+   "show_summary": true,
+   "show_table": true
   }
  },
  {

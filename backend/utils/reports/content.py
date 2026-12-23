@@ -1039,6 +1039,23 @@ def build_report_document(engagement, sections, findings, testcases, cleanup_art
         if any(b.kind == 'retest_results' for b in b_items):
             levels += [mk.mark(r.get('classification_level'), r.get('classification_suffix')).level
                        for r in ((extras or {}).get('retest') or {}).get('findings', {}).values()]
+        # Earlier findings the previous findings block lists or counts, and
+        # those the repeat findings figure counts (their snapshot marks).
+        hist = (extras or {}).get('history') or {}
+        if hist:
+            picked = ({c.id for c in counted or [] if c.id} if count_only else {f.id for f in f_items})
+            prev_block = any(b.kind == 'previous_findings' for b in b_items)
+            repeat = any((b.kind == 'risk_overview' and b.options.get('show_repeat'))
+                         or (b.kind == 'key_facts' and any((x or {}).get('figure') == 'repeat'
+                                                           for x in b.options.get('facts') or []))
+                         or 'history.' in (b.content or '') for b in b_items)
+            if prev_block or repeat:
+                levels += [mk.mark(r.get('classification_level'), r.get('classification_suffix')).level
+                           for fid, rows in (hist.get('links') or {}).items() if fid in picked for r in rows
+                           if r.get('relation') != 'RELATED']
+            if prev_block:
+                levels += [mk.mark(r.get('classification_level'), r.get('classification_suffix')).level
+                           for r in hist.get('verifications') or []]
         top = engine.highest(levels)
         b = engine.banner(top) if top else None
         if b:

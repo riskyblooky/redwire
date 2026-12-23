@@ -123,6 +123,49 @@ The core of the work. To raise one, open **Findings → New Finding**:
 Findings keep full **version history** — every edit is snapshotted, and you can
 view or **restore** a previous version.
 
+### Seen before: findings from earlier engagements
+
+When the engagement has a client, a finding can be linked to the same finding
+in one of that client's **earlier** engagements (one that started before this
+one). Reports then say it was reported before. The **Seen before** panel on
+the finding page lists its links and how each relates:
+
+| Relation | Meaning |
+|---|---|
+| Still open | Never fixed; found again as it was |
+| Re-found | Fixed (or reported fixed) and back again |
+| Partially fixed | Fixed in part; some instances or paths remain |
+| Related | The same weakness or root cause, not the same issue |
+
+Below the links, **Possible matches** suggests earlier findings of the client
+that look like this one (made from the same template first, then a similar
+title, then on the same assets); pick the relation and click **Link**.
+**Find another** searches the earlier findings by title or number (F04).
+Linking needs `finding_edit` here and permission to view the findings of the
+earlier engagement. An earlier finding in an engagement you can't open shows
+only as *a finding in an earlier engagement you can't open*. While you write
+a new finding, a hint above the form lists earlier findings of the client
+that look like it.
+
+Whether a sub-client counts as the same client as its parent is an admin
+setting (**Admin › Policies › Finding history**); by default it does.
+
+**Review previous findings** on the engagement's **Findings** tab walks
+through every finding the client's earlier engagements left open (closed,
+risk-accepted and withdrawn ones are left out), newest engagement first. For
+each, record what this engagement found:
+
+- **Still open**, **Re-found** or **Partially fixed**: link it to a finding
+  here, or **copy it into a new finding** (title, write-up, severity and
+  marking; not evidence or assets).
+- **Fixed**: kept on this engagement, and printed in the report.
+  **Also mark it fixed** there changes the earlier finding's status too: it
+  is off by default and needs permission to edit that finding in its
+  engagement.
+- **Not tested**: you didn't get to it this time.
+
+The badge on the button counts what is left; **Undo** takes a decision back.
+
 **Severity at a glance** — the same colours the app uses everywhere:
 
 | Severity | Rough meaning |
@@ -706,6 +749,25 @@ and what the defenders saw:
   is no earlier report to compare with"). Issue the first report before
   generating the retest letter.
 
+- **Previous findings.** What this engagement recorded about the client's
+  earlier findings (see *Seen before* under Findings): counts of still open,
+  re-found, partially fixed, fixed and not retested, and a table of the
+  earlier findings with their severity, outcome and the finding that holds
+  them now. *Engagement* is the latest earlier engagement with something
+  recorded (the default) or all of them. A row prints only when the finding
+  that holds it now is in the report (fixed and not retested rows always
+  print); each row carries the earlier finding's marking. In a layout
+  without a finding block it prints the counts only.
+
+Under each linked finding, the finding details block prints a line such as
+*Previously reported as F04 in Q2 External Test (June 2026): still open.*,
+marked like the finding; it never prints the earlier finding's title. Turn it
+off with the block's *Show history* option. The line and the block use what
+was recorded when the link was made, so editing or deleting the earlier
+finding doesn't change a report. Key facts can show a **Repeat findings**
+figure, and the risk overview a *Repeat findings* tile (*Show repeat
+findings*).
+
 The disclosure rule holds in all five: a finding the layout leaves out is
 never named; in the fixes block a path through one shows "…", and a fix that
 is such a finding is not listed: a note says the smallest set also holds
@@ -1002,6 +1064,12 @@ Pick a client in the hierarchy; **Include descendants** rolls its sub-clients in
   engagements it appeared in with its status there, and **Still open** when it
   is open in the latest one. Only engagements whose findings you can view are
   listed here.
+  Above them, **repeat findings**: what the client's engagements recorded
+  about earlier findings (*Seen before* and *Review previous findings*):
+  repeat findings, re-found, partially fixed, verified fixed and not
+  retested, a row per engagement, and each finding's history across
+  engagements with how it was linked each time. Engagements you can't open
+  are left out of the history and counted.
 
 **MTTR** is the time from when a finding was raised to when it was closed as
 fixed. RedWire records when a finding enters a resolved status (Closed – Fixed,
@@ -1302,7 +1370,12 @@ test case templates (see *Variables in templates* under Templates).
   `asset_names`, `custom_fields` (`label`, `value`), `evidence`, `mark`, and the
   rich fields `description`, `impact`, `steps_to_reproduce`,
   `technical_details`, `mitigations`, `fix_verification` (how to confirm the
-  fix), `references`.
+  fix), `references`. `previously` lists its *Previously reported as …*
+  lines (loop with `{%p for line in f.previously %}`).
+- `history` — `previous_engagement`, `previous_date`, `still_open`,
+  `refound`, `partially_fixed`, `fixed`, `not_retested`, `repeat`,
+  `reviewed` (see *Previous findings*; `repeat` counts the report's findings reported in any earlier engagement, the others the latest one). Also variables in text blocks:
+  `{{ history.repeat }}`.
 - `testcases` — as a tree: `number` (1.2), `depth`, `title`, `status_label`
   (*Attack succeeded*, *Attack blocked*…),
   `detection`, `finding_refs`, `evidence` (as a finding's), rich

@@ -41,6 +41,7 @@ from models.activity_ping import ActivityPing
 from models.usage import UsageDaily
 from models.security_event import SecurityEvent, HttpRequestLog, HttpTrafficHourly, HttpLogCursor
 from models.finding_review import FindingReview
+from models.finding_history import FindingLink, FindingLinkRelation, FindingVerification, VerificationOutcome
 from models.report_review import ReportReview
 from models.attack_graph_layout import AttackGraphLayout
 from models.attacker_node import AttackerNode, AttackerNodeEdge
@@ -71,6 +72,10 @@ __all__ = [
     "EngagementStatus",
 
     "Finding",
+    "FindingLink",
+    "FindingLinkRelation",
+    "FindingVerification",
+    "VerificationOutcome",
     "Severity",
     "FindingStatus",
     "FindingStatusDef",

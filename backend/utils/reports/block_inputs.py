@@ -72,6 +72,12 @@ async def load_block_inputs(db: AsyncSession, engagement, layout, sections) -> d
     if 'retest_results' in kinds:
         extras['retest'] = await _retest_inputs(db, engagement.id)
 
+    # Finding history (the "Previously reported as" line under a finding,
+    # the previous findings block, history.* variables, the repeat
+    # findings figure): this engagement's own links and verifications with
+    # their snapshots, so the text is the same every time it is generated.
+    extras['history'] = await history_inputs(db, engagement.id)
+
     # Test case evidence, when a test cases block prints it: test case id →
     # its evidence rows included in reports (the route loads test cases
     # without their evidence). The content model applies the marks.
@@ -248,6 +254,38 @@ async def _techniques(db: AsyncSession, engagement_id: str) -> dict:
         for owner_id, tid in rows:
             out[key].setdefault(owner_id, []).append(tid)
     return out
+
+
+async def history_inputs(db: AsyncSession, engagement_id: str) -> dict:
+    """``{'links': {finding id: [row]}, 'verifications': [row]}``: the
+    links of this engagement's findings to earlier findings and the
+    verifications recorded here, each with the older finding's snapshot
+    (``models/finding_history.py``). Plain data, oldest first."""
+    from models.finding import Finding
+    from models.finding_history import FindingLink, FindingVerification
+
+    def snap(r) -> dict:
+        key = r.previous_finding_id or f'snapshot:{r.id}'
+        return {'previous': key, 'engagement_id': r.prev_engagement_id or f'snapshot:{r.prev_engagement_name or ""}',
+                'engagement_name': r.prev_engagement_name or '', 'engagement_date': r.prev_engagement_date,
+                'ref': r.prev_report_number or '', 'title': r.prev_title or '',
+                'severity': (r.prev_severity or '').upper(),
+                'classification_level': r.prev_classification_level,
+                'classification_suffix': r.prev_classification_suffix}
+
+    links: dict = {}
+    for r in (await db.execute(
+            select(FindingLink).join(Finding, Finding.id == FindingLink.finding_id)
+            .where(Finding.engagement_id == engagement_id)
+            .order_by(FindingLink.prev_engagement_date, FindingLink.created_at, FindingLink.id))).scalars().all():
+        links.setdefault(r.finding_id, []).append(
+            {**snap(r), 'relation': getattr(r.relation, 'value', r.relation), 'finding_id': r.finding_id})
+    verifications = [{**snap(r), 'outcome': getattr(r.outcome, 'value', r.outcome)}
+                     for r in (await db.execute(
+                         select(FindingVerification).where(FindingVerification.engagement_id == engagement_id)
+                         .order_by(FindingVerification.prev_engagement_date, FindingVerification.created_at,
+                                   FindingVerification.id))).scalars().all()]
+    return {'links': links, 'verifications': verifications}
 
 
 async def _retest_inputs(db: AsyncSession, engagement_id: str) -> dict:

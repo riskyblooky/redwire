@@ -63,6 +63,8 @@ class Options(CommonOptions):
                                                                                   'not at all.')
     show_assets: bool = Field(True, description='The affected assets line.')
     show_vector: bool = Field(True, description='The score vector next to the score.')
+    show_history: bool = Field(True, description='Under a finding linked to the same finding in an earlier '
+                                                 'engagement of the client: "Previously reported as F04 in ...".')
     attack_path: bool = Field(False, description="Each finding's attack path graph (when the theme's attack "
                                                  "graph switch is on).")
 
@@ -169,6 +171,7 @@ def build(v, b):
             'score_label': score['label'] or 'Score', 'score': _score_text(score, bool(opts.get('show_vector', True))),
             'assets': (f['asset_names'] or 'N/A') if opts.get('show_assets', True) else None,
             'category': f['category'], 'entries': entries, 'attack_path': attack_path, 'evidence': evidence,
+            'previously': list(f.get('previously') or []) if opts.get('show_history', True) else [],
             'above': above, 'below': below,
             'flow': opts.get('layout') == 'flow' or compact, 'compact': compact,
         })

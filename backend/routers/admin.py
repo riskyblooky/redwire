@@ -34,6 +34,7 @@ from auth.permissions import guard_user_admin_action as _guard_user_admin_action
 
 
 
+from schemas.finding_history import FindingHistorySettingsResponse, FindingHistorySettingsUpdate
 from schemas.admin import (
     AdminUserCreate,
     StatsScopeModeResponse,
@@ -826,6 +827,44 @@ async def update_report_review_config(
                      f"{payload.min_approvals} approval{'s' if payload.min_approvals != 1 else ''}"),
         )
     return ReportReviewConfigResponse(required=payload.required, min_approvals=payload.min_approvals)
+
+
+@router.get(
+    "/settings/finding-history",
+    response_model=FindingHistorySettingsResponse,
+    dependencies=[Depends(require_global_perm_read(Permission.MANAGE_SITE_SETTINGS))],
+)
+async def read_finding_history_settings(db: AsyncSession = Depends(get_db)):
+    """Which engagements count as a client's history when linking findings:
+    ``tree`` (the same top-level client, sub-clients included) or ``exact``."""
+    from utils.finding_history import get_scope
+    return FindingHistorySettingsResponse(scope=await get_scope(db))
+
+
+@router.put(
+    "/settings/finding-history",
+    response_model=FindingHistorySettingsResponse,
+    dependencies=[Depends(require_global_perm(Permission.MANAGE_SITE_SETTINGS))],
+)
+async def update_finding_history_settings(
+    payload: FindingHistorySettingsUpdate,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Set the finding history scope. Existing links are kept either way."""
+    from utils.collaboration import create_activity_log
+    from utils.finding_history import SCOPE_KEY, get_scope
+    before = await get_scope(db)
+    await set_auth_setting(db, SCOPE_KEY, payload.scope, current_user.id)
+    await db.commit()
+    if before != payload.scope:
+        await create_activity_log(
+            db=db, engagement_id=None, user_id=current_user.id, action="updated_setting",
+            resource_type="auth_setting", resource_id=SCOPE_KEY, resource_name="Finding history",
+            details=("Finding history across sub-clients: the same top-level client" if payload.scope == "tree"
+                     else "Finding history: the identical client only"),
+        )
+    return FindingHistorySettingsResponse(scope=payload.scope)
 
 
 # ─── Scoring policy (site-wide) ──────────────────────────────────────────────

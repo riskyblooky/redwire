@@ -39,6 +39,7 @@ import { MultiSelectFilter } from '@/components/ui/multi-select-filter';
 import { Tag as TagIcon } from 'lucide-react';
 import { useEngagementNoteLinks, type NoteLinkRef } from '@/lib/hooks/use-notes';
 import type { QuickLinkTarget } from './quick-create-dialogs';
+import { ReviewPreviousFindingsButton } from './previous-findings-review';
 import { usePermission, useCanEdit, useCanDelete, useEngagementAccess } from '@/lib/hooks/use-permissions';
 import { useConfirmDialog, getErrorMessage } from '@/components/ui/confirm-dialog';
 import { useEngagementIntelInfraLinks } from '@/lib/hooks/use-intel';
@@ -581,6 +582,7 @@ export function FindingsTab({ engagementId, onAddVaultItem, onAddCleanup }: Find
                             </div>
                         </PopoverContent>
                     </Popover>
+                    <ReviewPreviousFindingsButton engagementId={engagementId} />
                     {canCreateFinding && (
                         <Button onClick={() => router.push(`/findings/new?engagementId=${engagementId}`)} size="sm" {...track('finding.create')}>
                             <Plus className="h-4 w-4 mr-2" />

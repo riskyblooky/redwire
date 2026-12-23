@@ -26,7 +26,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { ArrowLeft, Pencil, Trash2, Bug, ShieldAlert, Target, Terminal, FileText, Shield, Layers, Share2, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowLeft, Pencil, Trash2, Bug, ShieldAlert, Target, Terminal, FileText, Shield, Layers, Share2, ChevronDown, ChevronRight, History } from 'lucide-react';
 import { FindingPeerReview } from '@/components/findings/finding-peer-review';
 import { useFindingDetail } from '@/components/findings/use-finding-detail';
 import {
@@ -49,6 +49,7 @@ import { CustomFieldsDisplay } from '@/components/custom-fields/custom-fields-di
 import { ChainLinksSection } from '@/components/engagements/chain-links-section';
 import { AttackGraph } from '@/components/engagements/attack-graph';
 import { DetailPageSkeleton } from '@/components/ui/skeletons';
+import { SeenBeforePanel, SeenBeforeCount } from '@/components/findings/seen-before-panel';
 
 export default function FindingDetailPage({ params }: { params: Promise<{ id: string }> }) {
     const { id } = useParams(params);
@@ -73,6 +74,7 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
 
     const [isEvidenceCollapsed, setIsEvidenceCollapsed] = useState(true);
     const [isAttackGraphCollapsed, setIsAttackGraphCollapsed] = useState(true);
+    const [isHistoryCollapsed, setIsHistoryCollapsed] = useState(false);
     // Per-section collapse (main content sections). Default expanded.
     const [collapsedSec, setCollapsedSec] = useState<Record<string, boolean>>({});
     const toggleSec = (k: string) => setCollapsedSec(s => ({ ...s, [k]: !s[k] }));
@@ -259,6 +261,28 @@ export default function FindingDetailPage({ params }: { params: Promise<{ id: st
                                     />
                                 </div>
                             </CardContent>
+                        </Card>
+
+                        {/* Seen before: the same finding in the client's earlier engagements */}
+                        <Card className="border-slate-800 bg-slate-900/50 backdrop-blur-xs">
+                            <CardHeader
+                                className="pb-3 border-b border-slate-800/60 cursor-pointer select-none hover:bg-slate-800/30 transition-colors"
+                                onClick={() => setIsHistoryCollapsed(!isHistoryCollapsed)}
+                            >
+                                <div className="flex items-center justify-between">
+                                    <CardTitle className="text-white text-lg flex items-center gap-2">
+                                        {isHistoryCollapsed ? <ChevronRight className="h-4 w-4 text-slate-400" /> : <ChevronDown className="h-4 w-4 text-slate-400" />}
+                                        <History className="h-4 w-4 text-primary" />
+                                        Seen before
+                                    </CardTitle>
+                                    <SeenBeforeCount findingId={finding.id} />
+                                </div>
+                            </CardHeader>
+                            {!isHistoryCollapsed && (
+                                <CardContent className="pt-4">
+                                    <SeenBeforePanel findingId={finding.id} />
+                                </CardContent>
+                            )}
                         </Card>
 
                         {/* Evidence */}

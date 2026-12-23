@@ -173,7 +173,33 @@ def block_level(doc, item, built, data: Optional[dict] = None) -> Optional[str]:
         levels += [mk.mark(r.get('classification_level'), r.get('classification_suffix')).level
                    for r in ((doc.extras or {}).get('retest') or {}).get('findings', {}).values()]
         levels += [c.level for c in doc.tally]
+    elif item.kind == 'previous_findings':
+        # Every earlier finding it counts, and the findings of this report
+        # its figures count (the levels prepare() worked out).
+        levels += list((data or {}).get('levels') or [])
+        levels += [c.level for c in doc.tally]
+    elif item.kind in ('key_facts', 'risk_overview') and _counts_history(item):
+        levels += _history_levels(doc)
     return doc.marking.highest([lv for lv in levels if lv])
+
+
+def _counts_history(item) -> bool:
+    """A key facts / risk overview block printing the repeat findings
+    figure."""
+    opts = item.options or {}
+    if item.kind == 'risk_overview':
+        return bool(opts.get('show_repeat'))
+    return any((f or {}).get('figure') == 'repeat' for f in opts.get('facts') or [])
+
+
+def _history_levels(doc) -> list:
+    from utils.reports.blocks.previous_findings import picked_ids
+    from utils.reports.content import _Marker
+    mk = _Marker(doc.marking)
+    picked = picked_ids(doc)
+    return [mk.mark(r.get('classification_level'), r.get('classification_suffix')).level
+            for fid, rows in (((doc.extras or {}).get('history') or {}).get('links') or {}).items()
+            if fid in picked for r in rows if r.get('relation') != 'RELATED']
 
 
 # ── view model → parts ─────────────────────────────────────────────────────
@@ -369,6 +395,32 @@ def _retest_results(P, b, item) -> list:
     return out
 
 
+def _previous_findings(P, b, item) -> list:
+    if b.get('empty'):
+        return [P.p(b['empty'], 'muted')]
+    out = [P.p(b['intro'])] if b.get('intro') else []
+    tiles = [{'value': str(t['value']), 'label': t['label'], 'tone': f"ret-{t['tone']}"} for t in b.get('tiles') or []]
+    if tiles:
+        out.append({'t': 'tiles', 'items': tiles, 'mark': P.agg})
+    if b.get('rows'):
+        rows = []
+        for r in b['rows']:
+            now = r.get('now') or []
+            rows.append({'cells': [
+                {'text': '' if r.get('ref') else '—', 'code': r.get('ref') or ''},
+                {'text': r['title'], 'mark': P.mark(r['mark']),
+                 'sub': [r['engagement']] if b.get('multi') and r.get('engagement') else []},
+                {'text': str(r['severity']).title(), 'tone': _sev_tone(r['severity'])} if r.get('severity')
+                else {'text': ''},
+                {'text': r['outcome_label'], 'tone': f"ret-{r['tone']}"},
+                ({'text': '', 'code': ', '.join(now), 'ref': now[0]} if len(now) == 1
+                 else {'text': '', 'code': ', '.join(now)} if now else {'text': '—'})]})
+        out.append({'t': 'table', 'cols': [{'label': 'Ref'}, {'label': 'Earlier finding'}, {'label': 'Severity'},
+                                           {'label': 'Outcome'}, {'label': 'Now'}],
+                    'rows': rows, 'mark': P.mark(b.get('table_mark'))})
+    return out
+
+
 def _scope_assets(P, b, item) -> list:
     out = P.intro(item)
     if not b.get('rows'):
@@ -528,6 +580,7 @@ def _risk_overview(P, b, item) -> list:
 _CONVERT = {
     'key_facts': _key_facts, 'fix_priorities': _fix_priorities, 'detection_results': _detection_results,
     'attack_coverage': _attack_coverage, 'retest_results': _retest_results, 'scope_assets': _scope_assets,
+    'previous_findings': _previous_findings,
     'severity_definitions': _severity_definitions, 'team': _team, 'document_control': _document_control,
     'attack_narrative': _attack_narrative, 'risk_overview': _risk_overview,
 }

@@ -1,0 +1,33 @@
+{%- from 'macros/block.html.j2' import cls, title -%}
+{%- from 'macros/marks.html.j2' import pm, strips, row_mark -%}
+{#- Previous findings: one figure per outcome (an aggregate: the engagement
+    default mark, like key facts), then one row per earlier finding, marked
+    with the earlier finding's own mark; the table carries its highest row.
+    "Now" names only findings this report holds. -#}
+<section class="rw-block rw-block-previous{{ cls(b) }}" id="{{ b.id }}">
+{{ title(b) }}
+{% if b.empty %}<p class="rw-empty">{{ b.empty }}</p>
+{% else %}
+{% if b.intro %}<p class="rw-summary-line">{{ b.intro }}</p>{% endif %}
+{% if b.tiles %}
+{{ strips(b.agg_above) }}
+<div class="rw-facts">{% for t in b.tiles %}<div class="rw-ov-tile rw-fact rw-tile-{{ t.tone }}"><p class="rw-ov-tile-value rw-ret-{{ t.tone }}">{{ t.value }}</p><p class="rw-ov-tile-label">{{ t.label|upper }}</p></div>{% endfor %}</div>
+{{ strips(b.agg_below) }}
+{% endif %}
+{% if b.rows %}
+{{ strips(b.above) }}
+<table class="rw-table rw-previous">
+<thead><tr>{% if v.per_row %}<th scope="col" class="rw-pm-cell">MARK</th>{% endif %}<th scope="col">REF</th><th scope="col">EARLIER FINDING</th><th scope="col">SEVERITY</th><th scope="col">OUTCOME</th><th scope="col">NOW</th></tr></thead>
+<tbody>
+{% for r in b.rows %}<tr>{% if v.per_row %}{{ row_mark(r.mark) }}{% endif %}<td class="rw-ref">{{ r.ref or '—' }}</td>
+<td>{% if not v.per_row %}{{ pm(r.mark) }}{% endif %}{{ r.title }}{% if b.multi and r.engagement %}<p class="rw-tl-meta">{{ r.engagement }}</p>{% endif %}</td>
+<td>{% if r.severity %}<span class="rw-sev rw-sev-{{ r.severity|lower }}">{{ r.severity }}</span>{% endif %}</td>
+<td class="rw-ret-{{ r.tone }}">{{ r.outcome_label }}</td>
+<td>{{ r.now|join(', ') if r.now else '—' }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{{ strips(b.below) }}
+{% endif %}
+{% endif %}
+</section>

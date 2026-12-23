@@ -267,6 +267,10 @@ def build(out: Path) -> None:
         else:
             _cell(row.cells[1], value)
         row.cells[0].width, row.cells[1].width = Inches(1.6), Inches(4.9)
+    # Finding history: "Previously reported as F04 in ..." (findings[].previously).
+    _tag(doc, '{%p for line in f.previously %}')
+    _p(doc, '{% if f.mark %}{{ f.mark }} {% endif %}{{ line }}', italic=True, color=MUTED)
+    _tag(doc, '{%p endfor %}')
     _tag(doc, '{%p if f.custom_fields %}')
     _loop_table(doc, ['Field', 'Value'], ['{{ cf.label }}', '{{ cf.value }}'],
                 'for cf in f.custom_fields', widths=[1.6, 4.9])

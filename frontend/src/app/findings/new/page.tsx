@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/select';
 import { TemplatePickerDialog } from '@/components/ui/template-picker-dialog';
 import { TemplateNotesCallout } from '@/components/templates/template-notes-panel';
+import { SeenBeforeHint } from '@/components/findings/seen-before-hint';
 import type { PickerTemplate } from '@/lib/hooks/use-template-picker';
 import type { Asset } from '@/lib/types';
 import {
@@ -486,6 +487,7 @@ export default function NewFindingPage() {
             </div>
             <div className="p-6 space-y-6 w-full">
                 <TemplateNotesCallout notes={templateNotes?.notes} templateTitle={templateNotes?.title} />
+                <SeenBeforeHint engagementId={formData.engagement_id} title={formData.title} templateId={templateId} assetIds={formData.asset_ids} />
                 <form onSubmit={handleSubmit} className="grid gap-6 lg:grid-cols-4">
                     <div className="lg:col-span-3 space-y-6">
                         <Tabs defaultValue="overview" className="w-full">

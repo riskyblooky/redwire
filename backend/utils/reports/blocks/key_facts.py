@@ -1,5 +1,7 @@
 """Up to four headline figures, each computed from what the report includes
-or typed in. Counts cover only the findings the layout's finding blocks
+or typed in. The repeat findings figure counts the earlier engagement's
+findings that this report's findings are linked to as still open, re-found
+or partially fixed (docs/finding-history.md). Counts cover only the findings the layout's finding blocks
 admit and the test cases a test cases block brings in (the disclosure rule):
 a key fact never counts what the report leaves out. In a layout with no
 finding block at all, finding counts are of every finding picked for the
@@ -24,13 +26,13 @@ template = 'key_facts'
 
 Figure = Literal['findings', 'critical', 'high', 'medium', 'low', 'info', 'open', 'in_progress', 'remediated',
                  'accepted', 'testcases', 'testcases_executed', 'attacks_succeeded', 'attacks_blocked',
-                 'detected', 'missed', 'custom']
+                 'detected', 'missed', 'repeat', 'custom']
 FIGURE_LABELS = {
     'findings': 'Findings', 'critical': 'Critical', 'high': 'High', 'medium': 'Medium', 'low': 'Low',
     'info': 'Informational', 'open': 'Open', 'in_progress': 'In progress', 'remediated': 'Remediated',
     'accepted': 'Risk accepted', 'testcases': 'Test cases', 'testcases_executed': 'Executed',
     'attacks_succeeded': 'Attacks succeeded', 'attacks_blocked': 'Attacks blocked', 'detected': 'Detected',
-    'missed': 'Not detected', 'custom': '',
+    'missed': 'Not detected', 'repeat': 'Repeat findings', 'custom': '',
 }
 
 # Figures that count test cases: printed only when the report holds them.
@@ -73,6 +75,9 @@ def figure_value(ctx: dict, figure: str):
         'remediated': grp.get('remediated', 0), 'accepted': grp.get('accepted', 0),
         'testcases': tc['total'], 'testcases_executed': tc['executed'], 'attacks_succeeded': tc['passed'],
         'attacks_blocked': tc['failed'], 'detected': tc['detected'], 'missed': tc['missed'],
+        # Findings of the client's earlier engagement still open, re-found
+        # or partially fixed (blocks/previous_findings.variables).
+        'repeat': (ctx.get('history') or {}).get('repeat', 0),
     }.get(figure, 0)
 
 

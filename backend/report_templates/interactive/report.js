@@ -404,7 +404,7 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
    $('#sevbar').setAttribute('role','img'); $('#sevbar').setAttribute('aria-label','Severity mix: '+SEV_ORDER.filter(k=>c[k]).map(k=>c[k]+' '+k).join(', '));
    $('#sevbar').innerHTML=SEV_ORDER.filter(k=>c[k]).map(k=>`<span style="width:${c[k]/n*100}%;background:var(--sev-${k})" title="${c[k]} ${k}"></span>`).join('');
    $('#sevlegend').innerHTML=SEV_ORDER.filter(k=>c[k]).map(k=>`<span class="sl"><i style="background:var(--sev-${k})"></i>${cap1(k)} <b>${c[k]}</b></span>`).join('');
-   const ts=R.tcStats, metrics=[['Findings',n,'var(--ink)']].concat(ts?[['Tests executed',ts.executed,'var(--ent-testcase)']]:[]).concat([['Remediated',fixedN,'var(--ok)']]);
+   const ts=R.tcStats, metrics=[['Findings',n,'var(--ink)']].concat(ts?[['Tests executed',ts.executed,'var(--ent-testcase)']]:[]).concat([['Remediated',fixedN,'var(--ok)']]).concat(R.repeat!=null?[['Repeat findings',R.repeat,'var(--warn)']]:[]);
    $('#risk-metrics').innerHTML=metrics.map(([l,v,col])=>`<div><div class="rm-n" style="color:${col}">${v}</div><div class="rm-l">${l}</div></div>`).join('');
    $('#tiles').innerHTML=Object.entries(c).map(([k,v])=>`<div class="tile" style="--sev:var(--sev-${k});cursor:default"><div class="n tnum">${v}</div><div class="l">${cap1(k)}</div></div>`).join('');
    return;
@@ -429,7 +429,7 @@ function cvssBreak(vec){ if(!vec||vec==='—') return ''; const map={AV:'Attack 
  $('#sevlegend').innerHTML=SEV_ORDER.filter(k=>counts[k]).map(k=>`<span class="sl"><i style="background:var(--sev-${k})"></i>${cap1(k)} <b>${counts[k]}</b></span>`).join('');
  const fixed=FINDINGS.filter(f=>f.status==='remediated').length, ts=R.tcStats;
  const metrics=[['Findings',total,'var(--ink)'],['Assets affected',ASSETS.length,'var(--ent-asset)']]
-   .concat(ts?[['Tests executed',ts.executed,'var(--ent-testcase)']]:[]).concat([['Remediated',fixed,'var(--ok)']]);
+   .concat(ts?[['Tests executed',ts.executed,'var(--ent-testcase)']]:[]).concat([['Remediated',fixed,'var(--ok)']]).concat(R.repeat!=null?[['Repeat findings',R.repeat,'var(--warn)']]:[]);
  $('#risk-metrics').innerHTML=metrics.map(([l,n,c])=>`<div><div class="rm-n" style="color:${c}">${n}</div><div class="rm-l">${l}</div></div>`).join('');
  $('#tiles').innerHTML=Object.entries(counts).map(([k,v])=>`<button type="button" class="tile" data-jump="${k}" style="--sev:var(--sev-${k})" aria-label="${v} ${k} — show these findings"><div class="n tnum">${v}</div><div class="l">${cap1(k)}</div></button>`).join('');
  // aggregates carry the highest mark of what they summarise
@@ -485,6 +485,7 @@ const TRACK_STATES=[['','Not started'],['progress','In progress'],['fixed','Fixe
 const TRACK={}, CHG={};
 function findingHTML(f){
  const secs=[];
+ if(f.prev&&f.prev.length) secs.push(`<div class="fsec fprev"><span class="lbl">Seen before</span>${f.prev.map(l=>`<p class="fprev-line">${pm(f)}${esc(l)}</p>`).join('')}</div>`);
  if(f.desc) secs.push(`<div class="fsec"><span class="lbl">Description</span><div class="md">${f.desc}</div></div>`);
  if(f.impact) secs.push(`<div class="fsec"><span class="lbl">Impact</span><div class="md">${f.impact}</div></div>`);
  if(f.assets&&f.assets.length) secs.push(`<div class="fsec"><span class="lbl">Affected assets</span><div class="assettags">${f.assets.map(a=>`<span class="atag">${esc(a)}</span>`).join('')}</div></div>`);
@@ -841,6 +842,7 @@ function handoffMd(f){ const L=[];
  L.push('## '+f.id+': '+f.title,''); // plain text: it goes into a textarea's value
  L.push(`**Severity:** ${cap1(f.sev)}${f.num===false?(f.outcome?' ('+f.outcome+')':''):(f.cvss?` (${f.model||'Score'} ${scoreTxt(f)})`:'')} · **Status:** ${f.slabel||cap1(f.status)}${f.cat?' · **Category:** '+f.cat:''}`);
  if(f.assets.length) L.push(`**Affected assets:** ${f.assets.join(', ')}`);
+ (f.prev||[]).forEach(l=>L.push(`_${l}_`));
  [['Description',f.desc],['Impact',f.impact],['Steps to reproduce',f.steps],['Technical detail',f.tech],['Remediation',f.remed],['How to confirm the fix',f.verify],['References',f.refs_html]]
    .forEach(([h,v])=>{ const md=htmlMd(v); if(md) L.push('',`### ${h}`,'',md); });
  L.push('','---',`_From "${META.title||'Report'}"${META.client?' for '+META.client:''}, ${META.date||''}${MANIFEST?', report '+MANIFEST.report_id:''}._`);

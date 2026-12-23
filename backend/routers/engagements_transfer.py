@@ -1073,6 +1073,19 @@ async def export_engagement(
     for r in reviews:
         _collect_user_ids(r, "reviewer_id")
 
+    # ── finding history: links of this engagement's findings to earlier
+    # findings, and the verifications recorded here, each with the older
+    # finding's snapshot (it may not exist where this is imported) ──────
+    from models.finding_history import FindingLink, FindingVerification
+    hist_links = (await db.execute(select(FindingLink).where(
+        FindingLink.finding_id.in_([f.id for f in findings])))).scalars().all() if findings else []
+    data["finding_links"] = [_row_dict(r, _cols(FindingLink)) for r in hist_links]
+    hist_verifs = (await db.execute(select(FindingVerification).where(
+        FindingVerification.engagement_id == engagement_id))).scalars().all()
+    data["finding_verifications"] = [_row_dict(r, _cols(FindingVerification)) for r in hist_verifs]
+    for r in (*hist_links, *hist_verifs):
+        _collect_user_ids(r, "created_by", "updated_by")
+
     # ── markdown images pasted into this engagement's editors ────────
     # (Library-scope images are shared across the instance, not exported.)
     from models.markdown_image import MarkdownImage
@@ -2215,6 +2228,54 @@ async def import_engagement(
             seen_reviews.add((fid, reviewer))
             db.add(FindingReview(id=str(uuid.uuid4()), finding_id=fid, reviewer_id=reviewer,
                                  **plain(FindingReview, rv)))
+        await db.flush()
+
+        # ── 10c'. Finding history ────────────────────────────────────
+        # The older finding is kept when it is on this server (same id) and
+        # the rules hold for the imported engagement (same client, started
+        # earlier); else the row is snapshot-only: it still prints in
+        # reports from its snapshot, but can't be opened.
+        from models.finding_history import FindingLink, FindingVerification
+        from utils import finding_history as _hist
+        hist_rows = rows("finding_links") + rows("finding_verifications")
+        wanted = {r.get("previous_finding_id") for r in hist_rows if isinstance(r.get("previous_finding_id"), str)}
+        older_ok: set = set()
+        if wanted:
+            eng_now = await db.get(Engagement, eng_new_id)
+            for of, oe in (await db.execute(select(Finding, Engagement).join(Engagement, Engagement.id == Finding.engagement_id)
+                                            .where(Finding.id.in_(list(wanted))))).all():
+                try:
+                    await _hist.check_pair(db, eng_now, oe)
+                except _hist.HistoryRuleError:
+                    continue
+                older_ok.add(of.id)
+        seen_links = set()
+        for r in rows("finding_links"):
+            fid = remap(r.get("finding_id"))
+            prev = r.get("previous_finding_id") if r.get("previous_finding_id") in older_ok else None
+            if fid is None or (prev and (fid, prev) in seen_links):
+                continue
+            seen_links.add((fid, prev))
+            link = FindingLink(id=str(uuid.uuid4()), finding_id=fid, previous_finding_id=prev,
+                               **plain(FindingLink, r, handled={"finding_id", "previous_finding_id"}),
+                               created_by=resolve_user(r.get("created_by")),
+                               updated_by=resolve_user(r.get("updated_by")))
+            if link.relation is None:
+                continue
+            db.add(link)
+        seen_verifs = set()
+        for r in rows("finding_verifications"):
+            prev = r.get("previous_finding_id") if r.get("previous_finding_id") in older_ok else None
+            if prev and prev in seen_verifs:
+                continue
+            seen_verifs.add(prev)
+            ver = FindingVerification(id=str(uuid.uuid4()), engagement_id=eng_new_id, previous_finding_id=prev,
+                                      **plain(FindingVerification, r, handled={"previous_finding_id"}),
+                                      created_by=resolve_user(r.get("created_by")),
+                                      updated_by=resolve_user(r.get("updated_by")))
+            if ver.outcome is None:
+                continue
+            db.add(ver)
         await db.flush()
 
         # ── 10d. Password spray campaigns + results ──────────────────

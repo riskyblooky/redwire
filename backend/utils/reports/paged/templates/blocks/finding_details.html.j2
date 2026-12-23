@@ -22,7 +22,8 @@
 <div class="rw-meta-item rw-meta-wide"><p class="rw-meta-label">{{ f.score_label|upper }}</p><p class="rw-meta-value rw-score">{{ f.score }}</p></div>
 </div>
 </div>
-{% if f.assets is not none %}<div class="rw-field"><p class="rw-field-label">AFFECTED ASSETS</p><p class="rw-field-plain">{{ f.assets }}</p></div>
+{% if f.previously %}<div class="rw-history">{% for line in f.previously %}<p class="rw-history-line">{{ pm(f.mark) }}{{ line }}</p>{% endfor %}</div>
+{% endif %}{% if f.assets is not none %}<div class="rw-field"><p class="rw-field-label">AFFECTED ASSETS</p><p class="rw-field-plain">{{ f.assets }}</p></div>
 {% endif %}
 {% for fld in f.entries %}{% if fld.kind == 'rich' %}<div class="rw-field{{ ' rw-fix' if fld.key == 'mitigations' else '' }}"><p class="rw-field-label">{{ fld.label|upper }}</p><div class="rw-rich">{{ fld.html }}</div></div>
 {% else %}<div class="rw-field"><p class="rw-field-label">{{ fld.label|upper }}</p><p class="rw-field-plain">{{ fld.value }}</p></div>

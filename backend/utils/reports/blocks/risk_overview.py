@@ -23,6 +23,8 @@ template = 'overview'
 
 class Options(CommonOptions):
     show_exposure: bool = Field(True, description='Include the exposure-by-asset chart.')
+    show_repeat: bool = Field(False, description="A repeat findings figure: the earlier engagement's findings "
+                                                 'still open, re-found or partially fixed.')
 
 
 def build(v, b):
@@ -47,7 +49,9 @@ def build(v, b):
         b, template,
         rating=rating['value'], rating_sev=rating['severity'].lower(), rating_note=rating['note'],
         tiles=[{'value': f['value'], 'label': f['label'], 'key': f['key']} for f in figs[1:]
-               if f['key'] != 'testcases' or ctx['counts'].get('shows_testcases')],
+               if f['key'] != 'testcases' or ctx['counts'].get('shows_testcases')]
+        + ([{'value': str((ctx.get('history') or {}).get('repeat', 0)), 'label': 'Repeat findings', 'key': 'repeat'}]
+           if opts.get('show_repeat') else []),
         donut=_svg(_svgmod.severity_donut_svg(ctx['counts']['severity_rows'], total,
                                               tokens=v.tokens, size=104.0)),
         legend=sev_rows, exposure=exposure, above=v.agg_above, below=v.agg_below)

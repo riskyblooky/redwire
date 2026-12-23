@@ -1,5 +1,6 @@
-"""Per-client analytics: remediation, a calendar trend, detection coverage
-and recurring findings (GET /clients/{id}/analytics).
+"""Per-client analytics: remediation, a calendar trend, detection coverage,
+recurring findings and repeat findings from the finding links (GET
+/clients/{id}/analytics).
 
 Aggregates (remediation, monthly trend, detection) cover every engagement of
 the client, under the client visibility rule the other /clients/{id}/*
@@ -315,6 +316,133 @@ def recurring(rows: Iterable, statuses, engagements_by_id: dict) -> tuple[list[d
     return out[:MAX_RECURRING], len(out)
 
 
+#: Link relations that mean "the same issue again" (a chain); Related is
+#: counted but chains nothing.
+_CHAIN_RELATIONS = ("STILL_OPEN", "REFOUND", "PARTIALLY_FIXED")
+
+
+def repeat_chains(links: Iterable, findings: dict, engagements_by_id: dict, visible: set, statuses) -> tuple[list, int]:
+    """Chains of linked findings (docs/finding-history.md): findings joined
+    by still open / re-found / partially fixed links, in engagement order.
+
+    ``links``: (finding_id, previous_finding_id, relation). ``findings``:
+    id → (title, severity, status, engagement_id, report_number).
+    ``visible``: engagement ids whose findings the caller may see named; a
+    chain lists only those and says how many engagements it hides. A chain
+    with nothing visible is left out. Returns (chains, total)."""
+    parent: dict = {}
+
+    def find(x):
+        parent.setdefault(x, x)
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    rel_of: dict = {}
+    for newer, older, rel in links:
+        if rel not in _CHAIN_RELATIONS or newer not in findings or older not in findings:
+            continue
+        parent[find(newer)] = find(older)
+        rel_of.setdefault(newer, rel)
+    groups: dict = {}
+    for fid in list(parent):
+        groups.setdefault(find(fid), []).append(fid)
+
+    def order(fid):
+        e = engagements_by_id[findings[fid][3]]
+        return (e.start_date or e.created_at or datetime.min, e.created_at or datetime.min, e.id, fid)
+
+    out = []
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        members.sort(key=order)
+        shown = [m for m in members if findings[m][3] in visible]
+        if not shown:
+            continue
+        hidden = len({findings[m][3] for m in members} - {findings[m][3] for m in shown})
+        entries = []
+        for m in shown:
+            title, sev, st, eid, num = findings[m]
+            e = engagements_by_id[eid]
+            entries.append({
+                "engagement_id": eid, "name": e.name, "start_date": e.start_date, "finding_id": m,
+                "title": title, "report_number": f"F{num:02d}" if num else None,
+                "severity": _sev(sev), "status": st, "status_label": statuses.label(st),
+                "open": st not in statuses.resolved, "relation": rel_of.get(m),
+            })
+        last = entries[-1]
+        out.append({
+            "key": min(members), "title": last["title"], "severity": last["severity"],
+            "engagement_count": len({findings[m][3] for m in members}), "hidden_engagements": hidden,
+            "still_open": last["open"], "regressed": any(x["relation"] == "REFOUND" for x in entries),
+            "entries": entries,
+        })
+    out.sort(key=lambda r: (not r["still_open"], -r["engagement_count"], _SEV_RANK.get(r["severity"], 99),
+                            (r["title"] or "").lower(), r["key"]))
+    return out[:MAX_RECURRING], len(out)
+
+
+async def repeat_findings(db: AsyncSession, current_user, engagements: list, statuses) -> dict:
+    """Repeat findings from the finding links (as opposed to ``recurring``,
+    which guesses from templates and titles): counts by relation and of
+    the verifications recorded, per engagement, and the chains. Counts
+    cover every engagement of the client; chains name only findings of
+    engagements where the caller holds finding_view and engagement_view."""
+    from auth.rbac import scope_filter
+    from models.finding_history import FindingLink, FindingVerification
+
+    eng_ids = [e.id for e in engagements]
+    by_id = {e.id: e for e in engagements}
+    counts = {"still_open": 0, "refound": 0, "partially_fixed": 0, "related": 0, "fixed": 0, "not_tested": 0}
+    key = {"STILL_OPEN": "still_open", "REFOUND": "refound", "PARTIALLY_FIXED": "partially_fixed",
+           "RELATED": "related", "FIXED": "fixed", "NOT_TESTED": "not_tested"}
+    per: dict = {e.id: {"repeat": 0, "fixed": 0, "not_tested": 0} for e in engagements}
+    if not eng_ids:
+        return {"counts": {**counts, "repeat": 0}, "per_engagement": [], "chains": [], "chains_total": 0}
+
+    links = (await db.execute(
+        select(FindingLink.finding_id, FindingLink.previous_finding_id, FindingLink.relation, Finding.engagement_id)
+        .join(Finding, Finding.id == FindingLink.finding_id)
+        .where(Finding.engagement_id.in_(eng_ids)).limit(20000))).all()
+    for _fid, _prev, rel, eid in links:
+        rel = getattr(rel, "value", rel)
+        counts[key[rel]] += 1
+        if rel in _CHAIN_RELATIONS:
+            per[eid]["repeat"] += 1
+    for outcome, eid, n in (await db.execute(
+            select(FindingVerification.outcome, FindingVerification.engagement_id, func.count())
+            .where(FindingVerification.engagement_id.in_(eng_ids))
+            .group_by(FindingVerification.outcome, FindingVerification.engagement_id))).all():
+        k = key[getattr(outcome, "value", outcome)]
+        counts[k] += n
+        per[eid][k] += n
+
+    ids = {f for f, *_ in links} | {p for _f, p, *_ in links if p}
+    findings = {}
+    if ids:
+        for fid, title, sev, st, eid, num in (await db.execute(
+                select(Finding.id, Finding.title, Finding.severity, Finding.status, Finding.engagement_id,
+                       Finding.report_number)
+                .where(Finding.id.in_(list(ids)), Finding.engagement_id.in_(eng_ids)))).all():
+            findings[fid] = (title, sev, st, eid, num)
+    q = select(Engagement.id).where(Engagement.id.in_(eng_ids))
+    for perm in (Permission.FINDING_VIEW, Permission.ENGAGEMENT_VIEW):
+        clause = scope_filter(current_user, Engagement.id, perm)
+        if clause is not None:
+            q = q.where(clause)
+    visible = set((await db.execute(q)).scalars().all())
+    chains, total = repeat_chains([(f, p, getattr(r, "value", r)) for f, p, r, _e in links if p],
+                                  findings, by_id, visible, statuses)
+    return {
+        "counts": {**counts, "repeat": counts["still_open"] + counts["refound"] + counts["partially_fixed"]},
+        "per_engagement": [{"engagement_id": e.id, "name": e.name, "start_date": e.start_date, **per[e.id]}
+                           for e in engagements if any(per[e.id].values())],
+        "chains": chains, "chains_total": total,
+    }
+
+
 async def client_analytics(db: AsyncSession, current_user, client_ids: set[str], *,
                            start: date, end: date) -> dict:
     """Everything GET /clients/{id}/analytics returns but the echo fields."""
@@ -361,4 +489,5 @@ async def client_analytics(db: AsyncSession, current_user, client_ids: set[str],
         "detection": detection([tuple(r) for r in tc_rows], results, engagements),
         "recurring": groups,
         "recurring_total": total,
+        "repeat": await repeat_findings(db, current_user, list(engagements), statuses),
     }

@@ -134,6 +134,9 @@
 .rw-field-label { break-after: avoid; }
 .rw-field-plain { margin: 0; }
 .rw-doc .rw-field-plain { margin: 0; }
+/* Finding history: "Previously reported as F04 in ..." under the meta row. */
+.rw-history { margin: 0 0 calc(3mm * var(--rw-space)); }
+.rw-doc .rw-history-line { margin: 0 0 0.8mm; font-size: 0.92em; color: var(--rw-ink); font-style: italic; }
 .rw-fix { background: var(--rw-wash); border-left: 1mm solid var(--rw-brand); padding: 3mm 5mm 1mm; border-radius: 0 1mm 1mm 0; }
 
 /* ── evidence ──────────────────────────────────────────────────────── */

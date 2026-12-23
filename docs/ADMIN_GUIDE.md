@@ -950,6 +950,16 @@ the save buttons).
   admins hold it through their role, the default *Engagement Lead* role has
   it, and granting it to (or revoking it from) an engagement role changes
   who can finalise.
+- **Finding history** — what counts as the same client when a finding is
+  linked to one in an earlier engagement (*Seen before*, *Review previous
+  findings*): **the whole client family** (a parent and its sub-clients
+  share one history; the default) or **the same client only**. Changing it
+  keeps existing links. Linking needs `finding_edit` on the newer engagement
+  and `finding_view` on the earlier one, and an earlier engagement in another
+  client of the family also needs access to that client (the Clients rule).
+  Marking the earlier finding fixed from the review needs `finding_edit`
+  (or `finding_edit_any` for someone else's finding) on its engagement.
+  Nobody sees an earlier finding's title or engagement without access to it.
 - **Finding scoring models** — which scoring models are available, the
   default for new findings, and optionally one model locked site-wide
   (engagements can narrow the set unless a model is locked).

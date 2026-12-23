@@ -29,7 +29,7 @@ export function missingFormats(block: Pick<ReportBlockKind, 'formats'>): string[
 const GROUPS: { label: string; kinds: string[] }[] = [
     { label: 'Front matter', kinds: ['cover', 'contents', 'key_facts', 'risk_overview'] },
     { label: 'Text', kinds: ['text', 'severity_definitions'] },
-    { label: 'Findings', kinds: ['findings_summary', 'finding_details', 'retest_results'] },
+    { label: 'Findings', kinds: ['findings_summary', 'finding_details', 'retest_results', 'previous_findings'] },
     { label: 'Attack and detection', kinds: ['attack_narrative', 'fix_priorities', 'detection_results', 'attack_coverage'] },
     { label: 'Engagement records', kinds: ['test_cases', 'cleanup', 'scope_assets', 'team', 'document_control'] },
 ];

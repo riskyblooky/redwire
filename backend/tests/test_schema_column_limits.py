@@ -31,6 +31,8 @@ from database import Base
 
 # Schema class name -> model class name, where the name heuristic can't find it.
 EXPLICIT_MODEL = {
+    # The walk-through's note lands on a verification (or a link: same limit).
+    "ReviewRecord": "FindingVerification",
     "AdminUserCreate": "User",
     # Theme v2 choices and the editor's unsaved values (derive / preview).
     "ThemeV2Fields": "ReportTheme",
@@ -66,6 +68,7 @@ EXPLICIT_MODEL = {
 # Request schemas that don't write a row of their own (or write JSON / key-value
 # rows), so there is no column to compare against.
 NO_MODEL = {
+    "FindingHistorySettingsUpdate": "AuthSetting key/value (scope enum), no column limits",
     "AdminUserBulkAction": "bulk action over user ids, not persisted",
     "TagMerge": "merge target id only, not persisted",
     "TemplateExportRequest": "template export filters, not persisted",

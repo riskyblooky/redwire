@@ -202,6 +202,58 @@ class RecurringFinding(ResponseModel):
     engagements: List[RecurringEngagement]
 
 
+class RepeatChainEntry(ResponseModel):
+    engagement_id: str
+    name: str
+    start_date: Optional[WallClock] = None
+    finding_id: str
+    title: str
+    report_number: Optional[str] = None
+    severity: str
+    status: str
+    status_label: str
+    open: bool
+    # How this finding was linked to the one before it (null: the first).
+    relation: Optional[str] = None
+
+
+class RepeatChain(ResponseModel):
+    key: str
+    title: str  # as written in the latest engagement shown
+    severity: str
+    engagement_count: int
+    hidden_engagements: int  # engagements in the chain the caller can't open
+    still_open: bool
+    regressed: bool  # some link is "re-found"
+    entries: List[RepeatChainEntry]
+
+
+class RepeatCounts(ResponseModel):
+    still_open: int
+    refound: int
+    partially_fixed: int
+    related: int
+    fixed: int
+    not_tested: int
+    repeat: int  # still open + re-found + partially fixed
+
+
+class RepeatPerEngagement(ResponseModel):
+    engagement_id: str
+    name: str
+    start_date: Optional[WallClock] = None
+    repeat: int
+    fixed: int
+    not_tested: int
+
+
+class ClientRepeatFindings(ResponseModel):
+    counts: RepeatCounts
+    per_engagement: List[RepeatPerEngagement]
+    chains: List[RepeatChain]
+    chains_total: int
+
+
 class ClientAnalyticsResponse(ResponseModel):
     client_id: str
     include_descendants: bool
@@ -212,6 +264,7 @@ class ClientAnalyticsResponse(ResponseModel):
     detection: ClientDetection
     recurring: List[RecurringFinding]
     recurring_total: int  # groups before the cap
+    repeat: ClientRepeatFindings  # from the finding links (docs/finding-history.md)
 
 
 class EngagementCompareResponse(BaseModel):
