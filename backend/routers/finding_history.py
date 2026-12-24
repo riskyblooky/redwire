@@ -267,14 +267,14 @@ async def draft_suggestions(
     """The create-finding hint: earlier findings that look like the one
     being written ("This looks like F04 from the Q2 test")."""
     from models.asset import Asset
-    from utils.asset_identity import identifier_key
+    from utils.asset_identity import host_key
     eng = await _engagement(db, engagement_id)
     await require_engagement_perm(current_user, eng.id, Permission.FINDING_CREATE, db, action="create findings")
     if not eng.client_id or not (title.strip() or template_id or asset_ids):
         return FindingSuggestionsResponse(items=[])
     keys = []
     if asset_ids:
-        keys = [identifier_key(i) for i in (await db.execute(
+        keys = [host_key(i) for i in (await db.execute(
             select(Asset.identifier).where(Asset.id.in_(asset_ids), Asset.engagement_id == eng.id))).scalars().all() if i]
     items = await H.suggest(db, current_user, eng, title=title, template_id=template_id, asset_keys=keys,
                             limit=limit)

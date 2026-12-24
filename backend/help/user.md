@@ -99,10 +99,13 @@ icons and colours are the same ones you'll see in the app:
 Each tab loads its data on demand, and the count badges show live totals.
 
 An asset's page has a **Seen Before** card: the other engagements where the same
-host or domain appeared (its identifier matched ignoring case and surrounding
-spaces, as imports match duplicates), with the client, dates, whether it was
-pwned there and its finding count there. Only engagements you can view are
-listed.
+host appeared, with the client, dates, whether it was
+pwned there and its finding count there. It compares hosts, not exact text:
+case, a scheme, a path and a port are ignored, so `10.0.0.5`, `10.0.0.5:443`
+and `https://10.0.0.5/login` are the same host, and a short name matches its
+full name (`web01` and `web01.corp.local`). Full names in different domains
+(`web01.corp.local`, `web01.other.com`) don't match. Only engagements you can
+view are listed.
 
 ## <span class="rw-icon rw-icon-Bug text-red-400"></span> Findings
 

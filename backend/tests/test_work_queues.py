@@ -10,6 +10,8 @@ from __future__ import annotations
 import uuid
 from datetime import timedelta
 
+import pytest
+
 from models.asset import Asset
 from models.associations import FindingAsset
 from models.cleanup_artifact import CleanupArtifact, CleanupArtifactStatus
@@ -18,6 +20,7 @@ from models.finding_review import FindingReview
 from models.finding_template import FindingTemplate
 from models.notification import Notification
 from models.template_status import TemplateStatus
+from utils.asset_identity import host_key
 from utils.timeutil import utcnow
 from tests.factories import _assign, _grant, _make_engagement, _make_engagement_role, _make_finding
 
@@ -192,6 +195,65 @@ async def test_seen_before_matches_normalised_identifier_and_hides_engagements(
     # From the old engagement's copy, the current one shows up the same way.
     r = await client.get(f"/assets/{a_old.id}/seen-before")
     assert set(_rows(r.json())) == {here.id, older.id}
+
+
+@pytest.mark.parametrize("raw,key", [
+    ("10.0.0.5", "10.0.0.5"),
+    (" 10.0.0.5:443 ", "10.0.0.5"),
+    ("https://10.0.0.5:8443/login?x=1", "10.0.0.5"),
+    ("HTTP://admin@Web01.Corp.Local/", "web01.corp.local"),
+    ("web01.corp.local.", "web01.corp.local"),
+    ("web01.corp.local:22", "web01.corp.local"),
+    ("[fe80::1]:443", "fe80::1"),
+    ("fe80::1", "fe80::1"),            # IPv6: colons are not a port
+    ("host:abc", "host:abc"),          # not a numeric port: kept
+])
+def test_host_key(raw, key):
+    assert host_key(raw) == key
+
+
+async def test_seen_before_matches_the_host_across_ports_urls_and_short_names(
+        client, db_session, make_user, authenticate_as):
+    """An IP matches with or without a port or URL; a short hostname matches
+    its FQDN both ways; FQDNs of different domains, and IPs that only share
+    a prefix, don't. The SQL and Python rules agree (each asset seen from
+    the others)."""
+    here = await _make_engagement(db_session, name="H-now")
+    engs = {n: await _make_engagement(db_session, name=f"H-{n}") for n in
+            ("ipport", "url", "ip", "fqdn", "short", "otherdomain", "otherip", "prefix")}
+    a_ip = _asset(here, "10.0.0.5")
+    a_web = _asset(here, "web01.corp.local")
+    rows = {
+        "ipport": _asset(engs["ipport"], "10.0.0.5:443"),
+        "url": _asset(engs["url"], "https://10.0.0.5/login"),
+        "ip": _asset(engs["ip"], "10.0.0.5"),
+        "fqdn": _asset(engs["fqdn"], "WEB01.corp.local"),
+        "short": _asset(engs["short"], "web01"),
+        "otherdomain": _asset(engs["otherdomain"], "web01.other.com"),
+        "otherip": _asset(engs["otherip"], "10.0.0.50"),
+        "prefix": _asset(engs["prefix"], "10.0.0.5.example.com"),
+    }
+    db_session.add_all([a_ip, a_web, *rows.values()])
+    await db_session.flush()
+    user = await make_user()
+    role = await _make_engagement_role(db_session, ["engagement_view", "asset_view"])
+    for e in (here, *engs.values()):
+        await _assign(db_session, user, e, role)
+    authenticate_as(user)
+
+    async def seen(asset):
+        r = await client.get(f"/assets/{asset.id}/seen-before")
+        assert r.status_code == 200, r.text
+        return set(_rows(r.json()))
+
+    assert await seen(a_ip) == {engs["ipport"].id, engs["url"].id, engs["ip"].id}
+    assert (await client.get(f"/assets/{a_ip.id}/seen-before")).json()["match_key"] == "10.0.0.5"
+    # A short name matches the FQDN; another domain's web01 doesn't.
+    assert await seen(a_web) == {engs["fqdn"].id, engs["short"].id}
+    # From the short name: every web01.* FQDN (the domain is unknown).
+    assert await seen(rows["short"]) == {here.id, engs["fqdn"].id, engs["otherdomain"].id}
+    # From a port / URL form, the plain IP and the other forms.
+    assert await seen(rows["ipport"]) == {here.id, engs["url"].id, engs["ip"].id}
 
 
 async def test_seen_before_needs_view_on_the_asset(client, db_session, make_user, authenticate_as):

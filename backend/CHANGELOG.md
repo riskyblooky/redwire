@@ -22,6 +22,9 @@ it out of What's New and the `/changelog` page, so it lives only here.
 - **Admin › Policies › Finding history** chooses what counts as the same client: **the whole client family** (a parent client and its sub-clients, the default) or **the same client only**.
 - Engagement export and import carry the links and review decisions. On a server that has the earlier findings, they link to them again; elsewhere they keep what the report prints (reference, engagement, date, title, severity and marking), so the imported reports read the same.
 
+### Changed
+- **An asset's Seen Before card matches the host, not the exact text.** `10.0.0.5`, `10.0.0.5:443` and `https://10.0.0.5/login` now count as the same host, and a short name matches its full name (`web01` and `web01.corp.local`); full names in different domains still don't match. Finding suggestions use the same matching for shared assets.
+
 ### Upgrade notes
 - Nothing to do: finding history starts empty, and the setting defaults to the whole client family. Your own Word templates print the *Previously reported* lines only once you add the starter's `f.previously` loop (or download the starter again); the Previous findings block prints through the starter's `BLOCK` branch like the other blocks.
 

@@ -142,9 +142,9 @@ async def remediation_queue(db: AsyncSession, user) -> list[dict]:
 # ── Seen before ─────────────────────────────────────────────────────────
 
 async def seen_before(db: AsyncSession, user, asset) -> tuple[str, list[dict], int]:
-    """The other engagements with an asset of the same identifier, matched on
-    ``utils.asset_identity.identifier_key`` (trimmed, lowercased: the import
-    duplicate check and the per-engagement unique index use the same form).
+    """The other engagements with an asset naming the same host
+    (``utils.asset_identity.host_key`` / ``same_host``: scheme, path and port
+    ignored; a short hostname matches its FQDN).
     Only engagements where the caller holds engagement_view and asset_view;
     the finding count additionally needs finding_view there (else None).
     Returns the key, the newest SEEN_BEFORE_MAX rows and how many match in
@@ -153,9 +153,9 @@ async def seen_before(db: AsyncSession, user, asset) -> tuple[str, list[dict], i
     from models.associations import FindingAsset
     from models.engagement import Engagement
     from models.finding import Finding
-    from utils.asset_identity import identifier_key
+    from utils.asset_identity import host_key, same_host
 
-    key = identifier_key(asset.identifier)
+    key = host_key(asset.identifier)
     if not key:
         return key, [], 0
     q = (
@@ -164,8 +164,8 @@ async def seen_before(db: AsyncSession, user, asset) -> tuple[str, list[dict], i
                Engagement.client_name, Engagement.status, Engagement.start_date, Engagement.end_date,
                func.count().over().label("total"))
         .join(Engagement, Engagement.id == Asset.engagement_id)
-        # The same expression as uq_assets_engagement_identifier_ci.
-        .where(func.lower(func.btrim(Asset.identifier)) == key,
+        # The same host: IP with or without a port, short name or FQDN.
+        .where(same_host(Asset.identifier, key),
                Asset.engagement_id != asset.engagement_id)
     )
     q = _scoped(q, user, Asset.engagement_id, Permission.ENGAGEMENT_VIEW, Permission.ASSET_VIEW)

@@ -287,6 +287,7 @@ async def suggest(db: AsyncSession, user, engagement: Engagement, *, title: Opti
     findings by title, plus the template and asset matches (indexed)."""
     from models.asset import Asset
     from models.associations import FindingAsset
+    from utils.asset_identity import host_key_sql
     from utils import status_roles
 
     limit = max(1, min(int(limit or 10), MAX_SUGGESTIONS))
@@ -318,7 +319,7 @@ async def suggest(db: AsyncSession, user, engagement: Engagement, *, title: Opti
         q = (select(FindingAsset.finding_id, func.count(func.distinct(Asset.id)))
              .join(Asset, Asset.id == FindingAsset.asset_id)
              .join(Finding, Finding.id == FindingAsset.finding_id)
-             .where(Asset.engagement_id.in_(eng_ids), func.lower(func.btrim(Asset.identifier)).in_(keys))
+             .where(Asset.engagement_id.in_(eng_ids), host_key_sql(Asset.identifier).in_(keys))
              .group_by(FindingAsset.finding_id).limit(500))
         shared = dict((await db.execute(q)).all())
         missing = [fid for fid in shared if fid not in rows]
@@ -398,7 +399,7 @@ async def search(db: AsyncSession, user, engagement: Engagement, q: str, *, excl
 async def asset_keys_of(db: AsyncSession, finding_id: str) -> list[str]:
     from models.asset import Asset
     from models.associations import FindingAsset
-    from utils.asset_identity import identifier_key
+    from utils.asset_identity import host_key
     rows = (await db.execute(select(Asset.identifier).join(FindingAsset, FindingAsset.asset_id == Asset.id)
                              .where(FindingAsset.finding_id == finding_id).limit(100))).scalars().all()
-    return [identifier_key(r) for r in rows if r]
+    return [host_key(r) for r in rows if r]
