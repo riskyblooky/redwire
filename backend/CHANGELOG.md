@@ -12,7 +12,7 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
-## [Unreleased]
+## [2.10.0] — 2026-12-23
 
 ### Added
 - **Finding history across a client's engagements.** A finding can now be linked to the same finding in one of the client's earlier engagements, as **Still open**, **Re-found** (fixed and back again), **Partially fixed** or **Related**. A new **Seen before** panel on the finding page lists its links and suggests likely matches from the client's earlier engagements (made from the same template, a similar title, or on the same assets), each linked with one click; **Find another** searches them by title or number (F04). While you write a new finding, a hint lists earlier findings of the client that look like it. Only an engagement that started before this one, for the same client, can be linked, and an earlier finding in an engagement you can't open is shown only as such, never by name.
