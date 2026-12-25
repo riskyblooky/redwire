@@ -3,271 +3,138 @@
 </p>
 
 <p align="center">
-  A self-hosted platform for red team operations management: engagements, findings, assets, evidence, credential vault, cleanup artifacts, runbooks, and professional reporting.
+  <b>Run your offensive security work in one place, on a server you control.</b><br>
+  Engagements, findings, evidence, a credential vault, cleanup tracking and the report your client gets at the end.
 </p>
 
 <p align="center">
-  <a href="https://www.typescriptlang.org/"><img src="https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript"></a>
-  <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js"></a>
-  <a href="https://fastapi.tiangolo.com/"><img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI"></a>
-  <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"></a>
-  <a href="https://www.docker.com/"><img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker"></a>
+  <img src="https://img.shields.io/badge/version-2.10.0-b91c1c?style=flat-square" alt="Version 2.10.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square" alt="Apache 2.0"></a>
+  <img src="https://img.shields.io/badge/self--hosted-Docker%20Compose-2496ED?style=flat-square&logo=docker&logoColor=white" alt="Self-hosted with Docker Compose">
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=next.js&logoColor=white" alt="Next.js">
+  <img src="https://img.shields.io/badge/PostgreSQL-316192?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <a href="https://github.com/sponsors/riskyblooky"><img src="https://img.shields.io/badge/sponsor-30363D?style=flat-square&logo=githubsponsors&logoColor=EA4AAA" alt="Sponsor on GitHub"></a>
 </p>
 
 # RedWire
 
-## Overview
+## Why it's free
 
-RedWire centralizes the operational side of an engagement: who is doing what, what was found, what evidence supports it, what credentials were captured, what was left behind, and what the client receives at the end. It is designed to be run on infrastructure you control.
+I like to tell people it's free because otherwise you wouldn't use it. The longer answer: it's my way of giving back to the community.
 
-## Features
+- **No paid tier.** Apache 2.0, self-hosted, your data stays on your server.
+- **Why it exists.** A small team shouldn't have to choose between an expensive reporting platform and a shared spreadsheet.
+- **How it's built.** One developer, with heavy help from Anthropic's Claude. The scoping, design decisions and review are mine. Model usage and the demo site are paid out of pocket.
 
-- **Authentication and access control** — JWT auth with refresh, optional TOTP, LDAP and SAML SSO, and role-based permissions scoped per engagement.
-- **Engagement management** — Engagement lifecycle from proposal through active, complete, and archived states, with per-engagement team assignment and permissions.
-- **Findings** — CVSS-scored vulnerability tracking with templates, references, MITRE ATT&CK mapping, evidence attachments, and rich-text editing.
-- **Test cases** — Reusable methodology library with ATT&CK mapping, parity with findings for templates and references.
-- **Assets** — In-scope asset inventory per engagement with import/export.
-- **Evidence** — Encrypted file uploads backed by S3-compatible storage (SeaweedFS).
-- **Credential vault** — Per-engagement vault with at-rest encryption for captured credentials and secrets.
-- **Cleanup artifacts** — Track everything dropped on target systems so it can be removed before reporting.
-- **Runbooks** — Operator-facing checklists and procedures with tree-structured items and templates.
-- **Reporting** — PDF, HTML, Markdown and Word (from uploaded `.docx` templates) reports, plus JSON exports, with customisable layouts, themes, inline images, tables, and rich-text content.
-- **Collaboration** — Real-time presence, version history, soft-locks while another user is editing, and a full audit log for create/update/delete operations.
-- **Automations** — Trigger actions on finding and test case state changes with tag-based conditions.
-- **MCP server** — Exposes RedWire as MCP tools for the in-app chatbot, and for external LLM clients (Claude Desktop) where an admin routes it — not exposed by default in production (see the Admin Guide, *External MCP clients*).
-- **Plugin system** — Drop-in backend plugins with manifest, event bus, and settings.
+**Who it's for:** red teams, pentest teams, and solo bug bounty hunters who just want to stay organised.
 
-## Technology stack
+**Opinionated, but configurable.** A friend called RedWire an opinionated platform. True. The defaults come from experience with other tools, paid ones included, and from knowing what got in the way. Where teams really do differ, you change it: finding statuses, scoring models, asset and engagement types, custom fields, roles and permissions, report layouts and themes, classification markings, automations, plugins.
 
-**Frontend**
-- Next.js 15 (App Router), React 19, TypeScript
-- Tailwind CSS v4, shadcn/ui (dark theme)
-- TanStack Query, Zustand
-- TipTap editor with Y.js for collaborative editing
+## Features at a glance
 
-**Backend**
-- Python FastAPI (async), SQLAlchemy 2.x, Alembic
-- PostgreSQL 15, Redis, SeaweedFS (S3-compatible)
-- WeasyPrint for PDF reports, docxtpl / python-docx for Word reports
+| Area | What you get |
+|---|---|
+| **Engagements** | Clients and sub-clients, team assignment, planning timeline and calendar, classification banners, engagement export / import |
+| **Findings** | Scoring with CVSS 3.1, DREAD, OWASP Risk Rating and more built in, CVSS 4.0 and your own models as plugins; configurable statuses, templates with variables, version history and restore |
+| **Review** | Peer review of findings with comments anchored to the text; findings linked across a client's earlier engagements (still open, re-found, partially fixed) |
+| **Test cases and runbooks** | Test case tree linked to findings, reusable templates, runbooks you apply to an engagement, detection results for purple teaming |
+| **ATT&CK and attack paths** | MITRE ATT&CK mapping and coverage, cause-and-effect chains between findings, test cases and vault items, attack graph and timeline |
+| **Assets and imports** | Nmap, Nessus, Burp, Nuclei, httpx and NetExec imports with a preview and undo; "Seen Before" across engagements; configurable asset types |
+| **Evidence** | Drag, drop or paste screenshots; captions, include-in-report flag, EXIF inspect and strip |
+| **Vault and cleanup** | Captured credentials, keys and tokens encrypted at rest; everything you dropped on a target tracked until it is cleaned |
+| **Reporting** | Block-based report builder with real-data previews, themes and layout templates. PDF, Word (from your own `.docx` template), interactive HTML, Markdown, plus a findings spreadsheet and JSON export |
+| **Report control** | Classification and portion marking profiles, pre-flight check, Draft / Final versions, optional required review, a separate finalize permission, permanent finding numbers, SHA-256 of every issued file, retest results |
+| **Collaboration** | Live co-editing with named cursors, discussion threads, @mentions, in-app and email notifications, activity feed with diffs |
+| **Finding things** | Global search, Ctrl-K command palette, filters and saved views, pins, dashboards with widgets, stats and client analytics |
+| **Access control** | Roles, groups with granular permissions, and per-engagement roles. TOTP 2FA, LDAP and SAML SSO, API tokens, sign-in history, an admin Security Center |
+| **Automations** | Rules on finding and test case changes or on a schedule, with a dry run and run history |
+| **Intel and infrastructure** | Threat intel queue with RSS feeds; servers and domains with usage history and expiry alerts |
+| **AI and integrations** | Optional in-app AI assistant (any OpenAI-compatible endpoint, runs under your permissions), MCP server for LLM clients, REST API, plugin system |
+| **Operations** | One-command deploy, upgrades with rollback, scheduled backups, offline (air-gapped) install, in-app help and changelog |
 
-**Infrastructure**
-- Docker and Docker Compose
-- Nginx reverse proxy with Certbot for Let's Encrypt
+## Screenshots
+
+<p align="center">
+  <img src="docs/images/screenshots/dashboard.webp" alt="Dashboard: your active engagements, open findings, pending tests and cleanup, and recent activity" width="900">
+</p>
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/screenshots/engagement-overview.webp" alt="Engagement overview: critical findings, test progress, time remaining, scope and objectives"></td>
+    <td width="50%"><img src="docs/images/screenshots/findings.webp" alt="Findings list with severity, configurable status, discussions and linked items"></td>
+  </tr>
+  <tr>
+    <td align="center"><sub>Engagement overview</sub></td>
+    <td align="center"><sub>Findings</sub></td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/images/screenshots/report-builder.webp" alt="Report builder: the block list, a text block using report variables, and a live preview of the PDF page with the real numbers filled in" width="900"><br>
+  <sub>Report builder: variables fill in from the engagement, with a live preview of the PDF</sub>
+</p>
 
 ## Quick start
 
-### Prerequisites
-
-- Docker and Docker Compose
-- Git, Python 3, OpenSSL (present on any modern Linux)
-- 2 GB free RAM minimum (4 GB recommended for production)
-
-### Installation
+You need a Linux host with Docker and Docker Compose, plus Git, Python 3 and OpenSSL. 2 GB of free RAM is the minimum; 4 GB is recommended.
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/riskyblooky/redwire.git
 cd redwire
 ./scripts/deploy_server.sh
 ```
 
-The deploy script is the supported install path. It:
+The script asks for a domain name and the admin account (leave the password blank for a random one), generates every secret, writes `.env`, builds and starts the stack, and runs the database migrations. At the end it offers a Let's Encrypt certificate. Skip that for internal installs: a self-signed certificate is already in place.
 
-- Prompts for the deploy domain, admin username, admin email, and admin password (blank → random)
-- Generates strong random values for every secret in `.env`:
-  - `POSTGRES_PASSWORD`, `REDIS_PASSWORD`, `S3_SECRET_KEY`, `JWT_SECRET` — each 32 random bytes as hex
-  - `VAULT_ENCRYPTION_KEY`, `TOTP_ENCRYPTION_KEY` — proper Fernet keys (32 URL-safe base64 bytes; hex will NOT work)
-- Writes `.env` and `credentials_DO_NOT_SHARE.txt` at mode `0600`
-- Builds and starts all services via `docker-compose.yml`
-- Runs Alembic migrations
-- Optionally bootstraps a Let's Encrypt certificate via Certbot (skip for on-prem / internal deployments — a self-signed cert is installed and works fine)
+Then:
 
-When the script exits, the platform is reachable at `https://<your-domain>` and the admin credentials are in `credentials_DO_NOT_SHARE.txt`. **Back up `VAULT_ENCRYPTION_KEY` separately from the database — losing it means losing access to all vault data.**
+1. Open `https://<your-domain>` and sign in with the admin account from `credentials_DO_NOT_SHARE.txt`.
+2. Move that file somewhere safe and delete it from the server.
+3. **Back up `VAULT_ENCRYPTION_KEY` and `TOTP_ENCRYPTION_KEY` from `.env`, away from the database backups.** If they are lost, vault data and 2FA secrets cannot be recovered.
 
-**Offline installs:** On a connected machine run `pwsh scripts/export_system.ps1 -IncludeImages` to produce `redwire_migration_package.zip` plus `redwire_images.tar`, ship both to the target, and run `./deploy_server.sh --offline`.
+Only ports 80 and 443 are published. The database, cache, object store and MCP server stay inside the Docker network.
 
-### Manual configuration (advanced)
+| Later | Command |
+|---|---|
+| Upgrade | `git pull && ./scripts/deploy_server.sh` |
+| Roll back the last upgrade | `./scripts/deploy_server.sh --rollback` |
+| Air-gapped install | `./deploy_server.sh --offline` (see the admin guide) |
 
-If you need to configure `.env` by hand instead of letting the script do it, `cp .env.example .env` and generate secrets as follows:
+Backups, restores, TLS options, running behind another proxy, LDAP / SAML / SMTP and troubleshooting are in the [admin guide](docs/ADMIN_GUIDE.md). Every setting is documented in [`.env.example`](.env.example).
 
-```bash
-# hex-32 secrets: POSTGRES_PASSWORD, REDIS_PASSWORD, S3_SECRET_KEY, JWT_SECRET
-openssl rand -hex 32
+**Hacking on it?** `cp .env.example .env`, set the secrets, then `docker compose -f docker-compose.dev.yml up -d` gives you hot reload on `http://localhost:3000`. Plain `docker compose` targets the production file. See [ONBOARDING.md](ONBOARDING.md).
 
-# Fernet keys: VAULT_ENCRYPTION_KEY, TOTP_ENCRYPTION_KEY
-python3 -c "import os,base64; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
-```
+## Try the demo
 
-The Fernet keys are not interchangeable with the hex secrets — the vault and TOTP subsystems will fail closed on startup if either key is missing or malformed. Set `POSTGRES_USER`, `POSTGRES_DB`, `NEXT_PUBLIC_API_URL`, `CORS_ORIGINS`, `DOMAIN_NAME`, and `ADMIN_EMAIL` / `ADMIN_PASSWORD` / `ADMIN_USERNAME` to match your environment, then `docker compose up -d`.
+There is a live demo site. To get access, or to have me walk you through it, [start a demo request](https://github.com/riskyblooky/redwire/discussions/new?category=demo-requests) and say a little about your team and what you'd like to see. I'll get back to you there.
 
-## Production deployment
+## Documentation
 
-The Quick Start above is the production install path — `deploy_server.sh` and `docker-compose.yml` are what runs on real deployments. The Compose file:
-
-- Builds the frontend with `NODE_OPTIONS="--max-old-space-size=2048"` (suitable for a 4 GB VPS)
-- Does not expose internal service ports (postgres, redis, seaweedfs, mcp) on the host
-- Runs Nginx as the public-facing reverse proxy
-
-For an existing install, re-running `./scripts/deploy_server.sh` after `git pull` will apply migrations and rebuild in place.
-
-For everything else — environment variable reference, backups, upgrades,
-credential rotation, running behind another reverse proxy, optional
-integrations (LDAP/SAML/SMTP), and common troubleshooting — see
-[`docs/ADMIN_GUIDE.md`](docs/ADMIN_GUIDE.md). Every env var is also
-documented inline in [`.env.example`](.env.example).
-
-## Role-based access control
-
-| Role | Capabilities |
-|------|--------------|
-| Admin | Full system access including user management |
-| Team Lead | Create and manage engagements, manage assigned team and findings, generate reports |
-| Operator | Create and edit own findings, upload evidence, view assigned engagements |
-| Read-Only | View findings and reports without modification |
-
-Permissions are also scoped at the engagement level — a user can have different roles on different engagements.
-
-## Development
-
-### Running locally without Docker
-
-**Backend**
-```bash
-cd backend
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-uvicorn main:app --reload
-```
-
-**Frontend**
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-### Database migrations
-
-Against the dev stack (plain `docker compose` targets the production file, see below):
-
-```bash
-# Create a new migration after model changes
-docker compose -f docker-compose.dev.yml run --rm backend alembic revision --autogenerate -m "description"
-
-# Apply migrations
-docker compose -f docker-compose.dev.yml run --rm backend alembic upgrade head
-
-# Rollback one revision
-docker compose -f docker-compose.dev.yml run --rm backend alembic downgrade -1
-```
-
-Migration files follow the convention `YYYY-MM-DD_<revid>_<desc>.py`.
-
-### Common Docker commands
-
-The default `docker-compose.yml` is the **production** Compose file — `docker compose` with no `-f` flag targets prod. Dev-with-hot-reload lives in `docker-compose.dev.yml`; add `-f docker-compose.dev.yml` when you want that.
-
-```bash
-# Start all services (prod)
-docker compose up -d
-
-# Follow logs
-docker compose logs -f
-
-# Stop all services
-docker compose down
-
-# Rebuild containers
-docker compose up -d --build
-
-# Remove all data (destroys databases and volumes)
-docker compose down -v
-
-# Dev mode with hot-reload + host-published service ports
-docker compose -f docker-compose.dev.yml up -d
-```
-
-## Project structure
-
-```
-redwire/
-├── backend/                FastAPI application
-│   ├── alembic/versions/   Database migrations
-│   ├── auth/               JWT, password, TOTP, LDAP, SAML, RBAC
-│   ├── models/             SQLAlchemy models
-│   ├── schemas/            Pydantic request/response schemas
-│   ├── routers/            FastAPI routers
-│   ├── utils/              Storage, vault, reports, collaboration
-│   └── plugins/            Drop-in backend plugins
-├── frontend/               Next.js application
-│   └── src/
-│       ├── app/            App Router pages
-│       ├── components/     React components (shadcn/ui under components/ui)
-│       ├── lib/            API client, hooks, types
-│       └── stores/         Zustand stores
-├── mcp-server/             MCP server (Starlette + SSE)
-├── nginx/                  Nginx config and Certbot volumes
-├── scripts/                Deploy and operational scripts
-├── docker-compose.yml      Production orchestration (default)
-├── docker-compose.dev.yml  Development orchestration (hot-reload, host ports)
-└── .env.example            Environment template
-```
+- **User guide:** in the app under Help, or [`backend/help/user.md`](backend/help/user.md)
+- **Admin guide:** [`docs/ADMIN_GUIDE.md`](docs/ADMIN_GUIDE.md) for install, backups, upgrades, key rotation and integrations
+- **Plugins:** [`backend/help/plugins.md`](backend/help/plugins.md)
+- **API:** Swagger UI at `/docs` and ReDoc at `/redoc` on the backend (`http://localhost:8000/docs` in the dev stack)
+- **MCP:** used by the in-app assistant; not exposed to outside clients by default. See *External MCP clients* in the admin guide
+- **Codebase map:** [ONBOARDING.md](ONBOARDING.md)
+- **Release notes:** [`backend/CHANGELOG.md`](backend/CHANGELOG.md)
 
 ## Security
 
-### Production checklist
+RedWire holds sensitive data. Keep it on a network you trust, restrict the host firewall to 80 and 443, turn on 2FA, and keep it up to date. Uploads are type- and size-checked, but they are not virus-scanned.
 
-- Change the default admin password.
-- Generate strong values for `JWT_SECRET` and `VAULT_ENCRYPTION_KEY` (32+ characters).
-- Back up `VAULT_ENCRYPTION_KEY` separately from the database.
-- Enable HTTPS via the included Nginx + Certbot setup.
-- Restrict the host firewall to ports 80 and 443.
-- Schedule regular backups of PostgreSQL and the object store (`backup.sh` does both).
-- Keep dependencies up to date.
-- Review user permissions periodically.
+Found a vulnerability? Please follow [SECURITY.md](SECURITY.md) for the coordinated disclosure process.
 
-### File uploads
+## Support the project
 
-- File type and size validation are enforced (defaults: evidence 100 MB, intel attachments 50 MB, vault files 25 MB; see the upload limits in `.env.example`).
-- Uploads are stored in the object store (SeaweedFS), not on the application filesystem.
-- Run an external antivirus scanner against the stored files for production use.
+RedWire is free and stays free, whether or not anyone donates. If it saves you time and you'd like to say thanks:
 
-### Reporting vulnerabilities
-
-See [SECURITY.md](SECURITY.md) for the coordinated disclosure process.
-
-## API documentation
-
-Interactive API documentation is available at:
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-
-All endpoints except authentication routes require a JWT bearer token:
-```bash
-curl -H "Authorization: Bearer <token>" http://localhost:8000/engagements
-```
-
-## About this project
-
-RedWire is a personal project, primarily vibe-coded with Anthropic's Claude Opus 4.6 and 4.7. The AI assistants did most of the keyboard work; the scoping, design decisions, and review are mine. Model usage and infrastructure are paid for out of pocket.
-
-It is released free because small internal red teams — the kind that have a hardware budget but not budget for a four- or five-figure commercial reporting platform — should not have to choose between an expensive vendor and a shared spreadsheet.
-
-### Donations
-
-If RedWire is useful to you and you would like to help offset ongoing API and hosting costs, open a GitHub issue or discussion to get in touch — a proper donation channel will be set up later. There is no obligation, and the project will remain free regardless.
+<a href="https://github.com/sponsors/riskyblooky"><img src="https://img.shields.io/badge/Sponsor%20on%20GitHub-30363D?style=for-the-badge&logo=githubsponsors&logoColor=EA4AAA" alt="Sponsor on GitHub"></a>
 
 ## Contributing
 
-Contributions are welcome.
-
-1. Fork the repository.
-2. Create a feature branch (`git checkout -b feature/short-description`).
-3. Commit changes following Conventional Commits (`feat:`, `fix:`, `security:`, `chore:`).
-4. Open a pull request describing the change and any migration impact.
+Contributions are welcome. Fork, branch, and open a pull request that describes the change and any migration impact. Commits follow Conventional Commits (`feat:`, `fix:`, `security:`, `chore:`). Bug reports and feature ideas are just as useful: open an issue.
 
 ## License
 
-RedWire is licensed under the [Apache License, Version 2.0](LICENSE). See
-[LICENSE](LICENSE) for the full license text and [NOTICE](NOTICE) for
-attribution notices.
+[Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md) for attribution.
