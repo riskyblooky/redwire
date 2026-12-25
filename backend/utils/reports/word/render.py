@@ -1,4 +1,4 @@
-"""Render a Word template (docxtpl) safely.
+"""Render a Word template (docform) safely.
 
 Two layers keep a template — or the data poured into it — from doing harm:
 
@@ -112,7 +112,7 @@ class BlockBody:
 
 
 def _materialize(value, tpl, converter, images: dict, box: tuple[int, int]):
-    from docxtpl import InlineImage
+    from docform import InlineImage
     from utils.reports.word.markdown_docx import image_size
     from utils.reports.word.variables import BLOCK, IMAGE, RICH
 
@@ -148,7 +148,7 @@ def _make_env(tpl, box):
     from jinja2.runtime import LoopContext, Macro
     from jinja2.sandbox import ImmutableSandboxedEnvironment
     from jinja2.utils import Namespace
-    from docxtpl import InlineImage
+    from docform import InlineImage
     from docx.shared import Emu
 
     def bounded_range(*args):
@@ -320,7 +320,7 @@ def _add_draft_banner(document) -> None:
 def render_docx(template_bytes: bytes, context: dict, images: dict, draft: bool = False) -> bytes:
     """Render in *this* process (the child calls it). Raises DocxRenderError.
     ``draft`` adds a draft banner to the rendered document."""
-    from docxtpl import DocxTemplate
+    from docform import DocxTemplate
     from jinja2 import TemplateError, TemplateSyntaxError
     from utils.reports.word.markdown_docx import MarkdownConverter, page_box
 
