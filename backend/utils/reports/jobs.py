@@ -17,8 +17,8 @@ Where things live
   ``ACTIVE_TTL_S`` (refreshed by the heartbeat); once finished after
   ``RESULT_TTL_S`` (``REPORT_JOB_RESULT_TTL_S``, default one hour). Nothing
   is in the database: a job is a hand-off, not a record. (Saving a file to
-  the engagement does make a record, through the same path as
-  /reports/save-to-engagement.)
+  the engagement does make a record: ``store_generated_report``, while the
+  job runs or later from the finished file.)
 - **The order**: ``report:jobs:queue``, a sorted set of the queued and
   running jobs by the time they were queued. The job at the head runs; the
   rest wait. Queue position is the rank.
@@ -37,9 +37,11 @@ Where things live
   finishes: it runs in a child process of another worker, maybe).
 
 The PDF password is never written to Redis or the object store: the job's
-settings stay in the memory of the worker that runs it (the worker that
+request stays in the memory of the worker that runs it (the worker that
 took the request), which is also why the job is not handed to another
-worker.
+worker. Each built file keeps a ``record`` in the job (its settings without
+the password, layout, theme, finding numbers: what saving it to the
+engagement records); the API never returns it.
 
 Concurrency: the job holds the cluster-wide render slot
 (``render_slot.py``) around each file it builds, whatever the format; the
@@ -166,6 +168,28 @@ async def load(r, job_id: str) -> Optional[dict]:
 async def _save(r, job: dict) -> None:
     ttl = ACTIVE_TTL_S if job['state'] in ACTIVE_STATES else RESULT_TTL_S
     await r.set(_key(job['id']), json.dumps(job), ex=ttl)
+
+
+async def claim_save(r, job_id: str, n: int) -> bool:
+    """One save of a file at a time (a double click must not save it twice)."""
+    return bool(await r.set(f'{_key(job_id)}:save:{n}', b'1', nx=True, ex=120))
+
+
+async def release_save(r, job_id: str, n: int) -> None:
+    await r.delete(f'{_key(job_id)}:save:{n}')
+
+
+async def mark_saved(r, job_id: str, n: int, report_id: str, evidence_id: str) -> None:
+    """Record on a finished job that a file was saved. Keeps the job's expiry,
+    and never brings back one deleted meanwhile."""
+    job = await load(r, job_id)
+    if job is None:
+        return
+    for f in job.get('files') or []:
+        if f.get('n') == n:
+            f.update(saved_report_id=report_id, saved_evidence_id=evidence_id, save_error=None)
+    await r.set(_key(job_id), json.dumps(job), xx=True, keepttl=True)
+    await _announce(job)
 
 
 async def _announce(job: dict) -> None:
@@ -453,7 +477,7 @@ def _unique_name(name: str, layout_name: str, taken: set) -> str:
 
 
 def _settings_json(config) -> str:
-    """The request as saved with a report (``store_generated_report``): the
+    """The request as saved with a report (``generated_report_fields``): the
     password replaced by ``password_protected``."""
     stored = config.model_dump(mode='json', exclude={'pdf_password', 'pdf_engine'})
     if config.pdf_password is not None:
@@ -548,7 +572,8 @@ async def _build(r, job_id: str, user_id: str, plan: Plan, workdir: str) -> list
     from sqlalchemy.orm import selectinload
     from models.engagement import Engagement
     from models.user import User
-    from routers.reports import _do_generate_report, store_generated_report
+    from routers.reports import _do_generate_report, generated_report_fields, store_generated_report
+    from utils.reports.report_signing import sha256_hex
     from utils.storage import storage_service
     from utils.uploads import MAX_EVIDENCE_BYTES
     from utils.storage_tx import settle
@@ -579,6 +604,11 @@ async def _build(r, job_id: str, user_id: str, plan: Plan, workdir: str) -> list
                     return await _do_generate_report(cfg, db, user)
                 try:
                     resp = await _in_slot(r, job_id, _gen, progress)
+                    # What saving it records, worked out now: findings, layout
+                    # or theme may change before someone saves the file.
+                    record = await generated_report_fields(
+                        db, await db.get(Engagement, plan.engagement_id), _settings_json(item.config),
+                        _filename_from(resp))
                 except _Cancelled:
                     raise
                 except HTTPException as exc:
@@ -607,7 +637,7 @@ async def _build(r, job_id: str, user_id: str, plan: Plan, workdir: str) -> list
                 entry = {
                     'n': n, 'kind': 'report', 'filename': name, 'size': len(body),
                     'media_type': resp.media_type or 'application/octet-stream',
-                    'sha256': resp.headers.get('x-report-sha256'), 'storage_key': key,
+                    'sha256': sha256_hex(body), 'storage_key': key, 'record': record,
                     'label': item.label, 'report_format': item.config.report_format.value, 'item': i,
                     'warning': resp.headers.get('x-report-warning'),
                     'marking_warnings': int(marking) if marking and marking.isdigit() else 0,
@@ -616,7 +646,7 @@ async def _build(r, job_id: str, user_id: str, plan: Plan, workdir: str) -> list
                 }
                 if plan.save:
                     await update(r, job_id, progress=f'Saving {name} to the engagement')
-                    entry.update(await _save_one(db, plan.engagement_id, body, name, item, pin_left, user,
+                    entry.update(await _save_one(db, plan.engagement_id, body, name, record, pin_left, user,
                                                  store_generated_report, MAX_EVIDENCE_BYTES))
                     if entry['saved_report_id']:
                         pin_left = False
@@ -647,15 +677,14 @@ def _public(f: dict) -> dict:
     return {k: v for k, v in f.items() if not k.startswith('_')}
 
 
-async def _save_one(db, engagement_id, body, name, item, pin, user, store, max_bytes) -> dict:
+async def _save_one(db, engagement_id, body, name, record, pin, user, store, max_bytes) -> dict:
     from fastapi import HTTPException
     from models.engagement import Engagement
     if len(body) > max_bytes:
         return {'save_error': f'Too large to save ({len(body)} bytes; the limit is {max_bytes}).'}
     try:
         engagement = await db.get(Engagement, engagement_id)
-        saved = await store(db, engagement, body, name, settings=_settings_json(item.config),
-                            label=None, pin=pin, user=user)
+        saved = await store(db, engagement, body, name, fields=record, label=None, pin=pin, user=user)
         return {'saved_report_id': saved['report_id'], 'saved_evidence_id': saved['id']}
     except HTTPException as exc:
         await db.rollback()

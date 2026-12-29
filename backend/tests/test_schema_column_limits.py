@@ -33,6 +33,7 @@ from database import Base
 EXPLICIT_MODEL = {
     # The walk-through's note lands on a verification (or a link: same limit).
     "ReviewRecord": "FindingVerification",
+    "ReportJobFileSave": "EngagementReport",
     "AdminUserCreate": "User",
     # Theme v2 choices and the editor's unsaved values (derive / preview).
     "ThemeV2Fields": "ReportTheme",

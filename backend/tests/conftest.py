@@ -367,6 +367,7 @@ async def client(db_session):
     main.app.dependency_overrides[get_db] = _override_get_db
     transport = ASGITransport(app=main.app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as ac:
+        ac.db_session = db_session      # for helpers that go below the HTTP layer
         yield ac
     main.app.dependency_overrides.clear()
 
@@ -451,6 +452,7 @@ def authenticate_as() -> Callable:
             return user
 
         main.app.dependency_overrides[get_current_user] = _override
+        main.app.state.test_user = user
 
     yield _auth
     main.app.dependency_overrides.pop(get_current_user, None)

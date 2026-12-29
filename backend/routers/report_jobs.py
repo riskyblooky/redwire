@@ -24,9 +24,10 @@ from models.engagement import Engagement
 from models.permission import Permission
 from models.report_layout import ReportLayout
 from models.user import User
-from schemas.report_jobs import ReportJobRequest, ReportJobResponse
+from schemas.report import SavedReport
+from schemas.report_jobs import ReportJobFileSave, ReportJobRequest, ReportJobResponse
 from utils.reports import jobs
-from utils.uploads import content_disposition_attachment
+from utils.uploads import MAX_EVIDENCE_BYTES, content_disposition_attachment
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ async def _redis():
 async def _view(r, job: dict) -> dict:
     out = {k: v for k, v in job.items() if k not in ("user_id",)}
     out["queue_position"] = (await jobs.queue_position(r, job["id"])) if job["state"] in jobs.ACTIVE_STATES else None
-    out["files"] = [{**{k: v for k, v in f.items() if k != "storage_key"},
+    out["files"] = [{**{k: v for k, v in f.items() if k not in ("storage_key", "record")},
                      "download_url": f"/reports/jobs/{job['id']}/files/{f['n']}"}
                     for f in job.get("files") or []]
     return out
@@ -170,6 +171,70 @@ async def download_report_job_file(
         headers["Content-Length"] = str(entry["size"])
     return StreamingResponse(chunks, media_type=entry.get("media_type") or "application/octet-stream",
                              headers=headers)
+
+
+@router.post("/{job_id}/files/{file_id}/save", status_code=status.HTTP_201_CREATED, response_model=SavedReport)
+async def save_report_job_file(
+    job_id: str,
+    file_id: int,
+    body: ReportJobFileSave,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Save one file of a finished job you created to its engagement: an
+    Evidence file plus its report record (format, layout, theme, settings,
+    finding numbers, SHA-256, all as recorded when it was built). ``pin``
+    makes it the current report. The bytes come from the server's own copy,
+    checked against the hash taken when it was built. Needs report_generate
+    and evidence_create. 409 when it is already saved."""
+    from models.engagement_report import EngagementReport
+    from routers.reports import store_generated_report
+    from utils.reports.report_signing import sha256_hex
+    from utils.storage import storage_service
+    expired = HTTPException(status_code=status.HTTP_404_NOT_FOUND,
+                            detail="The file has expired. Generate the report again to save it.")
+    r = await _redis()
+    job = await _own_job(r, job_id, current_user)
+    for perm in (Permission.REPORT_GENERATE, Permission.EVIDENCE_CREATE):
+        await require_engagement_perm(current_user, job["engagement_id"], perm, db,
+                                      action="save reports for this engagement")
+    if not await jobs.claim_save(r, job_id, file_id):
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This report is already being saved")
+    try:
+        job = await jobs.load(r, job_id) or {}      # again: another save may just have finished
+        entry = next((f for f in job.get("files") or [] if f.get("n") == file_id), None)
+        if entry is None or job.get("state") != jobs.DONE:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="File not found")
+        if entry["kind"] != "report":
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
+                                detail="Save the report files one by one, not the zip")
+        if entry.get("saved_report_id") and (await db.execute(select(EngagementReport.id).where(
+                EngagementReport.id == entry["saved_report_id"]))).scalar_one_or_none():
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                detail="This report is already saved to the engagement")
+        if not entry.get("record"):                 # built before an upgrade
+            raise expired
+        if entry["size"] > MAX_EVIDENCE_BYTES:
+            raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                                detail=f"Report exceeds the {MAX_EVIDENCE_BYTES}-byte size limit.")
+        engagement = await db.get(Engagement, job["engagement_id"])
+        if engagement is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Engagement not found")
+        try:
+            content = await storage_service.download_file(entry["storage_key"])
+        except Exception:
+            logger.warning("report job %s file %s: missing from storage", job_id, file_id, exc_info=True)
+            raise expired
+        if sha256_hex(content) != entry["sha256"]:
+            logger.error("report job %s file %s: stored bytes don't match the hash taken when built", job_id, file_id)
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                detail="The stored file doesn't match the report that was built. Generate it again.")
+        saved = await store_generated_report(db, engagement, content, entry["filename"], fields=entry["record"],
+                                             label=body.label, pin=body.pin, user=current_user)
+        await jobs.mark_saved(r, job_id, file_id, saved["report_id"], saved["id"])
+        return saved
+    finally:
+        await jobs.release_save(r, job_id, file_id)
 
 
 @router.delete("/{job_id}", status_code=status.HTTP_204_NO_CONTENT)

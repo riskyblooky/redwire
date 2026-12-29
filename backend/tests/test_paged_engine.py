@@ -454,14 +454,14 @@ async def test_one_pdf_engine_and_an_old_classic_request_is_ignored_with_a_warni
     assert r.status_code == 200, r.text
     assert "Classic" not in r.headers.get("x-report-warning", "")
 
-    from routers.reports import _generated_report_fields
+    from routers.reports import generated_report_fields
     import json as _json
     for sent in (body, {**body, "pdf_engine": "reportlab"}):
-        fields = await _generated_report_fields(db_session, eng, _json.dumps(sent), "r.pdf")
+        fields = await generated_report_fields(db_session, eng, _json.dumps(sent), "r.pdf")
         assert "pdf_engine" not in fields["settings"] and "pdf_engine_requested" not in fields["settings"]
     # Settings saved before 2.9 (they record both) still read back.
     old = {**body, "pdf_engine": "reportlab", "pdf_engine_requested": "reportlab"}
-    fields = await _generated_report_fields(db_session, eng, _json.dumps(old), "r.pdf")
+    fields = await generated_report_fields(db_session, eng, _json.dumps(old), "r.pdf")
     assert fields["format"] == "pdf" and "pdf_engine_requested" not in fields["settings"]
 
 

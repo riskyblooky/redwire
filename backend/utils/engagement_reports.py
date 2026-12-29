@@ -1,6 +1,6 @@
 """Engagement reports: the record behind a saved or uploaded report file.
 
-Shared by the save-to-engagement route (routers/reports.py), the report
+Shared by saving generated reports (routers/reports.py), the report
 routes (routers/engagement_reports.py) and the engagement import. Helpers
 here add / flush and leave the commit to the caller.
 """

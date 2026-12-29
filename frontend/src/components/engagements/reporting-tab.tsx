@@ -24,7 +24,7 @@ import {
     FileSpreadsheet, Hash, Layers,
 } from 'lucide-react';
 import { cn, pluralize, formatBytes } from '@/lib/utils';
-import { useGenerateReport, useReportPreflight, useSaveReportToEngagement, type GenerateReportResult, type ReportFormat, type ReportPreflight } from '@/lib/hooks/use-reports';
+import { useGenerateReport, useReportPreflight, type GenerateReportResult, type ReportFormat, type ReportPreflight } from '@/lib/hooks/use-reports';
 import Link from 'next/link';
 import { useReportDocxTemplates } from '@/lib/hooks/use-report-docx-templates';
 import { usePermission, useEngagementViewGate } from '@/lib/hooks/use-permissions';
@@ -55,7 +55,7 @@ import { ReportItemPicker } from '@/components/reports/report-item-picker';
 import { useReportLayoutEditor } from '@/components/reports/use-report-layout-editor';
 import { ReportBundlePicker, ReportJobPanel, type MissingLayout } from '@/components/reports/report-job-panel';
 import {
-    downloadReportJobFile, fetchReportJobFile, useCreateReportJob, useDeleteReportJob, useReportJobs,
+    downloadReportJobFile, fetchReportJobFile, useCreateReportJob, useDeleteReportJob, useReportJobs, useSaveReportJobFile,
     type ReportJobFile, type ReportJobRequest,
 } from '@/lib/hooks/use-report-jobs';
 import {
@@ -107,7 +107,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         ? (pdfPassword.length > 32 ? 'At most 32 characters.' : 'Letters, digits, punctuation and spaces only (no accented letters).')
         : null;
     const generateReport = useGenerateReport();
-    const saveToEngagement = useSaveReportToEngagement();
+    const saveJobFile = useSaveReportJobFile();
 
     // ── Render jobs: Generate queues a job (built in the background, one
     // render at a time across the server); the JSON exports stay synchronous.
@@ -115,8 +115,8 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const deleteJob = useDeleteReportJob();
     const { data: myJobs } = useReportJobs(canGenerateReport);
     const [jobId, setJobId] = useState<string | null>(null);
-    // The job's request, when it was started here (its settings are saved
-    // with the previewed file), and whether to open the preview when done.
+    // The job's request, when it was started here (the preview's draft and
+    // password notes), and whether to open the preview when done.
     const jobConfigs = useRef(new Map<string, ReportConfiguration>());
     const previewWhenDone = useRef<string | null>(null);
     const job = useMemo(() => {
@@ -143,9 +143,11 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     const [previewResult, setPreviewResult] = useState<GenerateReportResult | null>(null);
     const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
     const [isSaving, setIsSaving] = useState(false);
-    // The request the previewed report was made with, saved with it so it
-    // can be regenerated with the same settings.
+    // The request the previewed report was made with, when known.
     const [previewConfig, setPreviewConfig] = useState<ReportConfiguration | null>(null);
+    // The job file on screen: what Save names. The server saves its own copy,
+    // so a file made without a job (a JSON export, or Redis down) has none.
+    const [previewSource, setPreviewSource] = useState<{ jobId: string; fileId: number } | null>(null);
     const [pinOnSave, setPinOnSave] = useState(false);
     // This preview is already saved (a second click would save a duplicate).
     const [savedPreview, setSavedPreview] = useState(false);
@@ -307,6 +309,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         try {
             const result = await generateReport.mutateAsync(config);
             setPreviewConfig(config);
+            setPreviewSource(null);
             setSavedPreview(false);
             setLastGenerated(formatTime(new Date()));
 
@@ -347,11 +350,12 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     };
 
     /** A job's file in the preview dialog (Download and Save work as for any
-     *  generated report; Save records the job's settings when it was started here). */
+     *  generated report). */
     const previewJobFile = async (file: ReportJobFile, jobIdOf: string) => {
         try {
             const blob = await fetchReportJobFile(file);
             setPreviewConfig(jobConfigs.current.get(jobIdOf) ?? null);
+            setPreviewSource({ jobId: jobIdOf, fileId: file.n });
             setSavedPreview(!!file.saved_report_id);
             openPreview({ blob, filename: file.filename, mimeType: file.media_type,
                 markingWarnings: file.marking_warnings, reportWarning: file.warning ?? undefined },
@@ -400,16 +404,10 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
     };
 
     const handleSaveToEngagement = async () => {
-        if (!previewResult) return;
+        if (!previewSource) return;
         setIsSaving(true);
         try {
-            await saveToEngagement.mutateAsync({
-                blob: previewResult.blob,
-                filename: previewResult.filename,
-                engagementId,
-                settings: previewConfig ?? undefined,
-                pin: pinOnSave,
-            });
+            await saveJobFile.mutateAsync({ ...previewSource, engagementId, pin: pinOnSave });
             toast.success(pinOnSave ? 'Report saved and pinned as the current report' : 'Report saved to the engagement', {
                 description: 'It is listed with this engagement’s reports above and stored in Evidence.',
             });
@@ -464,6 +462,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
         cleanupPreview();
         setPreviewResult(null);
         setPreviewConfig(null);
+        setPreviewSource(null);
         setPinOnSave(false);
         setSavedPreview(false);
     };
@@ -983,7 +982,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                         </p>
                                         <p className="text-xs text-slate-500 mt-2 max-w-sm">
                                             ZIP archive containing engagement data as JSON with evidence attachments.
-                                            Download or save to engagement to access the contents.
+                                            Download it to access the contents. An export is a data copy, not a report, so it isn&apos;t saved to the engagement.
                                         </p>
                                     </div>
                                 </div>
@@ -1005,13 +1004,18 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                             <X className="h-4 w-4 mr-1.5" /> Close
                         </Button>
                         <div className="flex flex-wrap items-center justify-end gap-2">
-                            {canGenerateReport && !savedPreview && (
+                            {previewSource && canGenerateReport && !savedPreview && (
                                 <label className="flex items-center gap-2 text-xs text-slate-400 mr-1" title="Make it the engagement's current report even when newer ones are saved">
                                     <Switch checked={pinOnSave} onCheckedChange={setPinOnSave} />
                                     Pin as current
                                 </label>
                             )}
-                            <Button
+                            {!previewSource && isJobFormat(previewFormat) && (
+                                <span className="text-xs text-slate-400 mr-1">
+                                    Made without a background job, so it can only be downloaded. Generate again later to save it.
+                                </span>
+                            )}
+                            {previewSource && <Button
                                 variant="outline"
                                 onClick={handleSaveToEngagement}
                                 disabled={isSaving || savedPreview}
@@ -1025,7 +1029,7 @@ export function ReportingTab({ engagementId, engagementName }: ReportingTabProps
                                     <Paperclip className="h-4 w-4" />
                                 )}
                                 {savedPreview ? 'Saved' : 'Save to Engagement'}
-                            </Button>
+                            </Button>}
                             <Button type="submit"
                                 onClick={handlePreviewDownload}
                                 className="bg-primary hover:bg-primary/90 text-white gap-1.5 shadow-lg shadow-primary/20"

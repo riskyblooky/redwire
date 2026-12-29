@@ -5,7 +5,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
-from schemas._field_limits import UUID_FIELD
+from schemas._field_limits import REPORT_LABEL, UUID_FIELD
 from schemas.base import ResponseModel, Timestamp
 from schemas.report import ReportConfiguration, ReportFormat
 
@@ -37,8 +37,8 @@ class ReportJobRequest(ReportConfiguration):
       fields describe.
     - ``zip``: also a zip of every file (when there are two or more).
     - ``save_to_engagement``: save each file to the engagement as it is
-      built, as /reports/save-to-engagement does (finding numbers, settings
-      and SHA-256 recorded per file). Needs evidence_create too.
+      built, as POST /reports/jobs/{id}/files/{file_id}/save does (finding
+      numbers, settings and SHA-256 recorded per file). Needs evidence_create too.
     - ``pin``: with ``save_to_engagement``, pin the first saved file as the
       engagement's current report."""
     bundle: Optional[List[ReportJobItem]] = Field(None, min_length=1, max_length=MAX_BUNDLE_ITEMS)
@@ -69,6 +69,14 @@ class ReportJobRequest(ReportConfiguration):
         return self
 
 
+class ReportJobFileSave(BaseModel):
+    """Save a finished job's file to its engagement. The file itself is never
+    sent: the server saves the copy it built."""
+    label: Optional[str] = Field(None, max_length=REPORT_LABEL)
+    # Make it the engagement's current report.
+    pin: bool = False
+
+
 class ReportJobItemStatus(ResponseModel):
     label: str
     layout_id: str
@@ -94,7 +102,7 @@ class ReportJobFile(ResponseModel):
     # What the reader should know (placeholder text left in, images left out...).
     warning: Optional[str] = None
     marking_warnings: int = 0
-    # Saved to the engagement (save_to_engagement): its records, or why not.
+    # Saved to the engagement (save_to_engagement, or saved since): its records, or why not.
     saved_report_id: Optional[str] = None
     saved_evidence_id: Optional[str] = None
     save_error: Optional[str] = None

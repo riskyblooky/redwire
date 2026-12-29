@@ -61,6 +61,26 @@ export function useDeleteReportJob() {
     });
 }
 
+/**
+ * Save a finished job's file to the engagement: an Evidence file plus its
+ * report record (Reporting tab's current / previous reports). Only names the
+ * file: the server saves the copy it built, with the settings it used.
+ */
+export function useSaveReportJobFile() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: async ({ jobId, fileId, pin }: { jobId: string; fileId: number; engagementId: string; pin?: boolean }) =>
+            (await api.post<{ id: string; report_id: string | null; filename: string; file_size: number; message: string }>(
+                `/reports/jobs/${jobId}/files/${fileId}/save`, { pin: !!pin })).data,
+        onSuccess: (_data, { engagementId }) => {
+            queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', engagementId] });
+            queryClient.invalidateQueries({ queryKey: ['engagements', engagementId, 'counts'] });
+            queryClient.invalidateQueries({ queryKey: ['engagement-reports', engagementId] });
+            queryClient.invalidateQueries({ queryKey: REPORT_JOBS_KEY });
+        },
+    });
+}
+
 /** A finished job's file as a Blob (for the preview, or to save). */
 export async function fetchReportJobFile(file: ReportJobFile): Promise<Blob> {
     const res = await api.get(file.download_url, { responseType: 'blob' });

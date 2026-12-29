@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import hashlib
 import io
-import json
 import uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -18,7 +17,7 @@ from sqlalchemy import select
 from models.discussion import ActivityLog
 from models.engagement_report import EngagementReport
 from models.finding import Severity
-from tests.factories import _make_engagement, _make_finding
+from tests.factories import _make_engagement, _make_finding, _save_generated
 from tests.report_factories import _finding, _profile, _section
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
@@ -130,9 +129,7 @@ async def test_saved_report_records_what_it_printed_and_issue_can_change_it(clie
 
     settings = {"layout_id": layout_id, "report_format": "pdf", "theme_id": theme_id, "version": "1.0",
                 "draft": False}
-    r = await client.post("/reports/save-to-engagement",
-                          data={"engagement_id": eng_id, "filename": "R.pdf", "settings": json.dumps(settings)},
-                          files={"file": ("R.pdf", PDF, "application/pdf")})
+    r = await _save_generated(client, eng_id, PDF, "R.pdf", settings=settings)
     assert r.status_code == 201, r.text
     rid = r.json()["report_id"]
     rep = (await db_session.execute(select(EngagementReport).where(EngagementReport.id == rid))).scalar_one()
@@ -187,10 +184,8 @@ async def test_hash_recorded_at_save_upload_and_issue(client, db_session, make_u
     authenticate_as(admin)
     want = hashlib.sha256(PDF).hexdigest()
 
-    r = await client.post("/reports/save-to-engagement", data={
-        "engagement_id": eng_id, "filename": "R.pdf",
-        "settings": json.dumps({"layout_id": layout_id, "report_format": "pdf", "draft": False})},
-        files={"file": ("R.pdf", PDF, "application/pdf")})
+    r = await _save_generated(client, eng_id, PDF, "R.pdf",
+                              settings={"layout_id": layout_id, "report_format": "pdf", "draft": False})
     saved = r.json()["report_id"]
     r = await client.post(f"/engagements/{eng_id}/reports/upload", files={"file": ("Out.pdf", PDF, "application/pdf")})
     assert r.status_code == 201, r.text
@@ -220,10 +215,8 @@ async def test_issuing_a_draft_needs_confirmation(client, db_session, make_user,
     authenticate_as(admin)
 
     async def save(fmt, filename, **st):
-        r = await client.post("/reports/save-to-engagement", data={
-            "engagement_id": eng_id, "filename": filename,
-            "settings": json.dumps({"layout_id": layout_id, "report_format": fmt, **st})},
-            files={"file": (filename, PDF, "application/octet-stream")})
+        r = await _save_generated(client, eng_id, PDF, filename,
+                                  settings={"layout_id": layout_id, "report_format": fmt, **st})
         assert r.status_code == 201, r.text
         return r.json()["report_id"]
 

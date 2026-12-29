@@ -585,8 +585,8 @@ async def test_save_docx_report_to_engagement(client, db_session, make_user, aut
     from sqlalchemy import select
     from models.evidence import Evidence
     eng, _layout = await _generate_setup(db_session, make_user, authenticate_as)
-    r = await client.post("/reports/save-to-engagement", data={"engagement_id": eng.id, "filename": "Report.docx"},
-                          files={"file": ("Report.docx", _template("x"), "application/octet-stream")})
+    from tests.factories import _save_generated
+    r = await _save_generated(client, eng.id, _template("x"), "Report.docx")
     assert r.status_code == 201, r.text
     ev = (await db_session.execute(select(Evidence).where(Evidence.id == r.json()["id"]))).scalar_one()
     assert ev.mime_type == DOCX_MIME

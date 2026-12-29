@@ -1,5 +1,5 @@
 import asyncio
-from fastapi import APIRouter, Depends, HTTPException, status, Response, UploadFile, File, Form, Query
+from fastapi import APIRouter, Depends, HTTPException, status, Response, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -86,17 +86,12 @@ from auth.rbac import require_engagement_perm
 from models.permission import Permission
 from utils.reports import MarkdownReportGenerator, HTMLReportGenerator, PagedReportGenerator
 from utils.storage import storage_service
-from utils.uploads import store_upload, content_disposition_attachment, read_upload_capped, sanitize_original_filename, MAX_EVIDENCE_BYTES, REPORT_EXPORT_MAX_EVIDENCE_BYTES
+from utils.uploads import store_upload, content_disposition_attachment, REPORT_EXPORT_MAX_EVIDENCE_BYTES
 
-from schemas.report import ReportSigningKey, SavedReport, ReportPreflightRequest, ReportPreflight, PreflightStatusCount, PreflightWarning
+from schemas.report import ReportSigningKey, ReportPreflightRequest, ReportPreflight, PreflightStatusCount, PreflightWarning
 from schemas.report import BlockPreviewRequest, BlockPreviewResponse
-from schemas._field_limits import REPORT_LABEL
 from sqlalchemy.exc import IntegrityError
 from typing import Optional
-
-# The generate request saved with a report (finding / test case id lists
-# included), as JSON text.
-REPORT_SETTINGS_MAX_CHARS = 256 * 1024
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -1339,73 +1334,27 @@ async def _do_generate_report(
     )
 
 
-@router.post("/save-to-engagement", status_code=status.HTTP_201_CREATED, response_model=SavedReport)
-async def save_report_to_engagement(
-    file: UploadFile = File(...),
-    engagement_id: str = Form(...),
-    filename: str = Form(...),
-    settings: Optional[str] = Form(None, max_length=REPORT_SETTINGS_MAX_CHARS),
-    label: Optional[str] = Form(None, max_length=REPORT_LABEL),
-    pin: bool = Form(False),
-    db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    """Save a generated report to the engagement.
-
-    Accepts the report blob, uploads it to storage, and creates an Evidence
-    record linked to the engagement (standalone — no finding) plus its
-    report record (``EngagementReport``, source GENERATED). ``settings`` is
-    the generate request as JSON (the ``/reports/generate`` body): it
-    records the format, layout, theme and Word template used, for
-    "regenerate with the same settings". Without it (an older client) the
-    format comes from the file name. ``pin`` makes it the current report.
-
-    The file is saved with ``include_in_report`` false: engagement-level
-    evidence marked for the report is bundled into the JSON exports'
-    attachments, and a report shouldn't ship inside the next one.
-    """
-    # 1. Verify engagement exists
-    result = await db.execute(
-        select(Engagement).where(Engagement.id == engagement_id)
-    )
-    engagement = result.scalar_one_or_none()
-    if not engagement:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Engagement not found",
-        )
-
-    # 2. Permission check: generating the report AND adding evidence
-    # (it lands as Evidence, so EVIDENCE_CREATE applies as for any upload).
-    for perm in (Permission.REPORT_GENERATE, Permission.EVIDENCE_CREATE):
-        await require_engagement_perm(current_user, engagement_id, perm, db,
-                                      action="save reports for this engagement")
-
-    # 3. Read file content (capped like any evidence upload) and clean the
-    # client-supplied name before it's stored or displayed.
-    content = await read_upload_capped(
-        file, MAX_EVIDENCE_BYTES,
-        detail=f"Report exceeds the {MAX_EVIDENCE_BYTES}-byte size limit.",
-    )
-    filename = sanitize_original_filename(filename, "report")
-
-    return await store_generated_report(db, engagement, content, filename, settings=settings,
-                                        label=label, pin=pin, user=current_user)
-
-
 async def store_generated_report(db: AsyncSession, engagement: Engagement, content: bytes, filename: str, *,
-                                 settings: Optional[str], label: Optional[str], pin: bool, user: User) -> dict:
+                                 settings: Optional[str] = None, fields: Optional[dict] = None,
+                                 label: Optional[str], pin: bool, user: User) -> dict:
     """Store a generated report's bytes as an engagement attachment
     (Evidence, ``include_in_report`` false) with its ``EngagementReport``
     record (source GENERATED; format, layout / theme / template, settings,
     the finding numbers it printed, SHA-256), pin it when asked, commit and
-    log it. ``filename`` is already sanitised; the caller checked
-    REPORT_GENERATE and EVIDENCE_CREATE. Shared by /save-to-engagement and
-    render jobs (``utils/reports/jobs.py``). Returns the SavedReport fields."""
+    log it. ``content`` must be bytes this server built, never a client's:
+    the record says "generated by RedWire", and issuing trusts its draft flag
+    and finding numbers. The callers are render jobs
+    (``utils/reports/jobs.py``, ``routers/report_jobs.py``), which checked
+    REPORT_GENERATE and EVIDENCE_CREATE.
+
+    ``fields``: the record's columns as worked out when the file was built
+    (``generated_report_fields``); without them they are worked out now from
+    ``settings`` (the request as JSON). Returns the SavedReport fields."""
     from models.evidence import Evidence
     engagement_id = engagement.id
     file_size = len(content)
-    report_fields = await _generated_report_fields(db, engagement, settings, filename)
+    report_fields = (await _with_live_refs(db, fields) if fields is not None
+                     else await generated_report_fields(db, engagement, settings, filename))
 
     # Upload to the object store
     # GHSA-h77m-pjqc-5cm3 follow-up: server-derived MIME, not the client's
@@ -1479,8 +1428,20 @@ async def store_generated_report(db: AsyncSession, engagement: Engagement, conte
     }
 
 
-async def _generated_report_fields(db: AsyncSession, engagement: Engagement, settings: Optional[str],
-                                   filename: str) -> dict:
+async def _with_live_refs(db: AsyncSession, fields: dict) -> dict:
+    """Fields worked out earlier, without the ids of a layout, theme or Word
+    template deleted since (their names stay)."""
+    from models.report_docx_template import ReportDocxTemplate
+    out = dict(fields)
+    for key, model in (("layout_id", ReportLayout), ("theme_id", ReportTheme),
+                       ("docx_template_id", ReportDocxTemplate)):
+        if out.get(key) and not (await db.execute(select(model.id).where(model.id == out[key]))).scalar_one_or_none():
+            out[key] = None
+    return out
+
+
+async def generated_report_fields(db: AsyncSession, engagement: Engagement, settings: Optional[str],
+                                  filename: str) -> dict:
     """The EngagementReport columns for a saved report: format, layout /
     theme / Word template (ids + name snapshots, resolved as generation
     resolves them), the settings, and the finding numbers the report

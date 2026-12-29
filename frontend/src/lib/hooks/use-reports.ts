@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import api from '../api';
 import { filenameFromDisposition } from '../download';
 import { useLiveInvalidate } from './use-collaboration';
@@ -31,13 +31,6 @@ export interface ReportConfiguration {
     pdf_password?: string;
     /** Recorded on a saved report's settings instead of the password. */
     password_protected?: boolean;
-}
-
-/** A generate request as it is recorded with the saved report: the PDF
- *  password replaced by `password_protected`. */
-export function settingsForSave(config: ReportConfiguration): ReportConfiguration {
-    const { pdf_password, ...rest } = config;
-    return pdf_password ? { ...rest, password_protected: true } : rest;
 }
 
 export interface GenerateReportResult {
@@ -77,59 +70,6 @@ export function useGenerateReport() {
                 markingWarnings,
                 reportWarning,
             };
-        },
-    });
-}
-
-
-/**
- * Save a generated report to the engagement: an Evidence file plus its
- * report record (Reporting tab's current / previous reports).
- */
-export function useSaveReportToEngagement() {
-    const queryClient = useQueryClient();
-
-    return useMutation({
-        mutationFn: async ({
-            blob,
-            filename,
-            engagementId,
-            settings,
-            label,
-            pin,
-        }: {
-            blob: Blob;
-            filename: string;
-            engagementId: string;
-            /** The generate request it was made with: recorded on the report for "regenerate". */
-            settings?: ReportConfiguration;
-            label?: string;
-            pin?: boolean;
-        }) => {
-            const formData = new FormData();
-            formData.append('file', blob, filename);
-            formData.append('engagement_id', engagementId);
-            formData.append('filename', filename);
-            if (settings) formData.append('settings', JSON.stringify(settingsForSave(settings)));
-            if (label) formData.append('label', label);
-            if (pin) formData.append('pin', 'true');
-
-            const { data } = await api.post<{
-                id: string;
-                report_id: string | null;
-                filename: string;
-                file_size: number;
-                message: string;
-            }>('/reports/save-to-engagement', formData, {
-                headers: { 'Content-Type': 'multipart/form-data' },
-            });
-            return data;
-        },
-        onSuccess: (_data, variables) => {
-            // Invalidate attachments / evidence queries so the saved report shows up
-            queryClient.invalidateQueries({ queryKey: ['evidence', 'engagement', variables.engagementId] });
-            queryClient.invalidateQueries({ queryKey: ['engagements', variables.engagementId, 'counts'] });
-            queryClient.invalidateQueries({ queryKey: ['engagement-reports', variables.engagementId] });
         },
     });
 }

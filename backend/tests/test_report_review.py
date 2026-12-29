@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import importlib.util
 import io
-import json
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -22,7 +21,7 @@ from models.finding import Severity
 from models.notification import Notification
 from models.permission import Permission
 from models.report_review import ReportReview
-from tests.factories import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _save_generated
 from tests.factories import _make_finding
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
@@ -82,9 +81,7 @@ async def _save(client, eng_id, layout_id, draft: bool, version=None):
     settings = {"layout_id": layout_id, "report_format": "pdf", "draft": draft}
     if version:
         settings["version"] = version
-    r = await client.post("/reports/save-to-engagement",
-                          data={"engagement_id": eng_id, "filename": "Report.pdf", "settings": json.dumps(settings)},
-                          files={"file": ("Report.pdf", PDF, "application/pdf")})
+    r = await _save_generated(client, eng_id, PDF, settings=settings)
     assert r.status_code == 201, r.text
     return r.json()["report_id"]
 

@@ -507,6 +507,88 @@ async def test_bundle_with_a_failed_item_keeps_the_others(client, db_session, ma
     assert got["items"][1]["error"] and len(got["files"]) == 1
 
 
+# ── saving a finished file: the server's own copy ───────────────────────────
+
+async def test_save_uses_the_servers_copy_and_what_it_was_built_with(client, db_session, make_user,
+                                                                      authenticate_as, rj):
+    from models.engagement_report import EngagementReport
+    from models.evidence import Evidence
+    user, eng, layout = await _setup(db_session, make_user)
+    authenticate_as(user)
+    job = (await client.post("/reports/jobs", json=_body(eng, layout, report_format="html"))).json()
+    url = f"/reports/jobs/{job['id']}/files/0/save"
+    assert (await client.post(url, json={})).status_code == 404      # not built yet
+    await rj.run_all()
+    shown = (await client.get(f"/reports/jobs/{job['id']}")).json()["files"][0]
+    assert "record" not in shown and "storage_key" not in shown
+    built = (await client.get(shown["download_url"])).content
+
+    # Changes after the build don't change what the saved record says it printed.
+    await _make_finding(db_session, eng, title="Added later", status="OPEN", severity="CRITICAL")
+    await db_session.commit()
+    # Anything else a caller sends (a file, settings) is not read.
+    r = await client.post(url, json={"pin": True, "label": "For review", "settings": {"draft": False}})
+    assert r.status_code == 201, r.text
+    rec = await db_session.get(EngagementReport, r.json()["report_id"])
+    assert rec.source.value == "GENERATED" and rec.is_pinned and rec.label == "For review"
+    assert rec.settings["draft"] is True and rec.layout_id == layout.id
+    assert list(rec.finding_numbers.values()) == [1]
+    ev = await db_session.get(Evidence, rec.evidence_id)
+    assert rj.store[ev.filename] == built and rec.file_sha256 == shown["sha256"]
+
+    # The job shows it, still expires, and saving it again is refused until
+    # the saved copy is deleted.
+    got = (await client.get(f"/reports/jobs/{job['id']}")).json()["files"][0]
+    assert got["saved_report_id"] == rec.id
+    assert 0 < await rj.r.ttl(rj.jobs._key(job["id"])) <= rj.jobs.RESULT_TTL_S
+    assert (await client.post(url, json={})).status_code == 409
+    assert (await client.delete(f"/evidence/{ev.id}")).status_code == 204
+    assert (await client.post(url, json={})).status_code == 201
+
+
+async def test_save_refusals(client, db_session, make_user, authenticate_as, rj):
+    from models.engagement_report import EngagementReport
+    _, eng, layout = await _setup(db_session, make_user)
+    gen = await make_user(role="operator")
+    await _assign(db_session, gen, eng, await _make_engagement_role(db_session, [Permission.REPORT_GENERATE.value]))
+    authenticate_as(gen)
+    job = (await client.post("/reports/jobs", json=_body(eng, layout))).json()
+    await rj.run_all()
+    url = f"/reports/jobs/{job['id']}/files/0/save"
+    assert (await client.post(url, json={})).status_code == 403      # evidence_create too
+    authenticate_as(await make_user(role="admin"))
+    assert (await client.post(url, json={})).status_code == 404      # someone else's job
+
+    # The stored copy no longer matches its hash, or is gone.
+    admin = await make_user(role="admin")
+    authenticate_as(admin)
+    job = (await client.post("/reports/jobs", json=_body(eng, layout, zip=True, bundle=[{}, {
+        "report_format": "xlsx"}]))).json()
+    await rj.run_all()
+    base = f"/reports/jobs/{job['id']}/files"
+    assert (await client.post(f"{base}/2/save", json={})).status_code == 400      # the zip
+    assert (await client.post(f"{base}/9/save", json={})).status_code == 404
+    key = rj.jobs.storage_key(job["id"], 0)
+    rj.store[key] += b"edited"
+    assert (await client.post(f"{base}/0/save", json={})).status_code == 409
+    del rj.store[key]
+    r = await client.post(f"{base}/0/save", json={})
+    assert r.status_code == 404 and "expired" in r.json()["detail"]
+    # A save under way blocks a second one.
+    assert await rj.jobs.claim_save(rj.r, job["id"], 1)
+    assert (await client.post(f"{base}/1/save", json={})).status_code == 409
+    assert (await db_session.execute(select(EngagementReport.id).where(
+        EngagementReport.engagement_id == eng.id))).first() is None
+
+
+async def test_no_route_takes_a_generated_report_from_the_client(client, db_session, make_user, authenticate_as):
+    authenticate_as(await make_user(role="admin"))
+    eng = await _make_engagement(db_session)
+    r = await client.post("/reports/save-to-engagement", data={"engagement_id": eng.id, "filename": "R.pdf"},
+                          files={"file": ("R.pdf", b"%PDF-1.4", "application/pdf")})
+    assert r.status_code in (404, 405)
+
+
 # ── the synchronous path is unchanged ───────────────────────────────────────
 
 async def test_synchronous_generate_still_answers_the_file(client, db_session, make_user, authenticate_as, rj):

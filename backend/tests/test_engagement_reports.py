@@ -4,7 +4,6 @@ the export / import round trip."""
 
 from __future__ import annotations
 
-import json
 import uuid
 
 import pytest
@@ -13,7 +12,7 @@ from sqlalchemy import select
 from models.engagement_report import EngagementReport
 from models.evidence import Evidence
 from models.permission import Permission
-from tests.factories import _assign, _make_engagement, _make_engagement_role
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _save_generated
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 
@@ -55,13 +54,7 @@ async def _theme(db, name="Corporate"):
 
 
 async def _save(client, eng_id, *, settings=None, filename="Report_X.pdf", pin=False, label=None):
-    data = {"engagement_id": eng_id, "filename": filename, "pin": "true" if pin else "false"}
-    if settings is not None:
-        data["settings"] = json.dumps(settings)
-    if label:
-        data["label"] = label
-    return await client.post("/reports/save-to-engagement", data=data,
-                             files={"file": (filename, PDF, "application/pdf")})
+    return await _save_generated(client, eng_id, PDF, filename, settings=settings, label=label, pin=pin)
 
 
 async def _member(db, make_user, eng, *perms):

@@ -939,7 +939,10 @@ the reason and the others are still built.
 who generated it and when. The newest saved report is the engagement's
 **current report**; to keep one current while you save newer drafts, **Pin** it
 (only one is pinned at a time; pinning another unpins it). Tick **Pin as current**
-in the preview to pin while saving.
+in the preview to pin while saving. What is saved is the server's own copy of
+the file you previewed, kept for an hour after it is built; after that, generate
+it again. A JSON export is a copy of the data, not a report, so it is only
+downloaded.
 
 The current report is shown in a card at the top of the Reporting tab, with
 **Preview**, **Download**, **Pin / Unpin**, a short **label** ("Draft v2",
@@ -948,6 +951,9 @@ that report's format, layout, theme, Word template and picked items; press
 *Generate & Preview* to build it) and **Open in Evidence**. Older reports are
 under **Previous reports**, with the same actions. The engagement header shows a
 small *Report: name · date* chip (a pin when pinned) that opens the card.
+
+The file of a report RedWire generated can't be replaced or edited: generate a
+new one, or add your edited copy with **Upload report**.
 
 A report made elsewhere (another tool, or the delivered copy) can be added with
 **Upload report**, with an optional label and where it was produced, or by

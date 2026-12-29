@@ -152,7 +152,7 @@ async def test_saved_settings_record_draft_and_not_the_password(client, db_sessi
                                                                 mem_storage, caplog):
     from models.engagement_report import EngagementReport
     from models.report_layout import ReportLayout
-    from tests.factories import _make_engagement
+    from tests.factories import _make_engagement, _save_generated
     admin = await make_user(role="admin")
     eng = await _make_engagement(db_session)
     layout = ReportLayout(id=str(uuid.uuid4()), engagement_id=eng.id, name="Main")
@@ -161,9 +161,7 @@ async def test_saved_settings_record_draft_and_not_the_password(client, db_sessi
     authenticate_as(admin)
 
     async def save(settings):
-        r = await client.post("/reports/save-to-engagement",
-                              data={"engagement_id": eng.id, "filename": "r.pdf", "settings": json.dumps(settings)},
-                              files={"file": ("r.pdf", b"%PDF-1.4\n%%EOF\n", "application/pdf")})
+        r = await _save_generated(client, eng.id, b"%PDF-1.4\n%%EOF\n", "r.pdf", settings=settings)
         assert r.status_code == 201, r.text
         return (await db_session.execute(select(EngagementReport).where(
             EngagementReport.id == r.json()["report_id"]))).scalar_one()

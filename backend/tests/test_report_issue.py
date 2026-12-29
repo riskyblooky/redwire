@@ -7,7 +7,6 @@ finding's number), in severity order."""
 
 from __future__ import annotations
 
-import json
 import uuid
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -20,7 +19,7 @@ from models.engagement import Engagement
 from models.engagement_report import EngagementReport
 from models.finding import Finding, Severity
 from models.permission import Permission
-from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding
+from tests.factories import _assign, _make_engagement, _make_engagement_role, _make_finding, _save_generated
 
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 
@@ -67,9 +66,7 @@ async def _finding(db, eng, title, severity, minutes, **kw):
 async def _save(client, eng_id, layout_id, **settings):
     # A final copy: a draft (the generate default) is refused at issue.
     settings = {"layout_id": layout_id, "report_format": "pdf", "draft": False, **settings}
-    r = await client.post("/reports/save-to-engagement",
-                          data={"engagement_id": eng_id, "filename": "Report.pdf", "settings": json.dumps(settings)},
-                          files={"file": ("Report.pdf", PDF, "application/pdf")})
+    r = await _save_generated(client, eng_id, PDF, settings=settings)
     assert r.status_code == 201, r.text
     return r.json()["report_id"]
 
