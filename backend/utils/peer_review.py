@@ -96,7 +96,7 @@ async def notify_finding_reviewers(db: AsyncSession, finding, actor, status_labe
     from models.associations import EngagementAssignment
     from models.permission import Permission
     from auth.permissions import is_auditor
-    from models.user import User
+    from models.user import User, UserRole
     from utils.collaboration import create_notification
     members = (await db.execute(
         select(User).join(EngagementAssignment, EngagementAssignment.user_id == User.id)
@@ -109,7 +109,7 @@ async def notify_finding_reviewers(db: AsyncSession, finding, actor, status_labe
         # Who /reviews accepts: the write bypass, else finding_view on this
         # engagement (a read-only admin can't submit a review).
         if not (writes_every_engagement(user) or (
-                not is_auditor(user)
+                not is_auditor(user) and user.role != UserRole.READ_ONLY
                 and await has_engagement_perm(user, finding.engagement_id, Permission.FINDING_VIEW, db))):
             continue
         await create_notification(

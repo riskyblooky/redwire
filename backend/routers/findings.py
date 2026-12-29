@@ -23,8 +23,8 @@ from schemas.finding import FINDING_LIST_OMITS, FindingCreate, FindingListItemRe
 from schemas.evidence import EvidenceResponse
 from utils.link_visibility import hide_unviewable_links, linked_record_view
 from auth.dependencies import get_current_user
-from auth.rbac import check_engagement_permission, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement, permission_denied
-from auth.permissions import has_global_permission
+from auth.rbac import check_engagement_permission, has_engagement_perm, require_engagement_perm, require_owned_perm, scope_filter, sees_every_engagement, writes_every_engagement, permission_denied, read_only_blocks
+from auth.permissions import has_global_permission, is_auditor
 from models.permission import Permission
 from utils.collaboration import create_activity_log, build_change_summary, compute_changes_dict
 from utils.custom_fields import validate_custom_fields
@@ -266,6 +266,10 @@ async def get_remediation_summary(
 
     # Gate the bulk read on FINDING_VIEW (admins bypass) — matches get_finding.
     await require_engagement_perm(current_user, engagement_id, Permission.FINDING_VIEW, db)
+    # Assets and cleanup artifacts are their own record types: show them only
+    # to a caller who could open them (the counts stay, they name nothing).
+    can_assets = await has_engagement_perm(current_user, engagement_id, Permission.ASSET_VIEW, db)
+    can_cleanup = await has_engagement_perm(current_user, engagement_id, Permission.CLEANUP_VIEW, db)
 
     # Fetch findings for engagement with assets eager-loaded
     findings_result = await db.execute(
@@ -366,7 +370,7 @@ async def get_remediation_summary(
             "total_assets": total_assets,
             "remediated_assets": remediated_count,
             "remediation_pct": round((remediated_count / total_assets * 100), 1) if total_assets > 0 else 0,
-            "assets": asset_details,
+            "assets": asset_details if can_assets else [],
             "tags": [{"id": t.id, "name": t.name, "color": t.color} for t in (f.tags or [])],
             "unresolved_thread_count": unresolved_counts.get(f.id, 0),
         })
@@ -378,7 +382,7 @@ async def get_remediation_summary(
         .options(selectinload(CleanupArtifact.assets))
         .order_by(CleanupArtifact.created_at.desc())
     )
-    cleanup_artifacts = ca_result.scalars().all()
+    cleanup_artifacts = ca_result.scalars().all() if can_cleanup else []
 
     return {
         "engagement": {"id": engagement.id, "name": engagement.name},
@@ -403,7 +407,7 @@ async def get_remediation_summary(
                 "cleaned_at": ca.cleaned_at.isoformat() if ca.cleaned_at else None,
                 "linked_assets": [
                     {"id": a.id, "name": a.name, "identifier": a.identifier, "asset_type": a.asset_type}
-                    for a in (ca.assets or [])
+                    for a in (ca.assets or [] if can_assets else [])
                 ],
             }
             for ca in cleanup_artifacts
@@ -638,12 +642,13 @@ async def create_finding(
 
     # Port ids on the join rows, in the same commit as the finding.
     if asset_port_ids:
+        from utils.asset_ports import own_port_ids
         for aid, pids in asset_port_ids.items():
             if pids:
                 await db.execute(
                     FindingAsset.__table__.update()
                     .where(FindingAsset.finding_id == new_finding.id, FindingAsset.asset_id == aid)
-                    .values(port_ids=list(pids))
+                    .values(port_ids=await own_port_ids(db, aid, pids))
                 )
     await db.commit()
 
@@ -880,11 +885,12 @@ async def update_finding(
     # Port ids on the join rows, in the same commit as the finding.
     if finding_data.asset_port_ids:
         await db.flush()
+        from utils.asset_ports import own_port_ids
         for aid, pids in finding_data.asset_port_ids.items():
             await db.execute(
                 FindingAsset.__table__.update()
                 .where(FindingAsset.finding_id == finding.id, FindingAsset.asset_id == aid)
-                .values(port_ids=list(pids) if pids else None)
+                .values(port_ids=await own_port_ids(db, aid, pids))
             )
     await db.commit()
     # Re-read with what the response shows (a plain refresh would leave the
@@ -1405,9 +1411,20 @@ async def _load_finding_for_review(finding_id: str, db: AsyncSession, current_us
         raise HTTPException(status_code=404, detail="Finding not found")
     # Writes bypass only for admin / team lead; the gate itself is finding_view.
     bypass = writes_every_engagement(current_user) if write else sees_every_engagement(current_user)
-    if not bypass:
+    if bypass:
+        return finding
+    if not write:
         if not await check_engagement_permission(current_user.id, finding.engagement_id, Permission.FINDING_VIEW.value, db):
             raise permission_denied(Permission.FINDING_VIEW, "view this finding")
+        return finding
+    # A review counts toward the approval minimum, so submitting one is a
+    # write: never for a READ_ONLY user or the read-only admin, and only for
+    # an engagement member (the view-all tier reads, it doesn't approve).
+    from auth.rbac import _assigned_permissions
+    if read_only_blocks(current_user, Permission.FINDING_EDIT) or is_auditor(current_user) or \
+            Permission.FINDING_VIEW.value not in await _assigned_permissions(current_user.id, finding.engagement_id, db):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Only a member of this engagement can review its findings; read-only accounts can't.")
     return finding
 
 

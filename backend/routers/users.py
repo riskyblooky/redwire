@@ -1,4 +1,5 @@
 import logging
+from rate_limit import limiter
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status, File, UploadFile
 from auth.rbac import permission_denied
 from utils import listing
@@ -191,6 +192,7 @@ async def activity_heartbeat(
 
 
 @router.put("/me", response_model=UserResponse)
+@limiter.limit("20/minute")
 async def update_current_user(
     request: Request,
     user_data: UserUpdate,
@@ -213,6 +215,8 @@ async def update_current_user(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Email is managed by your identity provider.",
             )
+        from utils.stepup_throttle import count_stepup_attempt
+        await count_stepup_attempt(current_user, request)
         if not user_data.current_password or not await verify_password_async(
             user_data.current_password, current_user.hashed_password
         ):
@@ -299,6 +303,7 @@ async def update_current_user(
     return await _reloaded(db, current_user.id)
 
 @router.put("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit("5/minute")
 async def change_password(
     request: Request,
     password_data: UserPasswordUpdate,
@@ -313,7 +318,9 @@ async def change_password(
     revoked so the caller (and any other live session) must re-authenticate.
     """
     from auth.totp import verify_totp_code
+    from utils.stepup_throttle import count_stepup_attempt
 
+    await count_stepup_attempt(current_user, request)
     if not await verify_password_async(password_data.old_password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

@@ -1,3 +1,4 @@
+import asyncio
 from fastapi import APIRouter, Depends, HTTPException, status, Query, UploadFile, File, Form, Header, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -214,28 +215,51 @@ def _parse_csv_rows(content: bytes) -> list:
     return rows
 
 
-def _parse_xlsx_rows(content: bytes) -> list:
-    """Parse XLSX content into list of row dicts."""
-    import openpyxl
-    wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True)
-    ws = wb.active
-    rows = list(ws.iter_rows(values_only=True))
-    if not rows:
-        return []
+# A workbook is a zip: its declared uncompressed size bounds what parsing
+# it can cost, so a small, highly compressible file is refused up front.
+MAX_ASSET_IMPORT_XLSX_UNCOMPRESSED = int(os.getenv("ASSET_IMPORT_MAX_XLSX_UNCOMPRESSED", str(100 * 1024 * 1024)))
 
-    # First row = headers
-    headers = [str(h).strip().lower() if h else "" for h in rows[0]]
-    result = []
-    for row in rows[1:]:
-        if all(cell is None for cell in row):
-            continue
-        row_dict = {}
-        for idx, header in enumerate(headers):
-            if header and idx < len(row):
-                val = row[idx]
-                row_dict[header] = str(val).strip() if val is not None else ""
-        result.append(row_dict)
-    return result
+
+def _parse_xlsx_rows(content: bytes, max_rows: int) -> list:
+    """Parse XLSX content into list of row dicts: at most ``max_rows + 1``
+    (enough for the caller's row cap to refuse), read lazily. Runs off the
+    event loop (``asyncio.to_thread``): parsing is CPU-bound."""
+    import zipfile
+    import openpyxl
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            declared = sum(i.file_size for i in zf.infolist())
+    except zipfile.BadZipFile:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Not a readable .xlsx file.")
+    if declared > MAX_ASSET_IMPORT_XLSX_UNCOMPRESSED:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="The workbook expands to more than "
+                   f"{MAX_ASSET_IMPORT_XLSX_UNCOMPRESSED // (1024 * 1024)} MB; split it into smaller files.",
+        )
+    wb = openpyxl.load_workbook(io.BytesIO(content), read_only=True)
+    try:
+        rows = wb.active.iter_rows(values_only=True)
+        first = next(rows, None)
+        if first is None:
+            return []
+        # First row = headers
+        headers = [str(h).strip().lower() if h else "" for h in first]
+        result = []
+        for row in rows:
+            if all(cell is None for cell in row):
+                continue
+            row_dict = {}
+            for idx, header in enumerate(headers):
+                if header and idx < len(row):
+                    val = row[idx]
+                    row_dict[header] = str(val).strip() if val is not None else ""
+            result.append(row_dict)
+            if len(result) > max_rows:
+                break
+        return result
+    finally:
+        wb.close()
 
 
 def _parse_nmap_xml(content: bytes) -> list:
@@ -305,7 +329,7 @@ async def import_assets(
                 "ports": _parse_ports(row.get("ports", "")),
             })
     elif filename.endswith(".xlsx") or filename.endswith(".xls"):
-        rows = _parse_xlsx_rows(content)
+        rows = await asyncio.to_thread(_parse_xlsx_rows, content, MAX_ASSET_IMPORT_ROWS)
         for row in rows:
             asset_type = canonical_name(row.get("asset_type"), type_names) or "Other"
             in_scope = row.get("in_scope", "true").lower() not in ("false", "0", "no", "n")

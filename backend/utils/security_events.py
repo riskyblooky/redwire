@@ -17,6 +17,9 @@ Event types (``event_type``) and their ``outcome``:
   password_reset_requested  info
   mfa_enabled / mfa_disabled / mfa_recovery_regenerated  info
   sessions_revoked   info               (all of a user's tokens revoked)
+  stepup_throttled   failure            (an account's password checks for a
+                                          sensitive change hit their budget,
+                                          utils/stepup_throttle.py)
   api_token_created / api_token_revoked  info
   calendar_feed_created / calendar_feed_revoked  info  (the subscribe-feed
                                           link; details.regenerated on create.

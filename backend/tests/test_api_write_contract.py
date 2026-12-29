@@ -79,18 +79,23 @@ async def test_testcase_asset_link_and_ports(client, db_session, make_user, auth
     e = await _make_engagement(db_session)
     a = Asset(id=str(uuid.uuid4()), engagement_id=e.id, name="dc01", asset_type="HOST", identifier="10.0.0.1")
     t = TestCase(id=str(uuid.uuid4()), engagement_id=e.id, title="T", category="Recon", description="d")
+    from models.asset_port import AssetPort
     db_session.add_all([a, t])
+    await db_session.flush()
+    p1 = AssetPort(id=str(uuid.uuid4()), asset_id=a.id, port_number=80)
+    p2 = AssetPort(id=str(uuid.uuid4()), asset_id=a.id, port_number=443)
+    db_session.add_all([p1, p2])
     admin = await make_user(role="admin")
     await db_session.commit()
     authenticate_as(admin)
     base = f"/testcases/{t.id}/assets/{a.id}"
-    assert (await client.put(base, json={"port_ids": ["p1"]})).status_code == 404, "not linked yet"
-    assert (await client.post(base, json={"port_ids": ["p1", "p1"]})).status_code == 204
+    assert (await client.put(base, json={"port_ids": [p1.id]})).status_code == 404, "not linked yet"
+    assert (await client.post(base, json={"port_ids": [p1.id, p1.id]})).status_code == 204
     assert (await client.post(base)).status_code == 409
-    assert (await client.put(base, json={"port_ids": ["p2"]})).status_code == 204
+    assert (await client.put(base, json={"port_ids": [p2.id, "not-this-assets-port"]})).status_code == 204
     link = (await db_session.execute(select(TestCaseAsset).where(TestCaseAsset.testcase_id == t.id))).scalar_one()
     await db_session.refresh(link)
-    assert link.port_ids == ["p2"]
+    assert link.port_ids == [p2.id], "only the asset's own ports are kept"
     assert (await client.delete(base)).status_code == 204
 
 

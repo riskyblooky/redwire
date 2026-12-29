@@ -223,6 +223,21 @@ def _no_security_event_recording(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _fresh_rate_limits(monkeypatch):
+    """Each test starts with empty rate-limit buckets (they're in-process and
+    keyed on one shared fallback IP), and the per-account step-up budget off
+    Redis, which belongs to another event loop. Tests of either set them up
+    themselves."""
+    from rate_limit import limiter
+    from utils import stepup_throttle
+
+    async def _no_redis():
+        return None
+    limiter.reset()
+    monkeypatch.setattr(stepup_throttle, "_redis", _no_redis)
+
+
+@pytest.fixture(autouse=True)
 def _automations_inline(monkeypatch):
     """Background automations open their own session on the app's factory —
     the real database. Run them inline on the caller's (test) session."""

@@ -366,7 +366,7 @@ async def test_mark_previous_fixed_needs_edit_on_the_older_engagement(client, db
     assert [i["state"] for i in d["items"]] == ["verified"]
     from models.discussion import ActivityLog
     logs = (await db_session.execute(select(ActivityLog.details).where(ActivityLog.engagement_id == q1.id))).scalars().all()
-    assert any("Verified fixed in Q3 External" in (x or "") for x in logs)
+    assert any("Verified fixed in a later engagement" in (x or "") for x in logs)
 
 
 # ── client analytics ────────────────────────────────────────────────────────

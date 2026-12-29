@@ -93,6 +93,24 @@ def _client_shown(client_id: Optional[str], visible: Optional[set]) -> bool:
     return not client_id or visible is None or client_id in visible
 
 
+async def _sees_hidden_rows(user: User, db: AsyncSession) -> bool:
+    """Template managers see a hidden client's templates (as "a client you
+    can't see") so they can manage the library; everyone else doesn't see
+    them at all: a customer's template carries its name and letterhead."""
+    from auth.permissions import has_global_permission
+    return await has_global_permission(user, Permission.MANAGE_REPORT_LAYOUT_TEMPLATES, db)
+
+
+async def _get_visible(db: AsyncSession, user: User, template_id: str) -> ReportDocxTemplate:
+    """_get, refused like a missing one when the template belongs to a
+    client the caller can't see (and they don't manage templates)."""
+    row = await _get(db, template_id)
+    if row.client_id and not _client_shown(row.client_id, await _visible_clients(user, db)) \
+            and not await _sees_hidden_rows(user, db):
+        raise HTTPException(status_code=404, detail="Word template not found")
+    return row
+
+
 # ── helpers ──────────────────────────────────────────────────────────────────
 
 def _status(row: ReportDocxTemplate) -> str:
@@ -237,6 +255,8 @@ async def list_docx_templates(
     linked = [r for r in rows if eng_client and r[0].client_id == eng_client]
     linked.sort(key=lambda r: (r[0].updated_at or r[0].created_at), reverse=True)
     rest = [r for r in rows if not (eng_client and r[0].client_id == eng_client)]
+    if not await _sees_hidden_rows(current_user, db):
+        rest = [r for r in rest if _client_shown(r[0].client_id, visible)]
     return ([_out(t, name, True, visible) for t, name in linked]
             + [_out(t, name, visible=visible) for t, name in rest])
 
@@ -245,7 +265,7 @@ async def list_docx_templates(
 async def get_docx_template(template_id: str, db: AsyncSession = Depends(get_db),
                             current_user: User = Depends(get_current_user)):
     """One template's metadata and last validation result."""
-    return await _row_out(db, current_user, await _get(db, template_id))
+    return await _row_out(db, current_user, await _get_visible(db, current_user, template_id))
 
 
 @router.post("", response_model=ReportDocxTemplateResponse, status_code=status.HTTP_201_CREATED)
@@ -376,7 +396,7 @@ async def delete_docx_template(template_id: str, db: AsyncSession = Depends(get_
 async def download_docx_template(template_id: str, db: AsyncSession = Depends(get_db),
                                  current_user: User = Depends(get_current_user)):
     """The template file, as uploaded."""
-    row = await _get(db, template_id)
+    row = await _get_visible(db, current_user, template_id)
     try:
         data = await storage_service.download_file(row.storage_key)
     except Exception:

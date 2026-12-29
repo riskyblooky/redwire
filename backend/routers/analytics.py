@@ -9,7 +9,8 @@ from models.cleanup_artifact import CleanupArtifact
 from models.associations import EngagementAssignment
 from utils import status_roles
 from auth.dependencies import get_current_user
-from auth.rbac import apply_stats_scope, scope_to_assignments
+from auth.rbac import activity_scope_filter, apply_stats_scope, scope_filter, scope_to_assignments
+from models.permission import Permission
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -106,6 +107,11 @@ async def get_dashboard_stats(
     } for key in statuses.keys]
 
     # Top Critical/High Open Findings
+    # Named findings only where the caller holds finding_view (membership
+    # alone isn't enough); global mode strips the names instead.
+    finding_clause = None if strip_identifiers else scope_filter(current_user, Finding.engagement_id,
+                                                                  Permission.FINDING_VIEW)
+    finding_scope = [] if finding_clause is None else [finding_clause]
     top_rows = (await db.execute(_eng_filter(
         select(Finding, Engagement.name)
         .outerjoin(Engagement, Engagement.id == Finding.engagement_id)
@@ -113,6 +119,7 @@ async def get_dashboard_stats(
             Finding.severity.in_([Severity.CRITICAL, Severity.HIGH]),
             Finding.status.in_(open_statuses),
         )
+        .where(*finding_scope)
         .order_by(desc(Finding.severity == Severity.CRITICAL), desc(Finding.created_at), Finding.id)
         .limit(5),
         Finding.engagement_id,
@@ -204,6 +211,12 @@ async def get_dashboard_stats(
         .limit(10)
     )
     activity_query = _eng_filter(activity_query, ActivityLog.engagement_id)
+    # Activity rows carry each item's name and change details: show a row
+    # only where the caller could read it in that engagement's own feed.
+    # (Global mode strips every identifying field instead.)
+    if not strip_identifiers and (visible := activity_scope_filter(
+            current_user, ActivityLog.resource_type, ActivityLog.engagement_id)) is not None:
+        activity_query = activity_query.where(visible)
     activities = []
     for log, actor, eng_name in (await db.execute(activity_query)).all():
         activities.append({

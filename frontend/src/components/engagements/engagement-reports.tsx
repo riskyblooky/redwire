@@ -13,6 +13,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { hasLockedDownCsp } from '@/lib/report-html-trust';
 import { toast } from 'sonner';
 import {
     AlertTriangle, Archive, BadgeCheck, CheckCircle2, ChevronDown, Copy, Download, Eye, FileBarChart, FileSpreadsheet, FileText, FileType2,
@@ -599,9 +600,10 @@ export function EngagementReportsPanel({ engagementId, canEdit, onRegenerate, on
 }
 
 /** Preview a stored report: PDF in the browser's viewer, HTML in a sandboxed
- *  iframe (scripts, but a null origin), Markdown as text, else a download. */
+ *  iframe (a null origin; scripts only under RedWire's locked-down report
+ *  policy, lib/report-html-trust), Markdown as text, else a download. */
 export function ReportPreviewDialog({ report, onClose }: { report: EngagementReport | null; onClose: () => void }) {
-    const [state, setState] = useState<{ url?: string; text?: string; error?: string; loading: boolean }>({ loading: false });
+    const [state, setState] = useState<{ url?: string; text?: string; error?: string; loading: boolean; scripts?: boolean }>({ loading: false });
     const kind = report ? previewKind(report) : null;
 
     useEffect(() => {
@@ -612,7 +614,11 @@ export function ReportPreviewDialog({ report, onClose }: { report: EngagementRep
         fetchReportBlob(report).then(async (blob) => {
             if (cancelled) return;
             if (kind === 'markdown') setState({ text: await blob.text(), loading: false });
-            else { url = URL.createObjectURL(blob); setState({ url, loading: false }); }
+            else {
+                const scripts = kind === 'html' && hasLockedDownCsp(await blob.text());
+                if (cancelled) return;
+                url = URL.createObjectURL(blob); setState({ url, loading: false, scripts });
+            }
         }).catch((err) => { if (!cancelled) setState({ error: getErrorMessage(err, 'Failed to load the report'), loading: false }); });
         return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
     }, [report, kind]);
@@ -659,10 +665,11 @@ export function ReportPreviewDialog({ report, onClose }: { report: EngagementRep
                             src={state.url}
                             className="w-full h-full min-h-[65vh]"
                             title="Report preview"
-                            // HTML: its own scripts run, but no allow-same-origin, so it
-                            // stays a null origin with no access to the app (the same
-                            // sandbox as the generator's preview).
-                            sandbox={kind === 'html' ? 'allow-scripts' : undefined}
+                            // HTML: never allow-same-origin, so it stays a null origin
+                            // with no access to the app. Its scripts run only under
+                            // RedWire's own report policy (no network, no forms);
+                            // any other HTML, an uploaded file say, gets none.
+                            sandbox={kind === 'html' ? (state.scripts ? 'allow-scripts' : '') : undefined}
                         />
                     ) : null}
                 </div>

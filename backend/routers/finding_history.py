@@ -152,10 +152,17 @@ async def _check_rules(db: AsyncSession, newer: Engagement, older: Engagement) -
         raise HTTPException(status_code=400, detail=str(exc))
 
 
-async def _log(db, *, engagement_id, user, action, finding_id, finding_title, details):
+async def _log(db, *, engagement_id, user, action, finding_id, finding_title, details, resource_type="finding"):
     await create_activity_log(db, engagement_id=engagement_id, user_id=user.id, action=action,
-                              resource_type="finding", resource_id=finding_id, resource_name=finding_title,
+                              resource_type=resource_type, resource_id=finding_id, resource_name=finding_title,
                               details=details)
+
+
+# Activity entries are read by every member of the engagement they're
+# written to, who may not be able to open the other engagement. So, like the
+# report line, an entry names the other side only by its permanent report
+# number, never its title or its engagement's name.
+_EARLIER = "an earlier engagement"
 
 
 _VERBS = {
@@ -172,11 +179,10 @@ async def _log_link_change(db, user, action: str, newer_f: Finding, newer_e: Eng
     snapshot. The older engagement's entry names nothing of the newer one
     (its members may not be able to open it)."""
     rel = H.RELATION_LABELS[snap["relation"]].lower()
-    ref = snap.get("prev_report_number") or snap.get("prev_title") or "a finding"
+    ref = snap.get("prev_report_number") or "a finding"
     to_newer, to_older = _VERBS[action]
     await _log(db, engagement_id=newer_e.id, user=user, action=action, finding_id=newer_f.id,
-               finding_title=newer_f.title,
-               details=f"{to_newer} {ref} in {snap.get('prev_engagement_name') or 'an earlier engagement'} ({rel})")
+               finding_title=newer_f.title, details=f"{to_newer} {ref} in {_EARLIER} ({rel})")
     if older_id:
         older = await db.get(Finding, older_id)
         if older is not None and older.engagement_id != newer_e.id:
@@ -569,13 +575,15 @@ async def record_review(
             await _mark_previous_fixed(db, current_user, older_f, eng)
             ver.marked_fixed = True
         label = H.OUTCOME_LABELS[outcome].lower()
-        ref = H.ref_of(older_f, older_e) or older_f.title
-        logs.append(dict(engagement_id=eng.id, action="recorded_previous_finding", finding_id=older_f.id,
-                         finding_title=older_f.title,
-                         details=f"Reviewed {ref} of {older_e.name}: {label}"))
+        ref = H.ref_of(older_f, older_e) or "a finding"
+        # The entry's resource is this engagement: the older finding is
+        # one its members may not be able to open.
+        logs.append(dict(engagement_id=eng.id, action="recorded_previous_finding", finding_id=eng.id,
+                         finding_title=eng.name, resource_type="engagement",
+                         details=f"Reviewed {ref} of {_EARLIER}: {label}"))
         if payload.mark_previous_fixed:
             logs.append(dict(engagement_id=older_e.id, action="updated_finding", finding_id=older_f.id,
-                             finding_title=older_f.title, details=f"Verified fixed in {eng.name}"))
+                             finding_title=older_f.title, details="Verified fixed in a later engagement"))
         else:
             logs.append(dict(engagement_id=older_e.id, action="recorded_previous_finding", finding_id=older_f.id,
                              finding_title=older_f.title, details=f"Reviewed in a later engagement: {label}"))
@@ -593,12 +601,12 @@ async def record_review(
                 raise HTTPException(status_code=404, detail="Finding not found in this engagement")
         link = await _create_link(db, current_user, newer, eng, older_f, older_e, outcome, payload.note)
         rel = H.RELATION_LABELS[outcome].lower()
-        ref = link.prev_report_number or older_f.title
+        ref = link.prev_report_number or "a finding"
         if created_id:
             logs.append(dict(engagement_id=eng.id, action="created_finding", finding_id=newer.id,
-                             finding_title=newer.title, details=f"Created finding from {ref} of {older_e.name}"))
+                             finding_title=newer.title, details=f"Created finding from {ref} of {_EARLIER}"))
         logs.append(dict(engagement_id=eng.id, action="linked_previous_finding", finding_id=newer.id,
-                         finding_title=newer.title, details=f"Linked to {ref} in {older_e.name} ({rel})"))
+                         finding_title=newer.title, details=f"Linked to {ref} in {_EARLIER} ({rel})"))
         logs.append(dict(engagement_id=older_e.id, action="linked_previous_finding", finding_id=older_f.id,
                          finding_title=older_f.title, details=f"Linked from a finding of a later engagement ({rel})"))
     await db.commit()
@@ -623,12 +631,12 @@ async def delete_verification(
         raise HTTPException(status_code=404, detail="Verification not found")
     await require_engagement_perm(current_user, ver.engagement_id, Permission.FINDING_EDIT, db,
                                   action="review previous findings")
-    eng_id, prev_id = ver.engagement_id, ver.previous_finding_id
-    ref = ver.prev_report_number or ver.prev_title or "a finding"
-    where = ver.prev_engagement_name or "an earlier engagement"
+    eng_id = ver.engagement_id
+    ref = ver.prev_report_number or "a finding"
+    eng = await db.get(Engagement, eng_id)
     await db.delete(ver)
     await db.commit()
     await _log(db, engagement_id=eng_id, user=current_user, action="removed_previous_finding_review",
-               finding_id=prev_id or verification_id, finding_title=ref,
-               details=f"Undid the review of {ref} of {where}")
+               finding_id=eng_id, finding_title=eng.name if eng else None, resource_type="engagement",
+               details=f"Undid the review of {ref} of {_EARLIER}")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -271,6 +271,29 @@ async def update_plugin_settings(
         before = {r.key: r.value for r in rows}
     changed_restart: list[str] = []
 
+    # A secret the manifest binds to other settings (``bound_to``: where it
+    # is sent, who it logs in as) must be re-entered when one of those
+    # changes: otherwise whoever may edit the settings, but not read the
+    # secret, could send the stored one to a host of their choice.
+    incoming = {st.key: st.value for st in body.settings if st.key in schema_map}
+    for secret_key, sch in schema_map.items():
+        bound = [k for k in (sch.get("bound_to") or []) if k in schema_map]
+        if sch.get("type") != "secret" or not bound:
+            continue
+        if secret_key in incoming and not is_masked(incoming[secret_key]):
+            continue  # re-entered in this request
+        stored = {r.key: r.value for r in (await db.execute(
+            select(PluginSetting).where(PluginSetting.plugin_id == plugin_id, PluginSetting.key.in_(bound))
+        )).scalars().all()}
+        moved = [k for k in bound if k in incoming and not is_masked(incoming[k])
+                 and (incoming[k] or None) != (stored.get(k, schema_map[k].get("default")) or None)]
+        if moved:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Re-enter {schema_map[secret_key].get('label') or secret_key} when changing "
+                       f"{', '.join(schema_map[k].get('label') or k for k in moved)}.",
+            )
+
     for setting in body.settings:
         if setting.key not in schema_map:
             continue

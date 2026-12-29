@@ -319,6 +319,9 @@ async def get_testcase(
     if all_port_ids:
         ports_result = await db.execute(select(AssetPort).where(AssetPort.id.in_(list(all_port_ids))))
         for port in ports_result.scalars().all():
+            # Only a port of the asset it's listed under (older rows may hold others).
+            if port.id not in (port_ids_map.get(port.asset_id) or ()):
+                continue
             port_objects_map[port.id] = {
                 "id": port.id,
                 "port_number": port.port_number,
@@ -869,16 +872,13 @@ async def link_asset_to_testcase(
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Already linked")
 
+    from utils.asset_ports import own_port_ids
     link = TestCaseAsset(testcase_id=testcase_id, asset_id=asset_id,
-                         port_ids=_port_ids(body.port_ids if body else None))
+                         port_ids=await own_port_ids(db, asset_id, body.port_ids if body else None))
     db.add(link)
     await db.commit()
 
     await log_link_change(db, current_user, testcase, "testcase", linked=True, other_type="asset", other_id=asset_id)
-
-
-def _port_ids(port_ids):
-    return list(dict.fromkeys(port_ids)) if port_ids else None
 
 
 @router.put("/{testcase_id}/assets/{asset_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -898,7 +898,8 @@ async def set_testcase_asset_ports(
     )).scalar_one_or_none()
     if not link:
         raise HTTPException(status_code=404, detail="Link not found")
-    link.port_ids = _port_ids(body.port_ids)
+    from utils.asset_ports import own_port_ids
+    link.port_ids = await own_port_ids(db, asset_id, body.port_ids)
     await db.commit()
     await create_activity_log(
         db, engagement_id=testcase.engagement_id, user_id=current_user.id,

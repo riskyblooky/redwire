@@ -1030,7 +1030,10 @@ users: name, prefix, read-only or read & write, active or revoked, created
 and last used. Revoked tokens are hidden behind **Show revoked**.
 **Service Token** creates a token for a chosen user (name, permission and
 an optional expiry date); the token is shown once, so copy it before
-closing. Revoke a token from its row. Tokens authenticate as their user with
+closing. A delegated holder (not an admin) can only create one for an
+account that holds nothing they don't, on any engagement as well as
+globally. Your own tokens come from your profile, which asks for your
+password, not from here. Revoke a token from its row. Tokens authenticate as their user with
 that user's permissions (read-only tokens can't write), for scripts and
 [external MCP clients](#external-mcp-clients).
 

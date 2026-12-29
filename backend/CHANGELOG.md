@@ -12,6 +12,33 @@ names, env vars, MCP tool names) goes in a `### Technical` sub-section, last
 in the release; the changelog parser (`backend/routers/changelog.py`) leaves
 it out of What's New and the `/changelog` page, so it lives only here.
 
+## [Unreleased]
+
+### Security
+- **An issued report can't be changed.** Once a report is issued, its file can no longer be replaced, stripped of metadata or deleted from the Evidence routes, by anyone. Before, a member with ordinary evidence permissions could swap the file of a Final, approved report while it kept its status and approvals.
+- **Delegated token managers stay within their own access.** A user who manages API tokens without being an admin can only create a token for an account whose access, on every engagement as well as globally, they hold themselves. Your own tokens, email and password can no longer be changed through the admin pages, which skipped the password and 2FA check the profile asks for; an admin changing someone's email now signs that account out everywhere, tokens included.
+- **Password and 2FA checks are rate limited.** Changing your password or email, and creating an API token, are limited per address and per account; repeated attempts on one account are refused for a few minutes and show in the Security Center.
+- **Asset imports refuse oversized spreadsheets up front.** An `.xlsx` file that expands far beyond its size, or holds more rows than the import allows, is refused before it is read in full.
+- **Summaries show only what you may open.** The Remediation page lists assets and cleanup items only for users who can view them; ATT&CK coverage lists test cases only with `testcase_view` (and AI suggestions for test cases need it too); the dashboard's recent activity and top findings follow the same rules as each engagement's activity feed.
+- **Peer reviews are a write.** Read-only accounts, the read-only admin and users who only read every engagement can no longer submit finding reviews that count toward approval. Read-only accounts also can't create template drafts.
+- **Clients stay private in search and Word templates.** Global search shows a client only to users with access to that client. A client's Word templates are listed, opened, downloaded and used in reports only by users who can see the client (template managers still see them, as "a client you can't see").
+- **Finding history keeps earlier engagements private in activity.** Activity entries about links and reviews name an earlier finding only by its report number, and the earlier engagement as "an earlier engagement".
+- **Plugin passwords can't be redirected.** Changing the ServiceNow plugin's instance URL or username now requires re-entering its password.
+- **Uploaded HTML reports preview without scripts.** The in-app preview runs scripts only in RedWire's own HTML reports, which can't reach the network; other HTML files show as static pages.
+- A test case or finding can only list ports of its own assets.
+
+### Technical
+- `utils/stepup_throttle.py`: `count_stepup_attempt` (Redis `rw:stepup:<user id>`, `STEPUP_MAX_ATTEMPTS` default 10 per `STEPUP_WINDOW_S` default 900; 429 past it, one `stepup_throttled` security event; not enforced while Redis is down). Called by `PUT /users/me/password`, `PUT /users/me` (email change) and `POST /api-tokens`, which also gain `@limiter.limit` (5, 20 and 5 per minute).
+- `POST /admin/api-tokens` refuses the caller's own id (400) and, for a non-admin, a target whose `engagement_permissions` on any assigned engagement exceed the caller's (403). `PUT /admin/users/{id}` refuses an email change on yourself and calls `end_all_sessions` on any email change; `POST /admin/users/{id}/reset-password` refuses yourself.
+- `_assert_evidence_mutable` refuses (409) any evidence backing an `EngagementReport` with `issued_at`.
+- `_parse_xlsx_rows(content, max_rows)` runs in `asyncio.to_thread`, refuses a workbook whose declared uncompressed size exceeds `ASSET_IMPORT_MAX_XLSX_UNCOMPRESSED` (default 100 MB, 413) and stops at `max_rows + 1`.
+- `auth.rbac.activity_scope_filter` (cross-engagement form of the feed's visibility rule) on `/analytics/dashboard-stats` `recent_activity`; `top_findings` scoped with `scope_filter(finding_view)`. `/findings/remediation-summary` gates assets on `asset_view` and cleanup artifacts on `cleanup_view`; `/engagements/{id}/attack/coverage` and `suggest` with `source=testcase` on `testcase_view`.
+- Finding reviews (`POST /findings/{id}/reviews`) need an engagement assignment with `finding_view` and a role that isn't READ_ONLY / READ_ONLY_ADMIN. `POST /finding-templates` refuses read-only roles.
+- `/search` clients use `get_accessible_client_ids` / `sees_every_client`. `/report-docx-templates` list, get and download, and DOCX generation with `docx_template_id`, hide another client's template from users who can't see it unless they hold `manage_report_layout_templates`.
+- Plugin manifest settings: a `type: secret` setting may declare `bound_to: [KEY, ...]`; changing a bound key without re-entering the secret is refused (400). ServiceNow `PASSWORD` binds `INSTANCE_URL` and `USERNAME`.
+- Frontend `lib/report-html-trust.ts` `hasLockedDownCsp`: the report preview iframe gets `allow-scripts` only when the file's CSP `<meta>` precedes its first script and allows no network, forms or base; otherwise `sandbox=""`.
+- `utils/asset_ports.own_port_ids` keeps finding and test case port ids to the asset's own ports on write; test case reads resolve only ports of the listed asset.
+
 ## [2.10.0] — 2026-12-23
 
 ### Added

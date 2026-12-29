@@ -407,6 +407,14 @@ async def update_user(
     # current_password / totp_code are only for the self-service endpoint.
     update_data = user_update.model_dump(exclude={'group_ids', 'current_password', 'totp_code'},
                                          exclude_unset=True)
+    email_changing = "email" in update_data and update_data["email"] != user.email
+    # Your own email is the password-reset identity: changing it goes
+    # through PUT /users/me, which asks for your password and 2FA code.
+    if email_changing and user.id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Change your own email from your profile; that asks for your password.",
+        )
     await _guard_user_admin_action(
         current_user, db,
         target=user,
@@ -466,13 +474,26 @@ async def update_user(
     await db.commit()
     await db.refresh(user)
 
-    if deactivating:
+    # A new email is a new password-reset identity: sign the account out
+    # everywhere (tokens included), as the self-service change does.
+    if email_changing:
+        from auth.sessions import end_all_sessions
+        await end_all_sessions(db, user.id)
+    elif deactivating:
         from auth.sessions import end_all_sessions
         await end_all_sessions(db, user.id, api_tokens=False)
+    if email_changing or deactivating:
+        # end_all_sessions commits, which expires the row: re-read it with
+        # the groups the response shows.
+        user = (await db.execute(
+            select(User).where(User.id == user.id).options(selectinload(User.groups))
+            .execution_options(populate_existing=True)
+        )).scalar_one()
 
     if changes:
         await record_security_event("user_updated", request=request, user=user, actor=current_user,
-                                    details={"changes": changes, "sessions_revoked": deactivating})
+                                    details={"changes": changes,
+                                             "sessions_revoked": deactivating or email_changing})
     return user
 
 @router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_global_perm(Permission.MANAGE_USERS))])
@@ -525,6 +546,11 @@ async def reset_password(
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found"
+        )
+    if user.id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Change your own password from your profile.",
         )
     await _guard_user_admin_action(current_user, db, target=user)
 

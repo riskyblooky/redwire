@@ -78,13 +78,15 @@ async def get_attack_coverage(
     )
     findings = findings_result.scalars().all()
 
-    # Fetch all testcases for this engagement with their techniques
-    testcases_result = await db.execute(
-        select(TestCase)
-        .where(TestCase.engagement_id == engagement_id)
-        .options(selectinload(TestCase.attack_techniques))
-    )
-    testcases = testcases_result.scalars().all()
+    # Test cases are their own record type: their half only with TESTCASE_VIEW.
+    testcases = []
+    if await has_engagement_perm(current_user, engagement_id, Permission.TESTCASE_VIEW, db):
+        testcases_result = await db.execute(
+            select(TestCase)
+            .where(TestCase.engagement_id == engagement_id)
+            .options(selectinload(TestCase.attack_techniques))
+        )
+        testcases = testcases_result.scalars().all()
 
     # Build coverage maps — track findings and testcases independently per
     # technique so the UI can split them across sub-tabs.
@@ -450,12 +452,14 @@ async def suggest_techniques(
     # constrain caller-supplied finding_ids to this engagement, so they can't
     # name UUIDs from other tenants' engagements to leak finding bodies via
     # the response or ship them to the external AI provider.
+    # Test case suggestions send test case bodies out: they need TESTCASE_VIEW.
+    needed = Permission.TESTCASE_VIEW if request.source == "testcase" else Permission.FINDING_VIEW
     is_admin = writes_every_engagement(current_user)
     if not is_admin:
         if not await check_engagement_permission(
-            current_user.id, engagement_id, Permission.FINDING_VIEW.value, db
+            current_user.id, engagement_id, needed.value, db
         ):
-            raise permission_denied(Permission.FINDING_VIEW, "view this engagement's ATT&CK coverage")
+            raise permission_denied(needed, "view this engagement's ATT&CK coverage")
 
     logger.debug(f"[ATT&CK Suggest] Called for engagement {engagement_id}, finding_ids={request.finding_ids}")
 

@@ -621,10 +621,9 @@ async def test_list_for_engagement_puts_client_templates_first(client, db_sessio
     r = await client.get("/report-docx-templates", params={"engagement_id": eng.id})
     assert r.status_code == 200, r.text
     rows = [(t["name"], t["client_linked"]) for t in r.json() if t["name"][1:2] == " "]
-    assert rows == [("C acme new", True), ("B acme old", True), ("A generic", False), ("D other", False)]
+    # Another client's template isn't listed at all to a non-manager.
+    assert rows == [("C acme new", True), ("B acme old", True), ("A generic", False)]
     assert r.json()[0]["client_name"] == "ACME"
-    d_other = next(t for t in r.json() if t["name"] == "D other")
-    assert d_other["client_id"] is None and d_other["client_name"] is None and d_other["client_hidden"]
     # The engagement listing needs report_generate there.
     viewer_only = await make_user(role="operator")
     await _assign(db_session, viewer_only, eng, await _make_engagement_role(db_session, ["engagement_view"]))
@@ -656,12 +655,19 @@ async def test_client_link_hidden_from_readers_who_cannot_see_the_client(client,
     db_session.add(ClientUserAccess(client_id=mine.id, user_id=manager.id))
     await db_session.flush()
 
+    # A plain reader doesn't see the template at all (it carries the
+    # client's name and letterhead).
     authenticate_as(await _user_with(db_session, make_user))
+    assert row.id not in {x["id"] for x in (await client.get("/report-docx-templates")).json()}
+    assert (await client.get(f"/report-docx-templates/{row.id}")).status_code == 404
+    assert (await client.get("/report-docx-templates", params={"client_id": secret.id})).json() == []
+
+    # A template manager sees it, without the client.
+    authenticate_as(manager)
     listed = (await client.get("/report-docx-templates")).json()
     t = next(x for x in listed if x["id"] == row.id)
     assert t["client_id"] is None and t["client_name"] is None and t["client_hidden"] is True
     assert "Secret Corp" not in (await client.get(f"/report-docx-templates/{row.id}")).text
-    assert (await client.get("/report-docx-templates", params={"client_id": secret.id})).json() == []
 
     authenticate_as(manager)
     r = await client.put(f"/report-docx-templates/{row.id}", json={"name": "Linked", "client_id": None})

@@ -67,7 +67,23 @@ async def _assert_evidence_mutable(
     Applies to byte-level mutations (delete / replace-file / strip-exif) and binds
     every caller including admins, since the integrity property belongs to the
     data, not the actor.
+
+    An issued report's file is immutable the same way: issuing records its
+    SHA-256, status and approvals, and there is no un-issue, so the bytes
+    (and the record) must stay what was reviewed and issued.
     """
+    from models.engagement_report import EngagementReport
+    issued = (await db.execute(
+        select(EngagementReport.id).where(EngagementReport.evidence_id == evidence.id,
+                                          EngagementReport.issued_at.is_not(None))
+    )).scalar_one_or_none()
+    if issued:
+        logger.warning("Blocked %s on evidence %s by user %s: it is issued report %s",
+                       action, evidence.id, current_user.id, issued)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This is an issued report: its file can't be changed or deleted.",
+        )
     if not evidence.finding_id:
         return
     result = await db.execute(

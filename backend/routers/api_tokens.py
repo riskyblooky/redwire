@@ -11,6 +11,7 @@ Admin endpoints:
   POST   /admin/api-tokens       — create token for any user
   DELETE /admin/api-tokens/{id}  — revoke any token
 """
+from rate_limit import limiter
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status, Request
 from utils import listing
 from schemas.page import Page
@@ -94,6 +95,7 @@ async def list_own_tokens(
     summary="Create API token",
     description="Generates a new API token. The raw token is returned once in the response — store it securely.",
 )
+@limiter.limit("5/minute")
 async def create_own_token(
     request: Request,
     body: ApiTokenCreate,
@@ -126,6 +128,8 @@ async def create_own_token(
 
     if current_user.auth_provider == "local":
         from auth.password import verify_password_async
+        from utils.stepup_throttle import count_stepup_attempt
+        await count_stepup_attempt(current_user, request)
         if not body.password:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -272,6 +276,27 @@ async def admin_list_tokens(
     ], page)
 
 
+async def _guard_engagement_ceiling(actor: User, target: User, db: AsyncSession) -> None:
+    """A delegated token manager may not mint a token that reaches further
+    into an engagement than they do: on every engagement the target is
+    assigned to, the target's permissions must be ones the actor holds there."""
+    from auth.permissions import holds_every_global_permission
+    from auth.rbac import engagement_permissions
+    from models.associations import EngagementAssignment
+    if holds_every_global_permission(actor):
+        return
+    engagement_ids = (await db.execute(
+        select(EngagementAssignment.engagement_id).where(EngagementAssignment.user_id == target.id)
+    )).scalars().all()
+    for engagement_id in set(engagement_ids):
+        if not await engagement_permissions(target, engagement_id, db) <= \
+                await engagement_permissions(actor, engagement_id, db):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Cannot create a token for an account with engagement access you do not have",
+            )
+
+
 @router.post(
     "/admin/api-tokens",
     response_model=ApiTokenCreatedResponse,
@@ -303,9 +328,18 @@ async def admin_create_token(
     target_user = target.scalar_one_or_none()
     if not target_user:
         raise HTTPException(status_code=404, detail="Target user not found")
+    # Your own tokens go through POST /api-tokens, which asks for your
+    # password and 2FA code: this route must not be the way round that.
+    if target_user.id == current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Create your own tokens from your profile; that asks for your password.",
+        )
     # A token acts as its owner, so a delegated (non-admin) holder may only
-    # mint for accounts that hold nothing they don't: the user-manager ceiling.
+    # mint for accounts that hold nothing they don't: the user-manager
+    # ceiling for global permissions, and the same on every engagement.
     await guard_user_admin_action(current_user, db, target=target_user)
+    await _guard_engagement_ceiling(current_user, target_user, db)
 
     raw_token, token_hash, token_prefix = _generate_token(body.permission)
 

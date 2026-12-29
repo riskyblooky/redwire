@@ -354,6 +354,27 @@ async def engagement_permissions(user, engagement_id: str, db: AsyncSession) -> 
     return perms
 
 
+def activity_scope_filter(user, type_column, engagement_column):
+    """WHERE clause limiting activity rows across engagements to the ones the
+    user could read in each engagement's own feed: a record type's rows where
+    they hold its view permission, other rows where they hold
+    ENGAGEMENT_VIEW. None when their role reads everything. (The single-
+    engagement feed builds the same rule from engagement_permissions.)"""
+    from sqlalchemy import and_, or_
+    from models.permission import Permission
+    if sees_every_engagement(user):
+        return None
+    type_perms = type_view_permissions()
+    clauses = []
+    for rtype, perm in type_perms.items():
+        scope = scope_filter(user, engagement_column, perm)
+        clauses.append(type_column == rtype if scope is None else and_(type_column == rtype, scope))
+    scope = scope_filter(user, engagement_column, Permission.ENGAGEMENT_VIEW)
+    others = type_column.notin_(list(type_perms))
+    clauses.append(others if scope is None else and_(others, scope))
+    return or_(*clauses)
+
+
 # Each engagement record type and the permission that reveals its content.
 # Aliases cover the spellings the routers use for the same type.
 def type_view_permissions() -> dict:

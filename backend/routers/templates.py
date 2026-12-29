@@ -149,7 +149,12 @@ async def create_template(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    """Create a new template. Any authenticated user may create — it starts as DRAFT."""
+    """Create a new template. Any authenticated user may create — it starts as
+    DRAFT — except a read-only account, which writes nothing."""
+    from models.user import UserRole
+    if current_user.role in (UserRole.READ_ONLY, UserRole.READ_ONLY_ADMIN):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN,
+                            detail="Read-only accounts can't create templates.")
     data = template_data.model_dump()
     await _normalize_defaults(data, None, db)
     new_template = FindingTemplate(

@@ -988,13 +988,14 @@ async def global_search(
         )
         if clause is not None:
             client_q = client_q.where(clause)
-        # GHSA-h52c-fq68-j82x: confine non-admins to clients reachable through
-        # the engagements they may view (role grant or the view-all tier).
-        if accessible_ids is not None:
+        # GHSA-h52c-fq68-j82x: confine non-admins to the clients they may
+        # read. Same rule as the clients router (an explicit access grant,
+        # with its sub-clients), not "a client of an engagement I can view":
+        # the client record carries contact details and notes.
+        from routers.clients import get_accessible_client_ids, sees_every_client
+        if not await sees_every_client(current_user, db):
             client_q = client_q.where(
-                Client.id.in_(
-                    select(Engagement.client_id).where(Engagement.id.in_(viewable_engagements))
-                )
+                Client.id.in_(await get_accessible_client_ids(current_user.id, db) or {""})
             )
         client_q = client_q.order_by(Client.name).limit(fetch)
         rows = (await db.execute(client_q)).all()

@@ -26,6 +26,8 @@ settings:
     type: secret
     required: true
     description: "Password for the ServiceNow account"
+    # Sent to INSTANCE_URL as USERNAME: changing either needs it re-entered.
+    bound_to: [INSTANCE_URL, USERNAME]
   - key: CMDB_TABLE
     label: "CMDB Table"
     type: string

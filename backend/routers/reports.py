@@ -914,6 +914,14 @@ async def _do_generate_report(
         if config.docx_template_id:
             tpl_row = (await db.execute(select(ReportDocxTemplate).where(
                 ReportDocxTemplate.id == config.docx_template_id))).scalar_one_or_none()
+            # Another client's template is refused like a missing one, unless
+            # the caller may see that client (or manages the library): its
+            # name and letterhead would print in this report.
+            if tpl_row and tpl_row.client_id and tpl_row.client_id != engagement.client_id:
+                from routers.report_docx_templates import _client_shown, _sees_hidden_rows, _visible_clients
+                if not _client_shown(tpl_row.client_id, await _visible_clients(current_user, db)) \
+                        and not await _sees_hidden_rows(current_user, db):
+                    tpl_row = None
             if not tpl_row:
                 raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Word template not found")
         else:

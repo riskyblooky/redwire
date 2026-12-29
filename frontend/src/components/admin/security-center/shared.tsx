@@ -168,6 +168,7 @@ export const EVENT_LABELS: Record<string, string> = {
     mfa_disabled: '2FA disabled',
     mfa_recovery_regenerated: 'Recovery codes regenerated',
     sessions_revoked: 'Signed out everywhere',
+    stepup_throttled: 'Password checks throttled',
     api_token_created: 'API token created',
     api_token_revoked: 'API token revoked',
     calendar_feed_created: 'Calendar feed link created',
