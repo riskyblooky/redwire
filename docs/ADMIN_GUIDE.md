@@ -604,9 +604,9 @@ Also set `BACKEND_URL` and `FRONTEND_URL` in `.env` — they're used to
 construct the AssertionConsumerService callback URL. Get those wrong
 and SAML validation fails with cryptic errors.
 
-### SMTP (password reset emails, notification digests)
+### Email (password resets, notifications, automations)
 
-Admin → Email (administrators only):
+Admin → Email → **SMTP** (administrators only):
 
 - **Enable Email**, then the standard SMTP fields (host, port, username,
   password, from email and from name).
@@ -615,6 +615,34 @@ Admin → Email (administrators only):
 - While email is off (or has no host or from address), the login page hides
   **Forgot password?** and the Forgot Password page says reset by email isn't
   available, since no reset link could be sent.
+
+Password and two-factor changes always send the account's owner a security
+notice, whatever their notification settings are, as long as email is on.
+
+#### Email templates
+
+Admin → Email → **Templates** changes the branding and wording of these emails
+(administrators only; read-only admins can look). The preview on the right
+updates as you type, and **Send to me** sends it to your own address.
+
+- **Detail in emails.** *Full* sends titles and messages. *Minimal* sends only
+  the kind of event and a link, so no finding title, engagement or client name
+  leaves RedWire by email. Engagements with classification markings (a marking
+  profile, or a default or ceiling level) always use Minimal. In an automation
+  email the rule's own words are still sent; variables that would add content,
+  such as `{{resource_name}}`, are replaced.
+- **Branding.** Product name, tagline, footer, accent colour (dark enough for
+  white button text) and logo: a PNG or JPEG of at most 512 KB, shown on a dark
+  background.
+- **Text.** Each email has a few plain-text fields with a fixed list of
+  variables such as `{{ product.name }}`. HTML is shown as typed. An unknown
+  variable is refused, and the two account emails refuse web addresses.
+- **Always included.** Links, expiry times and security wording are added by
+  RedWire and can't be edited out. If saved text ever can't be used, the
+  default is sent instead and the page says so.
+- **Reset to default** goes back to the original text of one email.
+
+An automation rule sets its own subject and message in **Automations**.
 
 ### Word report templates
 

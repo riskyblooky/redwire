@@ -345,6 +345,8 @@ async def change_password(
         current_user.totp_last_timestep = matched_step
 
     current_user.hashed_password = await get_password_hash_async(password_data.new_password)
+    from utils.account_notices import queue_security_notice
+    queue_security_notice(db, current_user, "password_changed")
     # Ends API tokens too: a stolen session could have minted an rw_ token.
     from auth.sessions import end_all_sessions
     await end_all_sessions(db, current_user.id)

@@ -72,11 +72,16 @@ export function NotificationPreferences() {
                         />
                     </div>
                     <div className="w-20 flex justify-center">
-                        <Switch
-                            checked={!pref.email_muted}
-                            aria-label={`${pref.label}: email notifications`}
-                            onCheckedChange={() => handleToggle(pref.event_type, 'email_muted', pref.email_muted)}
-                        />
+                        {pref.event_type === 'password_reset' ? (
+                            // Account security notices ignore the mute (backend utils/account_notices.py).
+                            <span className="text-xs text-slate-400">Always</span>
+                        ) : (
+                            <Switch
+                                checked={!pref.email_muted}
+                                aria-label={`${pref.label}: email notifications`}
+                                onCheckedChange={() => handleToggle(pref.event_type, 'email_muted', pref.email_muted)}
+                            />
+                        )}
                     </div>
                 </div>
             ))}

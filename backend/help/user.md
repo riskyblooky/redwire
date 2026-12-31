@@ -1503,7 +1503,11 @@ automation actions). The full **Notifications** page lets you search, filter,
 sort, and mark read/unread. Under **Profile › Notifications** you can opt in to
 **email** notifications and mute categories you don't care about; **Notification
 Settings** in the account menu and **Preferences** on the Notifications page
-open the same place.
+open the same place. A change to your password or two-factor authentication is
+always emailed to you (while email is set up), so you notice one you didn't
+make. Emails may leave the details out and only link to RedWire: an
+administrator can choose that, and engagements with classification markings
+always do.
 
 The **My queue** dashboard widget lists what's waiting on you: findings in a
 review status on your engagements (not your own, not yet reviewed by you),

@@ -225,7 +225,7 @@ const ENTRIES: { match: (p: string) => boolean; help: PageHelp }[] = [
                 widgets: 'dashboard-widgets',
                 'custom-fields': 'custom-fields',
                 plugins: 'plugins',
-                email: 'smtp-password-reset-emails-notification-digests',
+                email: 'email-password-resets-notifications-automations',
                 audit: 'audit-deleted-engagement-logs',
                 about: 'system-status-admin-about',
             },

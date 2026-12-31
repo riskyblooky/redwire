@@ -11,6 +11,9 @@ import { Switch } from '@/components/ui/switch';
 import { Mail, Send, CheckCircle2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth-store';
 import { ReadOnlyNotice } from '@/components/admin/read-only-notice';
+import { SubTabsList, SubTabsTrigger } from '@/components/ui/sub-tabs';
+import { Tabs, TabsContent } from '@/components/ui/tabs';
+import { EmailTemplateSettings } from '@/components/admin/email-template-settings';
 import { Spinner } from '@/components/ui/spinner';
 
 type SmtpConfig = SmtpForm;
@@ -27,11 +30,31 @@ const DEFAULT_CONFIG: SmtpConfig = {
     use_tls: true,
 };
 
+/** Admin → Email: the mail server, and the emails sent through it. */
 export default function EmailSettings() {
+    const canManage = !!useAuthStore((s) => s.user)?.holds_every_global_permission;
+    return (
+        <Tabs defaultValue="smtp" className="space-y-4">
+            <SubTabsList aria-label="Email settings">
+                <SubTabsTrigger value="smtp">SMTP</SubTabsTrigger>
+                <SubTabsTrigger value="templates">Templates</SubTabsTrigger>
+            </SubTabsList>
+            {!canManage && <ReadOnlyNotice />}
+            {/* Kept mounted so switching tabs doesn't drop unsaved edits. */}
+            <TabsContent value="smtp" forceMount className="data-[state=inactive]:hidden">
+                <SmtpSettings canManage={canManage} />
+            </TabsContent>
+            <TabsContent value="templates" forceMount className="data-[state=inactive]:hidden">
+                <EmailTemplateSettings canManage={canManage} />
+            </TabsContent>
+        </Tabs>
+    );
+}
+
+function SmtpSettings({ canManage }: { canManage: boolean }) {
     const [config, setConfig] = useState<SmtpConfig>(DEFAULT_CONFIG);
     const [testEmail, setTestEmail] = useState('');
     const [dirty, setDirty] = useState(false);
-    const canManage = !!useAuthStore((s) => s.user)?.holds_every_global_permission;
     const smtp = useSmtpSettings();
     const saveSmtp = useSaveSmtpSettings();
     const testSmtp = useTestSmtp();
@@ -93,7 +116,6 @@ export default function EmailSettings() {
 
     return (
         <div className="space-y-6 max-w-2xl">
-            {!canManage && <ReadOnlyNotice />}
             <Card className="bg-slate-900/40 border-slate-700/50">
                 <CardHeader>
                     <div className="flex items-center gap-3">

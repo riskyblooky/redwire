@@ -8,6 +8,7 @@ three different defaults."""
 from __future__ import annotations
 
 import os
+from typing import Optional
 
 
 def frontend_url() -> str:
@@ -15,3 +16,8 @@ def frontend_url() -> str:
     if not url:
         url = f"https://{(os.getenv('DOMAIN_NAME') or '').strip() or 'localhost'}"
     return url.rstrip("/")
+
+
+def absolute_url(link: Optional[str]) -> Optional[str]:
+    """A path in the app as a full URL; a full URL as it is."""
+    return f"{frontend_url()}{link}" if link and link.startswith("/") else link

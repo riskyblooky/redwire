@@ -223,6 +223,19 @@ def _no_security_event_recording(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def security_notices(monkeypatch):
+    """Password / 2FA notices go out on the app's own session once the change
+    commits. Collected here instead: [(address, event), ...]."""
+    from utils import account_notices
+    sent = []
+
+    async def _collect(to_email, event, username, name):
+        sent.append((to_email, event))
+    monkeypatch.setattr(account_notices, "deliver", _collect)
+    return sent
+
+
+@pytest.fixture(autouse=True)
 def _fresh_rate_limits(monkeypatch):
     """Each test starts with empty rate-limit buckets (they're in-process and
     keyed on one shared fallback IP), and the per-account step-up budget off

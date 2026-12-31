@@ -22,7 +22,7 @@ from database import Base, engine
 import utils.storage_tx  # noqa: F401  registers the session events that keep storage in step
 
 # Import routers
-from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, report_jobs, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_blocks, report_content, report_variables, report_docx_templates, engagement_reports, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, finding_history, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
+from routers import auth, engagements, engagements_transfer, findings, users, assets, testcases, calendar, analytics, reports, report_jobs, admin, websocket, stats, templates, discussions, evidence, vault, testcase_templates, permissions, notes, tags, runbooks, report_layouts, report_layout_templates, report_blocks, report_content, report_variables, report_docx_templates, engagement_reports, report_themes, marking_profiles, clients, cleanup_artifacts, auth_settings, email_templates, api_tokens, configurable_types, search, attack_graph, chain_links, wordlist, notifications, automations, ai, intel, infra, skills, dashboard_widgets, stats_pages, custom_fields, changelog, upload_limits, scoring, finding_statuses, finding_history, detection_results, template_workflow, page_reminders, template_coverage, template_transfer, infra_domains, plugins as plugins_router
 from routers import imports as imports_router
 from routers import template_history as template_history_router
 from routers import template_variables as template_variables_router
@@ -59,6 +59,7 @@ openapi_tags = [
     {"name": "permissions", "description": "Groups, roles, and RBAC management"},
     {"name": "api-tokens", "description": "Long-lived API tokens for scripting and automation. Supports read-only (ro) and read-write (rw) permissions"},
     {"name": "admin-auth-settings", "description": "LDAP and SAML SSO configuration (admin only)"},
+    {"name": "email-templates", "description": "Text and branding of outgoing emails (admin only)"},
 
     # ── Engagements & Resources ──────────────────────────────────────
     {"name": "engagements", "description": "Penetration test engagements and operations"},
@@ -639,6 +640,7 @@ app.include_router(marking_profiles.router)
 app.include_router(clients.router)
 app.include_router(cleanup_artifacts.router)
 app.include_router(auth_settings.router)
+app.include_router(email_templates.router)
 app.include_router(api_tokens.router)
 app.include_router(configurable_types.router)
 app.include_router(finding_statuses.router)

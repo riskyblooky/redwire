@@ -890,6 +890,16 @@ function RuleEditor({
                                                     placeholder="Automation Alert: ..."
                                                     className="bg-slate-800 border-slate-700 text-white text-xs h-8 mt-1" />
                                             </div>
+                                            <div>
+                                                <Label className="text-slate-400 text-xs">Message</Label>
+                                                <Textarea value={action.body_template || ''} onChange={(e) => updateAction(i, { body_template: e.target.value })}
+                                                    placeholder="Leave empty to send what happened"
+                                                    className="bg-slate-800 border-slate-700 text-white text-xs mt-1 min-h-[60px]" />
+                                                <p className="text-[10px] text-slate-500 mt-1">
+                                                    Variables for the subject and message: {'{{action}}, {{resource_type}}, {{resource_name}}, {{details}}'}.
+                                                    A link to the record is added for you.
+                                                </p>
+                                            </div>
                                         </>
                                     )}
 

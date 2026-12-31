@@ -61,6 +61,7 @@ def _reserved_usernames() -> frozenset[str]:
     return _BASE_RESERVED_USERNAMES | extra
 import logging
 from rate_limit import limiter
+from utils.account_notices import queue_security_notice
 from utils.security_events import record_security_event, client_ip
 
 from utils.site_url import frontend_url as site_frontend_url
@@ -914,6 +915,7 @@ async def force_change_password(
     current_user.hashed_password = await get_password_hash_async(body.new_password)
     current_user.must_change_password = False
     current_user.updated_at = datetime.utcnow()
+    queue_security_notice(db, current_user, "password_changed")
     from auth.sessions import end_all_sessions
     await end_all_sessions(db, current_user.id)
 
@@ -1029,6 +1031,7 @@ async def totp_verify_setup(
     current_user.totp_last_timestep = matched_step
 
     current_user.totp_enabled = True
+    queue_security_notice(db, current_user, "mfa_enabled")
     await record_security_event("mfa_enabled", request=request, user=current_user)
     current_user.totp_verified_at = datetime.utcnow()
 
@@ -1117,6 +1120,7 @@ async def totp_disable(
 
     current_user.totp_secret = None
     current_user.totp_enabled = False
+    queue_security_notice(db, current_user, "mfa_disabled")
     await record_security_event("mfa_disabled", request=request, user=current_user)
     current_user.totp_verified_at = None
 
@@ -1198,6 +1202,7 @@ async def regenerate_recovery_codes(
     from auth.recovery_codes import generate_codes, hash_code
     from models.recovery_code import RecoveryCode
 
+    queue_security_notice(db, current_user, "mfa_recovery_regenerated")
     # Clear ALL existing rows for this user (used + unused). After this
     # call, only the freshly-issued codes are valid.
     await db.execute(
@@ -1648,7 +1653,7 @@ async def get_splash_config(db: AsyncSession = Depends(get_db)):
 # ── Password Reset (Public) ────────────────────────────────────────────────────
 
 
-async def _dispatch_reset_email(to_email: str, reset_url: str, username: str) -> None:
+async def _dispatch_reset_email(to_email: str, reset_url: str, username: str, name: Optional[str] = None) -> None:
     """Background-task helper that actually sends the password reset email.
 
     Opens its own AsyncSessionLocal() because the request's Depends(get_db)
@@ -1660,21 +1665,9 @@ async def _dispatch_reset_email(to_email: str, reset_url: str, username: str) ->
     from utils.email_service import send_password_reset_email
     try:
         async with AsyncSessionLocal() as bg_db:
-            await send_password_reset_email(bg_db, to_email, reset_url, username)
+            await send_password_reset_email(bg_db, to_email, reset_url, username, name)
     except Exception as e:
         logger.error(f"Failed to send reset email to {to_email}: {e}")
-
-
-async def _dispatch_password_changed_email(to_email: str, username: str) -> None:
-    """Background helper for the post-reset security notice. Own session (the
-    request's is closed by the time background tasks run); failures are logged,
-    never raised."""
-    from utils.email_service import send_password_changed_email
-    try:
-        async with AsyncSessionLocal() as bg_db:
-            await send_password_changed_email(bg_db, to_email, username)
-    except Exception as e:
-        logger.error(f"Failed to send password-changed email to {to_email}: {e}")
 
 
 @router.post(
@@ -1705,17 +1698,17 @@ async def forgot_password(
                                 username=user.username if user else None,
                                 details={"known_email": bool(user)})
     if user and user.auth_provider == "local":
-        # Generate a short-lived reset token (30 minutes)
+        from utils.email_templates import RESET_EXPIRES_MINUTES
         reset_token = create_access_token(
             data={"sub": user.id, "type": "password_reset"},
-            expires_delta=timedelta(minutes=30),
+            expires_delta=timedelta(minutes=RESET_EXPIRES_MINUTES),
         )
 
         frontend_url = site_frontend_url()
         reset_url = f"{frontend_url}/reset-password?token={reset_token}"
 
         background_tasks.add_task(
-            _dispatch_reset_email, user.email, reset_url, user.username,
+            _dispatch_reset_email, user.email, reset_url, user.username, user.full_name,
         )
 
     return None
@@ -1730,7 +1723,6 @@ async def forgot_password(
 async def reset_password(
     request: Request,
     req: ResetPasswordRequest,
-    background_tasks: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     """Validate reset token and update the user's password."""
@@ -1783,6 +1775,7 @@ async def reset_password(
     from sqlalchemy import delete as _sa_delete
     from models.recovery_code import RecoveryCode
     await db.execute(_sa_delete(RecoveryCode).where(RecoveryCode.user_id == user.id))
+    queue_security_notice(db, user, "password_reset_link")
     # End every session and API token, then blacklist the reset token so
     # it cannot be replayed. Both surface failure instead of silently
     # no-op. GHSA-832g-v288-v593.
@@ -1798,10 +1791,5 @@ async def reset_password(
     logger.info(f"Password reset completed for user {user.username}")
     await record_security_event("password_reset", request=request, user=user,
                                 details={"via": "email_link", "mfa_cleared": True})
-
-    # Post-reset security notice (off the request path; best-effort). Tells the
-    # account owner the password changed so an unauthorized reset is noticed.
-    if user.email:
-        background_tasks.add_task(_dispatch_password_changed_email, user.email, user.username)
 
     return None

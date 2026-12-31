@@ -26,7 +26,7 @@ class _RecordingSink:
     def __init__(self):
         self.calls: List[str] = []
 
-    async def __call__(self, db, to_email, subject, html_body, text_body=None):
+    async def __call__(self, db, to_email, subject, html_body, text_body=None, logo=None):
         self.calls.append(to_email)
 
 

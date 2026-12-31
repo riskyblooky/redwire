@@ -575,6 +575,8 @@ async def reset_password(
     # Update user's password and force them to change it on next login
     user.hashed_password = await get_password_hash_async(temp_password)
     user.must_change_password = True
+    from utils.account_notices import queue_security_notice
+    queue_security_notice(db, user, "password_reset_admin")
     from auth.sessions import end_all_sessions
     await end_all_sessions(db, user.id)
     
@@ -587,6 +589,7 @@ async def reset_password(
         title="Password reset",
         message="An administrator has reset your password. You will need to change it on next login.",
         actor_id=None,
+        email=False,  # the security notice above
     )
     await db.commit()
     await record_security_event("password_reset", request=request, user=user, actor=current_user,

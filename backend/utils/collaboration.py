@@ -67,6 +67,9 @@ def _collab_after_rollback(session: Session) -> None:
         session.info.pop(_POST_COMMIT_KEY, None)
 
 
+TITLE_MAX = 255  # notifications.title
+
+
 async def create_notification(
     db: AsyncSession,
     user_id: str,
@@ -77,8 +80,11 @@ async def create_notification(
     actor_id: Optional[str] = None,
     engagement_id: Optional[str] = None,
     skip_self_check: bool = False,
+    email: bool = True,
 ):
     """Create a persisted notification for a user.
+
+    ``email=False``: never email it (the caller sends its own message).
     
     Checks user preferences and pushes via WebSocket if not site-muted.
     Skips if user_id == actor_id (don't notify yourself), unless skip_self_check is True.
@@ -86,7 +92,12 @@ async def create_notification(
     if not skip_self_check and user_id == actor_id:
         return None
 
-    from models.notification import Notification, NotificationPreference, EVENT_TYPES
+    from models.notification import Notification, NotificationPreference
+
+    # A finding title can fill the title column by itself; with "New finding: "
+    # in front the insert failed and nobody was notified.
+    if len(title) > TITLE_MAX:
+        title = title[:TITLE_MAX - 1].rstrip() + "…"
 
     # Check preferences
     pref_result = await db.execute(
@@ -140,20 +151,15 @@ async def create_notification(
     # and a fan-out (notify_engagement_users looping N members) doesn't serialize
     # N SMTP round-trips into the response. send_email itself is a no-op when
     # SMTP is disabled, so this is safe even on installs that never configured mail.
-    if not email_muted:
+    if email and not email_muted:
         try:
             from models.user import User
-            urow = await db.execute(select(User.email).where(User.id == user_id))
-            to_email = urow.scalar_one_or_none()
-            if to_email:
-                event_label = EVENT_TYPES.get(event_type, event_type)
+            who = (await db.execute(
+                select(User.email, User.username, User.full_name).where(User.id == user_id))).first()
+            if who and who.email:
                 _after_commit_do(db, lambda: _dispatch_notification_email(
-                    to_email=to_email,
-                    subject=f"RedWire — {title}",
-                    title=title,
-                    message=message,
-                    link=link,
-                    heading=event_label,
+                    who.email, event_type=event_type, title=title, message=message, link=link,
+                    username=who.username, name=who.full_name, engagement_id=engagement_id,
                 ))
         except Exception as e:
             logger.warning(f"Failed to queue notification email: {e}")
@@ -161,37 +167,14 @@ async def create_notification(
     return notif
 
 
-async def _dispatch_notification_email(
-    to_email: str,
-    subject: str,
-    title: str,
-    message: Optional[str],
-    link: Optional[str],
-    heading: str,
-):
-    """Background sender for notification emails. Opens its own short-lived
-    session (the request's session is closing by the time this runs) and
-    resolves relative notification links to absolute URLs via FRONTEND_URL."""
+async def _dispatch_notification_email(to_email: str, **email) -> None:
+    """Background sender for notification emails, on its own short-lived
+    session (the request's is closing by the time this runs)."""
     try:
         from database import AsyncSessionLocal
         from utils.email_service import send_notification_email
-
-        abs_link = link
-        if link and link.startswith("/"):
-            from utils.site_url import frontend_url
-            base = frontend_url()
-            abs_link = f"{base}{link}"
-
         async with AsyncSessionLocal() as db:
-            await send_notification_email(
-                db,
-                to_email=to_email,
-                subject=subject,
-                title=title,
-                message=message,
-                link=abs_link,
-                heading=heading,
-            )
+            await send_notification_email(db, to_email, **email)
     except Exception as e:
         logger.warning(f"Notification email send failed for {to_email}: {e}")
 

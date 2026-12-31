@@ -651,35 +651,61 @@ def _email_recipients(action: dict, rule_name: str) -> tuple[list[str], list[str
     return kept, dropped
 
 
-def _render_email(action: dict, context: Dict[str, Any], rule_name: str) -> Dict[str, str]:
-    """Subject and plain-text message of an email action."""
-    subject_template = action.get("subject") or f"RedWire Automation: {rule_name}"
-    body_template = action.get("body_template", "") or ""
+# Variables an email may still carry when it must leave the details out.
+_MINIMAL_EMAIL_VARIABLES = frozenset({"action", "resource_type", "resource_id", "engagement_id", "user_id"})
+_EMAIL_VARIABLE = re.compile(r"\{\{\s*([A-Za-z_][\w.]*)\s*\}\}")
 
-    # Template variable substitution into a single plain-text message. The
-    # message is rendered into the shared styled email card below, which
-    # HTML-escapes every value — so a finding title with HTML metacharacters
-    # is displayed literally rather than injected. GHSA-m28w-p732-3rm5.
-    subject = subject_template
-    message_text = body_template
-    for key, val in context.items():
-        placeholder = f"{{{{{key}}}}}"
-        str_val = str(val) if val is not None else ""
-        subject = subject.replace(placeholder, str_val)
-        message_text = message_text.replace(placeholder, str_val)
 
-    # No body template → build a readable summary instead of dumping raw JSON
-    # (the "someone got an email that was just JSON" complaint).
-    if not body_template:
-        message_text = str(context.get("details") or f"Automation rule '{rule_name}' fired.")
-    return {"subject": subject.replace("\r", " ").replace("\n", " "), "message": message_text}
+def _render_email(action: dict, context: Dict[str, Any], rule_name: str, *, minimal: bool = False,
+                  product: str = "RedWire") -> Dict[str, str]:
+    """Subject and plain-text message of an email action. ``{{ name }}`` and
+    ``{{name}}`` both work; an unknown name stays as typed, and a value is
+    never expanded again. The layout escapes the result (GHSA-m28w-p732-3rm5).
+    ``minimal``: titles, details and other content are left out."""
+    def fill(text: str) -> str:
+        def value(m):
+            key = m.group(1)
+            if key not in context:
+                return m.group(0)
+            if minimal and key not in _MINIMAL_EMAIL_VARIABLES:
+                return f"[see {product}]"
+            return "" if context[key] is None else str(context[key])
+        return _EMAIL_VARIABLE.sub(value, text)
+
+    subject = fill(action.get("subject") or "") or f"{product}: {rule_name}"
+    if action.get("body_template"):
+        message = fill(action["body_template"])
+    elif minimal:
+        message = f"Sign in to {product} to see the details."
+    else:
+        # A readable summary, not the raw event.
+        message = str(context.get("details") or f"Automation rule '{rule_name}' fired.")
+    return {"subject": subject.replace("\r", " ").replace("\n", " "), "message": message}
+
+
+async def _email_setup(db: AsyncSession, context: Dict[str, Any]):
+    """(the site's email config, whether the details must be left out)."""
+    from utils import email_templates
+    config = await email_templates.load_config(db)
+    minimal = (config.brand.content_level == "minimal"
+               or await email_templates.must_be_minimal(db, context.get("engagement_id")))
+    return config, minimal
+
+
+async def _engagement_name(db: AsyncSession, engagement_id: Optional[str]) -> Optional[str]:
+    from models.engagement import Engagement
+    if not engagement_id:
+        return None
+    return (await db.execute(select(Engagement.name).where(Engagement.id == engagement_id))).scalar_one_or_none()
 
 
 async def _execute_email(
     db: AsyncSession, action: dict, context: Dict[str, Any], rule_name: str
 ):
     """Fire an email using the SMTP service."""
-    from utils.email_service import send_email
+    from utils import email_templates
+    from utils.email_service import send_rendered
+    from utils.site_url import absolute_url
 
     recipients, dropped = _email_recipients(action, rule_name)
     if not recipients:
@@ -692,27 +718,22 @@ async def _execute_email(
         logger.warning(f"Email action in rule '{rule_name}' has no recipients. Skipping.")
         return _skipped("no recipients")
 
-    rendered = _render_email(action, context, rule_name)
-
-    from utils.email_service import render_notification_email
-
-    meta = [
-        ("Trigger", context.get("action")),
-        ("Type", context.get("resource_type")),
-        ("Resource", context.get("resource_name")),
-    ]
-    html_body, body_text = render_notification_email(
-        heading="Automation",
-        title=rule_name,
-        message=rendered["message"],
-        meta=meta,
-    )
+    config, minimal = await _email_setup(db, context)
+    rendered = _render_email(action, context, rule_name, minimal=minimal, product=config.brand.product_name)
+    meta = [("Trigger", str(context.get("action") or "").replace("_", " ")),
+            ("Type", str(context.get("resource_type") or "").replace("_", " "))]
+    if not minimal:
+        meta += [("Record", context.get("resource_name")),
+                 ("Engagement", await _engagement_name(db, context.get("engagement_id")))]
+    email = email_templates.automation(
+        config, rule_name=rule_name, subject=rendered["subject"], message=rendered["message"],
+        link=absolute_url(_notification_link(context)), meta=tuple(meta))
 
     sent = 0
     errors: list[str] = []
     for to_email in recipients:
         try:
-            result = await send_email(db, to_email, rendered["subject"], html_body, text_body=body_text)
+            result = await send_rendered(db, to_email, email)
         except Exception as e:
             logger.error(f"Email action failed for rule '{rule_name}': {e}")
             errors.append(_error_detail(e))
@@ -1045,7 +1066,9 @@ async def preview_rule(db: AsyncSession, rule: Any, context: Dict[str, Any]) -> 
                         status, detail = "WOULD_FAIL", f"target rejected: {_scrub_secret_text(str(exc), url)}"
             elif action_type == "email":
                 kept, dropped = _email_recipients(action, rule.name)
-                rendered = _render_email(action, context, rule.name)
+                config, minimal = await _email_setup(db, context)
+                rendered = _render_email(action, context, rule.name, minimal=minimal,
+                                         product=config.brand.product_name)
                 params.update({"recipients": kept, "filtered_recipients": dropped,
                                "subject": rendered["subject"], "body": rendered["message"]})
                 if not kept:
